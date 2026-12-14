@@ -25,7 +25,7 @@ function buildSiteHeader() {
   const activePage = document.body.dataset.page;
   const brand = createElement("a", "site-brand");
   brand.href = siteUrl();
-  brand.setAttribute("aria-label", "צפון איטליה 2027 — השוואת טיסות ותכנון");
+  brand.setAttribute("aria-label", "איטליה 2027 — השוואת טיסות ותכנון");
 
   const mark = createElement("span", "brand-mark");
   mark.setAttribute("aria-hidden", "true");
@@ -40,7 +40,7 @@ function buildSiteHeader() {
   const title = createElement("strong");
   const year = createElement("bdi", "", "2027");
   year.dir = "ltr";
-  title.append("צפון איטליה ", year);
+  title.append("איטליה ", year);
   const subtitle = createElement("small", "", "השוואת טיסות ותכנון");
   copy.append(title, subtitle);
   brand.append(mark, copy);
@@ -120,6 +120,6 @@ window.addEventListener("load", () => {
 });
 
 const releaseLabel = document.createElement("p");
-releaseLabel.textContent = "גרסה 1.0.0";
+releaseLabel.textContent = "גרסה 1.0.1";
 releaseLabel.style.cssText = "text-align:center;color:#64748b;font-size:0.875rem;padding:1rem";
 document.body.append(releaseLabel);

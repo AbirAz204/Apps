@@ -227,3 +227,14 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
   .all-flights-toggle { white-space:normal; text-align:center; }
   .choice-copy p,.choice-facts dd,.choice-facts dt,.disclosure-status { font-size:1rem; }
 }
+
+/* Compact, scrollable flight comparisons for the Rome itinerary. */
+#rome-options-heading ~ p { line-height: 1.7; }
+.rome-option { margin-block: 2.5rem; }
+.rome-option h3 { margin-block: 0 1rem; }
+.rome-option .table-scroll { margin-block: 1rem; }
+#rome-options-heading { scroll-margin-top: 1rem; }
+.trip-section:has(#rome-options-heading) table { min-width: 520px; }
+.trip-section:has(#rome-options-heading) .rome-option table { min-width: 380px; }
+.trip-section:has(#rome-options-heading) th { min-width: 0; }
+.trip-section:has(#rome-options-heading) caption { text-align: start; font-weight: 700; padding: .7rem 0; }

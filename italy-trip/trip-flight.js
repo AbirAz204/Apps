@@ -19,7 +19,7 @@ async function loadTripFlight() {
     const check = data.priceChecks.filter(item => item.departure === preferred.departure && item.return === preferred.return && item.checkedAt && item.status === 'verified').sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))[0];
     if (!check) throw new Error('No verified fare');
     const date = value => { const [year, month, day] = value.split('-').map(Number); return `${day}/${month}`; };
-    const setText = (id, value) => { document.getElementById(id).textContent = value; };
+    const setText = (id, value) => { const element = document.getElementById(id); if (element) element.textContent = value; };
     const money = amount => `₪${new Intl.NumberFormat('he-IL').format(amount)}`;
     setText('trip-dates', `${date(preferred.departure)}–${date(preferred.return)}/2027`);
     setText('passengers', `${check.passengers} מבוגרים`);

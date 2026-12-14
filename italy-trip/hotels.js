@@ -39,7 +39,7 @@ async function loadHotels() {
     const data = await response.json();
     let index = 0;
 
-    data.destinations.forEach((destination) => {
+    data.destinations.filter(destination => destination.name !== 'ונציה').forEach((destination) => {
       destination.hotels.forEach((hotel) => {
         index += 1;
         const row = document.createElement('tr');
@@ -125,7 +125,7 @@ async function loadHotels() {
       const dateRange = document.createElement('bdi');
       dateRange.dir = 'ltr';
       dateRange.textContent = `${hotelDate(firstArrival)}–${hotelDate(lastDeparture)}`;
-      dateRangeHeading.replaceChildren(document.createTextNode('אפשרויות לינה · '), dateRange);
+      dateRangeHeading.replaceChildren(document.createTextNode('מחקר קודם · '), dateRange);
     }
     const count = document.getElementById('hotel-count');
     if (count) count.textContent = `${index} אפשרויות`;
