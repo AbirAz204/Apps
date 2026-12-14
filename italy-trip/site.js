@@ -1,8 +1,8 @@
 const SITE_PAGES = [
-  { id: "dashboard", href: "", file: "index.html", label: "מרכז" },
-  { id: "flights", href: "flights/", file: "flights/index.html", label: "טיסות" },
-  { id: "hotels", href: "hotels/", file: "hotels/index.html", label: "מלונות" },
-  { id: "attractions", href: "attractions/", file: "attractions/index.html", label: "אטרקציות" },
+  { id: "dashboard", href: "", file: "index.html", label: "Overview" },
+  { id: "flights", href: "flights/", file: "flights/index.html", label: "Flights" },
+  { id: "hotels", href: "hotels/", file: "hotels/index.html", label: "Hotels" },
+  { id: "attractions", href: "attractions/", file: "attractions/index.html", label: "Attractions" },
 ];
 
 const siteRoot = document.documentElement.dataset.siteRoot || ".";
@@ -25,7 +25,7 @@ function buildSiteHeader() {
   const activePage = document.body.dataset.page;
   const brand = createElement("a", "site-brand");
   brand.href = siteUrl();
-  brand.setAttribute("aria-label", "איטליה 2027 — השוואת טיסות ותכנון");
+  brand.setAttribute("aria-label", "Italy 2027 — travel and flight planning");
 
   const mark = createElement("span", "brand-mark");
   mark.setAttribute("aria-hidden", "true");
@@ -40,13 +40,13 @@ function buildSiteHeader() {
   const title = createElement("strong");
   const year = createElement("bdi", "", "2027");
   year.dir = "ltr";
-  title.append("איטליה ", year);
-  const subtitle = createElement("small", "", "השוואת טיסות ותכנון");
+  title.append("Italy ", year);
+  const subtitle = createElement("small", "", "Travel and flight planning");
   copy.append(title, subtitle);
   brand.append(mark, copy);
 
   const nav = createElement("nav", "page-tabs");
-  nav.setAttribute("aria-label", "עמודי האתר");
+  nav.setAttribute("aria-label", "Site pages");
 
   SITE_PAGES.forEach((page) => {
     const link = createElement("a", "page-tab");
@@ -120,6 +120,6 @@ window.addEventListener("load", () => {
 });
 
 const releaseLabel = document.createElement("p");
-releaseLabel.textContent = "גרסה 1.0.1";
+releaseLabel.textContent = "Version 1.0.2";
 releaseLabel.style.cssText = "text-align:center;color:#64748b;font-size:0.875rem;padding:1rem";
 document.body.append(releaseLabel);

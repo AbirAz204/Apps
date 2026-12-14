@@ -79,7 +79,7 @@ body {
   overflow-x: hidden;
   margin: 0;
   color: var(--text);
-  direction: rtl;
+  direction: ltr;
   text-align: start;
   font-family: var(--site-font);
   font-size: var(--type-md);
@@ -141,7 +141,7 @@ main {
   gap: 24px;
   margin-block-end: 0;
   padding: 12px 4px 10px;
-  direction: rtl;
+  direction: ltr;
   text-align: start;
   border: 0;
   border-bottom: 0;
@@ -181,7 +181,7 @@ main {
   min-width: 0;
   padding-block-end: 0;
   color: var(--text);
-  direction: rtl;
+  direction: ltr;
   text-decoration: none;
 }
 
@@ -210,7 +210,7 @@ main {
   align-self: stretch;
   gap: 4px;
   min-width: 0;
-  direction: rtl;
+  direction: ltr;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
@@ -226,7 +226,7 @@ main {
   flex: 0 0 auto;
   padding: 8px 13px 10px;
   color: var(--muted);
-  direction: rtl;
+  direction: ltr;
   text-align: center;
   text-decoration: none;
   font-size: var(--type-sm);
@@ -393,7 +393,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .price { font-weight: var(--weight-bold); }
 .ils {
   display: block;
-  direction: rtl;
+  direction: ltr;
   unicode-bidi: isolate;
   white-space: nowrap;
 }
@@ -411,18 +411,18 @@ tbody tr:last-child td { border-bottom: 0; }
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
-  direction: rtl;
+  direction: ltr;
   white-space: nowrap;
 }
-.date-range .to { color: var(--muted); direction: rtl; unicode-bidi: isolate; }
+.date-range .to { color: var(--muted); direction: ltr; unicode-bidi: isolate; }
 .date-range bdi,
 .flight bdi { direction: ltr; unicode-bidi: isolate; }
 .days { white-space: nowrap; }
-.flight { display: grid; gap: 2px; direction: rtl; text-align: start; white-space: nowrap; }
+.flight { display: grid; gap: 2px; direction: ltr; text-align: start; white-space: nowrap; }
 .flight bdi { justify-self: start; }
 .flight-no { color: var(--blue); font-weight: var(--weight-bold); letter-spacing: .01em; }
 .flight-time { font-weight: var(--weight-semibold); }
-.next-day { color: var(--muted); direction: rtl; text-align: start; }
+.next-day { color: var(--muted); direction: ltr; text-align: start; }
 .ils,
 .usd,
 .date-range,

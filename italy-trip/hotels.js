@@ -1,4 +1,6 @@
-const numberILS = new Intl.NumberFormat('he-IL');
+const numberILS = new Intl.NumberFormat('en-US');
+const destinationNames = { 'מילאנו': 'Milan', 'קומו': 'Como' };
+const roomDescriptions = { 'חדר זוגי המשקיף לחצר': 'Double room overlooking the courtyard', 'חדר זוגי ללא התחברות': 'Double room (price checked without signing in)', 'חדר עם שתי מיטות יחיד': 'Room with two single beds', 'חדר לשני מבוגרים': 'Room for two adults' };
 
 function hotelDate(isoDate) {
   const date = new Date(`${isoDate}T00:00:00Z`);
@@ -51,19 +53,19 @@ async function loadHotels() {
         hotelCell.className = 'hotel-name-cell';
         const destinationLabel = document.createElement('span');
         destinationLabel.className = 'hotel-destination';
-        destinationLabel.textContent = destination.name;
+        destinationLabel.textContent = destinationNames[destination.name] || destination.name;
         const link = document.createElement('a');
         link.className = 'hotel-link';
         link.href = hotel.bookingUrl;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = hotel.name;
-        link.setAttribute('aria-label', `${hotel.name} ב־${destination.name}, נפתח ב־Booking בחלונית חדשה`);
+        link.setAttribute('aria-label', `${hotel.name} in ${destinationNames[destination.name]}, opens Booking.com in a new tab`);
         hotelCell.append(destinationLabel, link);
         if (hotel.roomDescription) {
           const room = document.createElement('small');
           room.className = 'hotel-reviews';
-          room.textContent = hotel.roomDescription;
+          room.textContent = roomDescriptions[hotel.roomDescription] || hotel.roomDescription;
           hotelCell.append(room);
         }
         row.append(hotelCell);
@@ -75,41 +77,41 @@ async function loadHotels() {
 
         const score = document.createElement('span');
         score.className = 'hotel-rating';
-        score.setAttribute('aria-label', `דירוג ${hotel.rating} מתוך 10`);
+        score.setAttribute('aria-label', `Rating ${hotel.rating} out of 10`);
         score.textContent = hotel.rating.toFixed(1);
         const reviewCount = document.createElement('small');
         reviewCount.className = 'hotel-reviews';
-        reviewCount.textContent = `${numberILS.format(hotel.reviewCount)} חוות דעת`;
+        reviewCount.textContent = `${numberILS.format(hotel.reviewCount)} reviews`;
         const scoreCell = addCell(row, 'hotel-rating-cell', score);
         scoreCell.append(reviewCount);
 
         const distance = document.createElement('bdi');
         distance.dir = 'ltr';
-        distance.textContent = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 2 }).format(hotel.distanceFromCenterKm);
+        distance.textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(hotel.distanceFromCenterKm);
         const distanceCell = addCell(row, 'hotel-distance', distance);
-        distanceCell.append(' ק״מ');
+        distanceCell.append(' km');
 
-        addCheckCell(row, 'ארוחת בוקר כלולה במחיר שנבדק; יש לבדוק מחדש');
-        addCheckCell(row, `ביטול חינם לפני ${hotelDate(hotel.cancelBefore)}; יש לבדוק את השעה והתנאים`, `לפני ${hotelDate(hotel.cancelBefore)}`);
+        addCheckCell(row, 'Breakfast included in the checked price; verify again');
+        addCheckCell(row, `Free cancellation before ${hotelDate(hotel.cancelBefore)}; check time and terms`, `Before ${hotelDate(hotel.cancelBefore)}`);
 
         const nightlyPrice = document.createElement('bdi');
-        nightlyPrice.dir = 'rtl';
+        nightlyPrice.dir = 'ltr';
         nightlyPrice.className = 'hotel-price';
         nightlyPrice.textContent = `${numberILS.format(Math.round(hotel.priceForTwoILS / destination.nights))} ₪`;
         const nightlyCell = addCell(row, 'hotel-price-cell', nightlyPrice);
         const nightlyUnit = document.createElement('small');
         nightlyUnit.className = 'hotel-reviews';
-        nightlyUnit.textContent = 'לזוג ללילה';
+        nightlyUnit.textContent = 'for two per night';
         nightlyCell.append(nightlyUnit);
 
         const price = document.createElement('bdi');
-        price.dir = 'rtl';
+        price.dir = 'ltr';
         price.className = 'hotel-price';
         price.textContent = `${numberILS.format(hotel.priceForTwoILS)} ₪`;
         const priceCell = addCell(row, 'hotel-price-cell', price);
         const duration = document.createElement('small');
         duration.className = 'hotel-reviews';
-        duration.textContent = `${destination.nights} לילות · לזוג`;
+        duration.textContent = `${destination.nights} nights · for two`;
         priceCell.append(duration);
 
         body.append(row);
@@ -120,22 +122,23 @@ async function loadHotels() {
     if (checkedAt) checkedAt.textContent = `${hotelDate(data.checkedAt)}/${data.checkedAt.slice(0, 4)}`;
     const dateRangeHeading = document.getElementById('hotel-date-range');
     if (dateRangeHeading && data.destinations.length) {
-      const firstArrival = data.destinations.reduce((earliest, destination) => destination.arrival < earliest ? destination.arrival : earliest, data.destinations[0].arrival);
-      const lastDeparture = data.destinations.reduce((latest, destination) => destination.departure > latest ? destination.departure : latest, data.destinations[0].departure);
+      const visibleDestinations = data.destinations.filter(destination => destination.name !== 'ונציה');
+      const firstArrival = visibleDestinations.reduce((earliest, destination) => destination.arrival < earliest ? destination.arrival : earliest, data.destinations[0].arrival);
+      const lastDeparture = visibleDestinations.reduce((latest, destination) => destination.departure > latest ? destination.departure : latest, data.destinations[0].departure);
       const dateRange = document.createElement('bdi');
       dateRange.dir = 'ltr';
       dateRange.textContent = `${hotelDate(firstArrival)}–${hotelDate(lastDeparture)}`;
-      dateRangeHeading.replaceChildren(document.createTextNode('מחקר קודם · '), dateRange);
+      dateRangeHeading.replaceChildren(document.createTextNode('Earlier research · '), dateRange);
     }
     const count = document.getElementById('hotel-count');
-    if (count) count.textContent = `${index} אפשרויות`;
+    if (count) count.textContent = `${index} options`;
   } catch (error) {
     console.error('Unable to load hotel data', error);
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     cell.colSpan = 9;
     cell.className = 'hotel-load-error';
-    cell.textContent = 'לא הצלחנו לטעון את המלונות כרגע. כדאי לרענן את העמוד.';
+    cell.textContent = 'Could not load the hotels. Please refresh the page.';
     row.append(cell);
     body.append(row);
   }
