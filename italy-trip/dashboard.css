@@ -81,3 +81,7 @@ body[data-page="dashboard"] .page-fact { display:grid; gap:4px; }
  .trip-budget { padding:18px; }
 }
 .trip-route a,.trip-budget a { color:var(--blue); font-weight:700; text-underline-offset:4px; }
+
+/* The overview contains only the selected destinations and trip facts. */
+.trip-stays li { min-height:96px; justify-content:center; }
+@media (max-width:600px) { .trip-stays li { min-height:72px; } }

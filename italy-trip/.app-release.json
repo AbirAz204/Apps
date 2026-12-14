@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "app": "italy-trip",
-  "version": "1.0.4",
-  "sourceCommit": "36751857a5f63220d137a22ee8f634fa1a8c6549",
+  "version": "1.0.5",
+  "sourceCommit": "72db37736ebb3a480fb06b5ba485277c9218baa6",
   "files": {
-    "index.html": "e4bec749a8b49799d1c021e5292142327cab4b5c5b2d26d5ccad7209af333fc2",
+    "index.html": "7707e9f7f69c00d216720f5f5e37dc1cd596df131b122f7fb3ed37cb612de75c",
     "flights/index.html": "b9a7cf3190013cc4ab6a7de546c521e554b0c76b20c24e3618608b23a313d7bf",
     "hotels/index.html": "1887d765aef87f1dca96a60e7cd2ee9eb2e4a85b685ab8f2f1b4ee009758e2ce",
     "attractions/index.html": "4fe3d66d260712b304411f16ffe191434dc15ba3c4370c46b101bc4e6b16a526",
@@ -12,11 +12,11 @@
     "dashboard.html": "ba14385535e26f82f2b861f9ea57cfdd3dbaea774a2564ca49add86c934e0b9f",
     "may-june.html": "970573a48a9a79515c2d078be34ac98fa27d9c1ec36f70e034b672250f6fc918",
     "site.css": "400454b9ff9dd44b5198d45316db39d729842be949315bf4ebbb17c37de54aaa",
-    "dashboard.css": "bb681d4a00ad13fb4e0f51e77a2ca9861fa76e02071dea507ed3c673edcb722d",
+    "dashboard.css": "84162acd983b6eea5206e18e3cd7bf26a02eafa99242196dd9b13ed7c70aa621",
     "flights.css": "9d974f8301a35ccb7c53be5a0167d8f04ddb358d7004ebd9130250c693ad24f6",
     "hotels.css": "b4c80f0a6ef89c020e5a0346ad5066ed86590b2b1320b775e14ac18171b84f6b",
     "placeholder.css": "a43e2181aad9f7a5df0a25cf65a5f2201c06371561ec3b36beede70fda74f913",
-    "site.js": "cc570cfc432787c53d7ca38d6c0157df5aa1c0a7b98f50989baeb2ca861eae86",
+    "site.js": "a852bef32a395806e177af227edd2121f1af7afa97d5afc71029543527fa350e",
     "dashboard.js": "4faa3d20ce5bdffd4e386f8e02a7c81ef06220ea589977fd88ca9752b6b654c7",
     "trip-flight.js": "4f91849c2f4f0e350053ac3de516175d4c903d45093471adf7219ae86e6373ba",
     "trip-cost.js": "492ceb73c790b6b4c5210ffbc5ace9a2cba66104afe7b1e109dd1481d7cfbbd9",
@@ -27,6 +27,6 @@
     "assets/como-cover.jpg": "d01b68d86099c9789496b5fafa4e3e5cfdcc8c25f7658909e4f3c47a7a8a22ba",
     "data/flights.json": "a3875c0598d95c0a3100f4c22b374cdad6ad58da222def4a344d914797dfd13d",
     "data/hotels.json": "99d48296e108d0b20bdaae7a4e28eef28e554df55ed9b02d726216a12cc08ce4",
-    "version.txt": "33aab549bf432007c9c2d7392c200a3be3c9f4c18ed06873fbde9c22e0b66c48"
+    "version.txt": "12ebc890bed6ec651135aa812d2ffcd6ba8286a349ff84eb86d50e7e0fcdddd7"
   }
 }

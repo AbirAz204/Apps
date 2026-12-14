@@ -120,6 +120,6 @@ window.addEventListener("load", () => {
 });
 
 const releaseLabel = document.createElement("p");
-releaseLabel.textContent = "גרסה 1.0.4";
+releaseLabel.textContent = "גרסה 1.0.5";
 releaseLabel.style.cssText = "text-align:center;color:#64748b;font-size:0.875rem;padding:1rem";
 document.body.append(releaseLabel);
