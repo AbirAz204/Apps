@@ -1,5 +1,5 @@
 const SITE_PAGES = [
-  { id: "dashboard", href: "", file: "index.html", label: "מרכז" },
+  { id: "dashboard", href: "", file: "index.html", label: "דף הבית" },
   { id: "flights", href: "flights/", file: "flights/index.html", label: "טיסות" },
   { id: "hotels", href: "hotels/", file: "hotels/index.html", label: "מלונות" },
   { id: "attractions", href: "attractions/", file: "attractions/index.html", label: "אטרקציות" },
@@ -119,7 +119,3 @@ window.addEventListener("load", () => {
   window.setInterval(checkForSiteUpdate, 60_000);
 });
 
-const releaseLabel = document.createElement("p");
-releaseLabel.textContent = "גרסה 1.0.9";
-releaseLabel.style.cssText = "text-align:center;color:#64748b;font-size:0.875rem;padding:1rem";
-document.body.append(releaseLabel);
