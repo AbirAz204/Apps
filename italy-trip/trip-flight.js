@@ -28,7 +28,7 @@ async function loadTripFlight() {
     setText('price-person', money(check.pricePerAdultILS));
     setText('price-couple', money(check.priceForTwoILS));
     const checked = check.checkedAt.split('-').reverse().join('/');
-    note.textContent = `נבדק באל על ב־${checked}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(check.priceForTwoUSD)} לזוג. המחיר בשקלים משוער לפי שער ${check.usdToIlsRate} ₪ לדולר. המחירים עשויים להשתנות.`;
+    note.textContent = `נבדק באל על ב־${checked}. המחיר בשקלים משוער לפי שער ${check.usdToIlsRate} ₪ לדולר במועד הבדיקה; המחירים עשויים להשתנות.`;
   } catch (error) {
     console.error('Unable to load flight data', error);
     note.textContent = 'לא ניתן לטעון את בדיקת הטיסה. כדאי לרענן את העמוד.';
