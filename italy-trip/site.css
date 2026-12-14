@@ -614,3 +614,13 @@ a { text-underline-offset:4px; }
   .rome-option .option-content { padding:0 12px 14px; }
   .rome-option th,.rome-option td { padding:11px 8px !important; font-size:.95rem; }
 }
+
+/* Keep the shared navigation visually stable between same-site pages. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .site-header { view-transition-name: trip-navigation; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: ease-out; }
+  ::view-transition-old(trip-navigation),
+  ::view-transition-new(trip-navigation) { animation-duration: 120ms; }
+}
