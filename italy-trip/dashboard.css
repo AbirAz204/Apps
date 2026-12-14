@@ -54,3 +54,30 @@ body[data-page="dashboard"] .page-fact strong { font-size:var(--type-md); }
 .budget-total { color:var(--blue); font-size:1.25rem; }
 .budget-note { max-width:78ch; color:var(--muted); font-size:1rem; line-height:1.7; }
 @media (max-width:600px) { .budget-details > div { align-items:flex-start; flex-direction:column; gap:4px; } .budget-details dd { text-align:start; } }
+
+/* A single panoramic cover anchors the travel journal. */
+body[data-page="dashboard"] .hero { padding-block:38px 20px; }
+.travel-cover { position:relative; width:min(100%,var(--content-max-width)); height:clamp(220px,31vw,380px); margin:0 auto 28px; overflow:hidden; border-radius:18px; background:#7eaaa8 url('assets/como-cover.jpg') center 54% / cover no-repeat; }
+.travel-cover::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg,rgba(13,50,43,.48),transparent 58%); }
+.travel-cover span { position:absolute; z-index:1; bottom:20px; inset-inline-end:24px; color:#fff; direction:ltr; font:600 .9rem/1.2 Georgia,serif; letter-spacing:.15em; }
+body[data-page="dashboard"] .page-summary { padding:20px 22px; border:1px solid var(--line); border-radius:14px; background:#fffefa; gap:16px 34px; }
+body[data-page="dashboard"] .page-fact { display:grid; gap:4px; }
+.trip-route { margin-block:48px 36px; }
+.trip-stays { gap:14px; counter-reset:stays; }
+.trip-stays li { position:relative; min-height:140px; padding:22px; border:1px solid var(--line); border-top:4px solid #205941; border-radius:12px; background:#fffefa; }
+.trip-stays li:nth-child(2) { border-top-color:#4c8792; }
+.trip-stays li:nth-child(3) { border-top-color:#b36551; }
+.trip-stays li span { font-size:.98rem; }
+.trip-budget { padding:24px 26px; border-radius:14px; background:#eaf1ed; }
+.overview-list { border-top:1px solid var(--line); }
+.overview-row { padding-block:20px; }
+@media(max-width:600px) {
+ .travel-cover { height:220px; margin-bottom:18px; border-radius:13px; }
+ body[data-page="dashboard"] .page-summary { gap:14px 20px; padding:17px; }
+ body[data-page="dashboard"] .page-fact { display:grid; }
+ .trip-stays { grid-template-columns:1fr; gap:10px; }
+ .trip-stays li { min-height:0; padding:15px 18px; }
+ .trip-route { margin-block:34px 28px; }
+ .trip-budget { padding:18px; }
+}
+.trip-route a,.trip-budget a { color:var(--blue); font-weight:700; text-underline-offset:4px; }

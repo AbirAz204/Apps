@@ -9,10 +9,8 @@ async function loadTripFlight() {
       data.tripComparisons.options.forEach(option => {
         const row = document.createElement('tr');
         const total = option.amount == null ? null : option.amount * option.exchangeRate;
-        const cities = { 'ונציה': 'Venice', 'מילאנו': 'Milan' };
-        const airline = option.airline === 'אל על' ? 'EL AL' : option.airline;
-        const values = [airline, cities[option.returnCity] || option.returnCity, option.outboundTime, option.returnTime || 'No flight displayed; date error', total == null ? 'Not verified' : `Approx. ₪${Math.round(total).toLocaleString('en-US')}`, total == null ? 'Not verified' : `Approx. ₪${Math.round(total / 2).toLocaleString('en-US')}`];
-        values.forEach(value => { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); });
+        const values = [option.airline, option.returnCity, option.outboundTime, option.returnTime || option.availability, total == null ? 'לא אומת' : `כ־${Math.round(total).toLocaleString('he-IL')} ₪`, total == null ? 'לא אומת' : `כ־${Math.round(total / 2).toLocaleString('he-IL')} ₪`];
+        values.forEach((value, index) => { const cell = document.createElement('td'); if (index >= 2 && total != null) { const isolated = document.createElement('bdi'); isolated.dir = 'ltr'; isolated.textContent = value; cell.append(isolated); } else { cell.textContent = value; } row.append(cell); });
         comparisonBody.append(row);
       });
     }
@@ -22,18 +20,18 @@ async function loadTripFlight() {
     if (!check) throw new Error('No verified fare');
     const date = value => { const [year, month, day] = value.split('-').map(Number); return `${day}/${month}`; };
     const setText = (id, value) => { const element = document.getElementById(id); if (element) element.textContent = value; };
-    const money = amount => `₪${new Intl.NumberFormat('en-US').format(amount)}`;
+    const money = amount => `₪${new Intl.NumberFormat('he-IL').format(amount)}`;
     setText('trip-dates', `${date(preferred.departure)}–${date(preferred.return)}/2027`);
-    setText('passengers', `${check.passengers} adults`);
+    setText('passengers', `${check.passengers} מבוגרים`);
     setText('outbound-flight', `${check.outbound.flight} · ${check.outbound.time}`);
     setText('return-flight', `${check.returnFlight.flight} · ${check.returnFlight.time.replace('+1', '')}`);
     setText('price-person', money(check.pricePerAdultILS));
     setText('price-couple', money(check.priceForTwoILS));
     const checked = check.checkedAt.split('-').reverse().join('/');
-    note.textContent = `Checked with EL AL on ${checked}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(check.priceForTwoUSD)} for two. The shekel amount is an estimate using ₪${check.usdToIlsRate} per US dollar at the time. Prices and availability may change; check again before booking.`;
+    note.textContent = `המחיר נבדק ב־${checked} באל על: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(check.priceForTwoUSD)} לזוג. הסכום בשקלים הוא אומדן לפי שער ${check.usdToIlsRate} ₪ לדולר במועד הבדיקה. המחיר והזמינות עשויים להשתנות; יש לבדוק שוב לפני הזמנה.`;
   } catch (error) {
     console.error('Unable to load flight data', error);
-    note.textContent = 'Could not load the flight price check. Please refresh the page.';
+    note.textContent = 'לא ניתן לטעון את בדיקת הטיסה. כדאי לרענן את העמוד.';
   }
 }
 loadTripFlight();
