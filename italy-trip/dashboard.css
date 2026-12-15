@@ -85,3 +85,11 @@ body[data-page="dashboard"] .page-fact { display:grid; gap:4px; }
 /* The overview contains only the selected destinations and trip facts. */
 .trip-stays li { min-height:96px; justify-content:center; }
 @media (max-width:600px) { .trip-stays li { min-height:72px; } }
+
+.trip-comparison .table-scroll { border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.trip-comparison table { min-width:590px; }
+.trip-comparison th { min-width:0; position:static; }
+.trip-comparison tbody th { color:var(--text); background:transparent; font-weight:700; }
+.trip-comparison td, .trip-comparison th { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.trip-comparison-note { color:var(--muted); line-height:1.6; font-size:.95rem; }
+@media (max-width:600px) { .trip-comparison table { min-width:590px; } .trip-comparison td,.trip-comparison th { padding:12px 10px !important; } }

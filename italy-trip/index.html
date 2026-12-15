@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="site.css?v=37">
-  <link rel="stylesheet" href="dashboard.css?v=18">
+  <link rel="stylesheet" href="dashboard.css?v=19">
   <script src="site.js?v=16" defer></script>
 </head>
 <body data-page="dashboard">
@@ -31,6 +31,21 @@
   <section class="trip-section trip-route" aria-labelledby="route-heading">
     <div class="section-heading"><h2 id="route-heading">המסלול שבחרנו</h2></div>
     <ol id="trip-stays" class="trip-stays"><li><strong>מילאנו</strong></li><li><strong>אגם קומו</strong></li><li><strong>רומא</strong></li></ol>
+  </section>
+  <section class="trip-section trip-comparison" aria-labelledby="trip-comparison-heading">
+    <div class="section-heading"><h2 id="trip-comparison-heading">השוואת האפשרויות</h2></div>
+    <section class="table-scroll" tabindex="0" aria-label="השוואת משך הטיול והעלות">
+      <table>
+        <caption class="sr-only">השוואת תאריכי הטיול ועלות משוערת לאדם ולזוג</caption>
+        <thead><tr><th scope="col">תאריכים</th><th scope="col">לילות</th><th scope="col">מילאנו / קומו / רומא</th><th scope="col">לאדם</th><th scope="col">לזוג</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><bdi dir="ltr">31.5–8.6</bdi></th><td>8</td><td><bdi dir="ltr">3 / 2 / 3</bdi></td><td><bdi dir="ltr">₪7,819</bdi></td><td><bdi dir="ltr">₪15,638</bdi></td></tr>
+          <tr><th scope="row"><bdi dir="ltr">31.5–9.6</bdi></th><td>9</td><td><bdi dir="ltr">3 / 2 / 4</bdi></td><td>כ־<bdi dir="ltr">₪8,435</bdi></td><td>כ־<bdi dir="ltr">₪16,869</bdi></td></tr>
+          <tr><th scope="row"><bdi dir="ltr">31.5–10.6</bdi></th><td>10</td><td><bdi dir="ltr">3 / 2 / 5</bdi></td><td><bdi dir="ltr">₪9,050</bdi></td><td><bdi dir="ltr">₪18,100</bdi></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="trip-comparison-note">הערכה הכוללת טיסות, מלונות, נסיעות, אטרקציות ואוכל לפי <bdi dir="ltr">₪300</bdi> לאדם ליום. מחירי הטיסות והמלונות נבדקו ב־<bdi dir="ltr">15.12.2026</bdi> ועשויים להשתנות; מחיר המלון ברומא לחברי Booking. ללא ביטוח וקניות.</p>
   </section>
   <section class="trip-section overview" aria-labelledby="selected-heading">
     <div class="section-heading"><h2 id="selected-heading">הבחירות שלנו</h2></div>
