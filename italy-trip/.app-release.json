@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "italy-trip",
-  "version": "1.0.11",
-  "sourceCommit": "a1bd9290bb1197b22c0866ce4b65b7782b23e8cf",
+  "version": "1.0.12",
+  "sourceCommit": "6b8218a69c4b92c9d7f2690f629c4eed590b6cae",
   "files": {
-    "index.html": "782070560d9ac3437215a333a5567f0c6a87967b182beab668e7348abad6e520",
-    "flights/index.html": "1d211074d9b8603ed3fba9d5c0b64c54272efc4466238db128e9016055bfa6b4",
+    "index.html": "8bddc2e7338b726ebfd06d83e9351ce34607a6b49e162dac3e9a5ae1ca72d697",
+    "flights/index.html": "de2070febfde9134bdb0101d16a01402a5f4793f5082128956c7fd0663bfc72b",
     "hotels/index.html": "35d54fc37bcf3464cfe3dcd31c006dfc1c7320df98f35aeed15490447340f39e",
     "attractions/index.html": "bcc551087e309922bb038f7a520fa88436112f2affb007d96d9372a4759c5be5",
     "flights.html": "3289f58ab9f3d5fb0b8156e799854fde56a60a99e50093f6d37d724ec1678db6",
@@ -13,7 +13,7 @@
     "may-june.html": "970573a48a9a79515c2d078be34ac98fa27d9c1ec36f70e034b672250f6fc918",
     "site.css": "400454b9ff9dd44b5198d45316db39d729842be949315bf4ebbb17c37de54aaa",
     "dashboard.css": "84162acd983b6eea5206e18e3cd7bf26a02eafa99242196dd9b13ed7c70aa621",
-    "flights.css": "0f675e700f52c5b024f2fc9419d639fa68c29a8c82eecdf58f7aa0b2b202115d",
+    "flights.css": "55388027fda1036680dc578a80d220db4b6f523c574d1271ce3ee6d7c451f117",
     "hotels.css": "b4c80f0a6ef89c020e5a0346ad5066ed86590b2b1320b775e14ac18171b84f6b",
     "placeholder.css": "a43e2181aad9f7a5df0a25cf65a5f2201c06371561ec3b36beede70fda74f913",
     "site.js": "6a92e00c2e0b809fe4849871e4f19068c824cdfa2189ca70baeaa9e8cacd321d",
@@ -27,6 +27,6 @@
     "assets/como-cover.jpg": "d01b68d86099c9789496b5fafa4e3e5cfdcc8c25f7658909e4f3c47a7a8a22ba",
     "data/flights.json": "a3875c0598d95c0a3100f4c22b374cdad6ad58da222def4a344d914797dfd13d",
     "data/hotels.json": "99d48296e108d0b20bdaae7a4e28eef28e554df55ed9b02d726216a12cc08ce4",
-    "version.txt": "786f0c5485805a4c3c20c02baa573735779a2736a08ecd3fa1b074b778783315"
+    "version.txt": "3f69e1f82b8a42202949e5b68227b5ba823e26233373ece0fcbfd778560e1245"
   }
 }
