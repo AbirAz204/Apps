@@ -238,3 +238,6 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
 .trip-section:has(#rome-options-heading) .rome-option table { min-width: 380px; }
 .trip-section:has(#rome-options-heading) th { min-width: 0; }
 .trip-section:has(#rome-options-heading) caption { text-align: start; font-weight: 700; padding: .7rem 0; }
+
+.preferred-choice { background: #e8f3eb; }
+.preferred-badge { display: inline-block; margin-inline-start: .35rem; padding: .15rem .45rem; border-radius: 1rem; background: #1c5942; color: #fff; font-size: .75rem; white-space: nowrap; }
