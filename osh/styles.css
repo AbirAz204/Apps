@@ -330,3 +330,7 @@ button[data-working]::before {
   border-radius: 50%;
   vertical-align: -.04em;
 }
+
+.auth-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.auth-guest { display: grid; gap: 5px; margin-block-start: 14px; text-align: center; }
+.auth-guest small { color: #666661; }

@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.6';
-import * as V from './vault.js?v=1.13.6';
-import * as S from './sync.js?v=1.13.6';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.6';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.6';
-import {startUpdates} from './updates.js?v=1.13.6';
+import * as M from './model.js?v=1.14.0';
+import * as V from './vault.js?v=1.14.0';
+import * as S from './sync.js?v=1.14.0';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.0';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.0';
+import {startUpdates} from './updates.js?v=1.14.0';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -284,7 +284,7 @@ function showUpdateStatus(status=updateStatus){
  button.toggleAttribute('data-working',busy);
  button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
-function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
+function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -338,17 +338,50 @@ async function boot(){
 function auth(){
  rememberScroll();persistScroll();
  root.innerHTML=`<div class="auth">${brand()}<h1>כניסה ל־Osh</h1><form id="auth-form">
- <label>שם סנכרון<input name="syncUser" dir="ltr" autocomplete="username" maxlength="64" required></label>
+ <label>שם משתמש<input name="syncUser" dir="ltr" autocomplete="username" maxlength="64" required></label>
  <label>אסימון GitHub<input name="token" dir="ltr" type="password" autocomplete="off" required></label>
- <div id="auth-error" role="alert"></div><button class="primary wide">כניסה</button></form></div>`;
- root.querySelector('form').onsubmit=async event=>{
+ <div id="auth-error" role="alert"></div>
+ <div class="auth-actions">
+  <button class="primary" type="submit" value="signin">כניסה</button>
+  <button type="submit" value="register">הרשמה</button>
+ </div>
+ <div class="auth-guest"><button type="button" id="continue-guest" aria-describedby="guest-storage">המשך כאורח</button>
+  <small id="guest-storage">הנתונים נשמרים במכשיר הזה בלבד.</small>
+ </div></form></div>`;
+ const form=root.querySelector('#auth-form');
+ async function run(openSession,button,label){
+  const controls=[...form.querySelectorAll('button')],alert=form.querySelector('#auth-error'),original=button.textContent;
+  if(controls.some(control=>control.disabled))return;
+  controls.forEach(control=>control.disabled=true);
+  alert.className='';alert.textContent='';
+  button.textContent=label;
+  try{await activate(await openSession())}
+  catch(error){alert.className='errorbox';alert.textContent=error.message}
+  finally{controls.forEach(control=>control.disabled=false);button.textContent=original}
+ }
+ form.onsubmit=async event=>{
   event.preventDefault();
-  const fields=new FormData(event.target),button=event.submitter;
-  button.disabled=true;button.textContent='מתחבר ל־GitHub…';
-  try{await activate(await S.signIn(fields.get('syncUser').trim().toLowerCase(),fields.get('token').trim()))}
-  catch(error){const alert=root.querySelector('#auth-error');if(alert){alert.className='errorbox';alert.textContent=error.message}}
-  finally{if(button.isConnected){button.disabled=false;button.textContent='כניסה'}}
+  const fields=new FormData(form),button=event.submitter||form.querySelector('button[value=signin]');
+  const register=button.value==='register';
+  const user=fields.get('syncUser').trim().toLowerCase(),token=fields.get('token').trim();
+  await run(()=>register?S.register(user,token):S.signIn(user,token),button,register?'יוצר חשבון…':'מתחבר ל־GitHub…');
  };
+ form.querySelector('#continue-guest').onclick=event=>run(async()=>{
+  if(V.read())throw Error('במכשיר כבר שמורה כספת. הנתונים הקיימים נשמרו.');
+  const data=M.empty();data.profile={name:'אורח',guest:true};
+  const session=await V.newRepositoryVault(data);
+  if(V.read())throw Error('במכשיר כבר שמורה כספת. הנתונים הקיימים נשמרו.');
+  V.storeRepositorySession(session);
+  // Require a restorable local session before allowing a guest to enter records.
+  try{
+   await rememberSession(session);
+   if(!(await restoreSession()))throw Error('Guest session unavailable');
+  }catch{
+   if(V.read()?.id===data.id)localStorage.removeItem('osh.vault.v1');
+   throw Error('לא ניתן להפעיל שמירה מקומית בדפדפן הזה.');
+  }
+  return {...session,remembered:true};
+ },event.currentTarget,'פותח את Osh…');
 }
 function showRecovery(secret){root.innerHTML=`<div class="auth">${brand()}<h1>שומרים את מפתח השחזור</h1><p>שמרו את המפתח בנפרד מהמכשיר. לשחזור לאחר אובדן נדרשים המפתח וגיבוי מוצפן.</p><div class="recovery-key">${esc(secret)}</div><button id="download-key" class="gold">הורדת מפתח השחזור</button><label class="check"><input id="saved-key" type="checkbox">שמרתי את המפתח במקום בטוח</label><button id="start-app" class="primary" disabled>כניסה ל־Osh</button></div>`;root.querySelector('#download-key').onclick=()=>download('Osh-recovery-key.txt',`Osh recovery key — keep private\n\n${secret}\n\nRequires your encrypted backup to restore on a new device.\n`,'text/plain');root.querySelector('#saved-key').onchange=e=>root.querySelector('#start-app').disabled=!e.target.checked;root.querySelector('#start-app').onclick=async()=>{await changed();setup()}}
 function restoreForm(){sheet('שחזור הכספת',`<form><p class="note">מפתח השחזור מאפשר לפתוח את הכספת הקיימת או גיבוי מוצפן. שחזור מחליף את הכספת במכשיר הזה.</p><label>מפתח שחזור<input name="secret" type="password" autocomplete="off" required dir="ltr"></label><label>קוד גישה חדש<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,}" minlength="4" maxlength="32" required></label><label>אימות הקוד החדש<input name="pin2" type="password" inputmode="numeric" minlength="4" maxlength="32" required></label><label>קובץ גיבוי (רשות אם הכספת במכשיר)<input type="file" name="file" accept=".json,application/json" class="fileinput"></label><details><summary>שחזור מגיבוי GitHub</summary><label>מאגר פרטי<input dir="ltr" name="repo" placeholder="owner/Osh-priv"></label><label>אסימון GitHub<input dir="ltr" type="password" name="token" autocomplete="off"></label></details><button class="primary wide">שחזור ופתיחה</button></form>`);bindForm(async f=>{if(f.get('pin')!==f.get('pin2'))throw Error('הקודים אינם זהים');const file=f.get('file');let source=V.read();if(file?.size){if(file.size>15000000)throw Error('הקובץ גדול מדי');source=JSON.parse(await file.text())}else if(f.get('repo')&&f.get('token')){const config={repo:S.canonicalRepo(f.get('repo').trim()),token:f.get('token').trim()};const user=f.get('syncUser')?.trim();if(user)config.path=S.userPath(user);await S.verify(config);const remote=await S.readRemote(config);if(remote?.connection)Object.assign(config,remote.connection);if(!remote)throw Error('לא נמצא גיבוי במאגר');source=remote.box}if(!source)throw Error('יש לבחור קובץ גיבוי או מאגר GitHub');const s=await V.recover(f.get('secret').trim(),f.get('pin'),source);M.validate(s.data);close();await activate(s);toast('הכספת שוחזרה')})}
