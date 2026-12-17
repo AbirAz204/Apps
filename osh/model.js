@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.8';
-export const VERSION='1.12.8';
+import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.12.9';
+export const VERSION='1.12.9';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -138,15 +138,27 @@ export function spendingGroups(db,month){
  }
  return amounts;
 }
+export function isGroceryPlan(db,p){return p?.type==='expenses'&&isGroceryCategory(db.entities[p.category])}
+export function planAwaitsConfirmation(db,p){
+ if(p.status!=='pending')return false;
+ if(p.type!=='expenses'||isGroceryPlan(db,p))return true;
+ return !transactions(db,p.month).some(t=>t.type==='expenses'&&!t.refundOf&&t.planned===p.id);
+}
+export function plannedExpenseTotal(db,month){
+ return list(db,'planned').filter(p=>p.type==='expenses'&&p.month===month&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0);
+}
+function expenseCommitment(db,p){
+ return isGroceryPlan(db,p)?expenseProgress(db,p).remaining:planAwaitsConfirmation(db,p)?p.amount:0;
+}
 // Explicit links take priority; an unlinked purchase matches only one place plan.
-export function purchasePlan(db,t){
+export function purchasePlan(db,t,budgetsOnly=false){
  if(t.planned===null)return null;
  if(t.type!=='expenses')return null;
  if(t.refundOf){const original=db.entities[t.refundOf];if(!original||original.planned===null)return null;t={...original,date:t.date,planned:original.date?.slice(0,7)===t.date?.slice(0,7)?original.planned:undefined,refundOf:null};}
  const plans=list(db,'planned').filter(p=>p.type==='expenses'&&p.month===t.date?.slice(0,7));
  const linked=plans.find(p=>p.id===t.planned);if(linked)return linked;
  const name=normalizeName(t.place||t.name||'');
- const matches=plans.filter(p=>p.status!=='skipped'&&name&&normalizeName(p.place||p.name||'')===name);
+ const matches=plans.filter(p=>(!budgetsOnly||isGroceryPlan(db,p))&&p.status!=='skipped'&&name&&normalizeName(p.place||p.name||'')===name);
  return matches.length===1?matches[0]:null;
 }
 export function expenseProgress(db,p){
@@ -161,11 +173,11 @@ export function expenseProgress(db,p){
 function assertPlanMonth(p,t){
  if(!p||p.deleted||p.type!==t.type||p.month!==t.date?.slice(0,7))throw Error('תאריך התנועה חייב להיות בחודש של הפריט המתוכנן');
 }
-export function saveTransaction(db,values){
+export function saveTransaction(db,values,budgetsOnly=false){
  const t={...values,kind:'transaction'};
  validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
- if(t.type!=='expenses'&&t.planned){
+ if(t.planned&&(t.type!=='expenses'||db.entities[t.planned]?.transaction===t.id)){
   const plan=db.entities[t.planned],previous=db.entities[t.id];
   // Allow repairs to transactions whose plan type was changed by an older release.
   const legacyMismatch=plan&&!plan.deleted&&plan.type!==t.type&&previous?.planned===t.planned&&previous.type===t.type&&previous.date.slice(0,7)===plan.month&&t.date.slice(0,7)===plan.month;
@@ -174,7 +186,7 @@ export function saveTransaction(db,values){
  // Recurring destination plans must exist before resolving an edited purchase.
  ensureMonth(db,t.date.slice(0,7));
  if(t.type==='expenses'&&!t.refundOf&&t.planned!==null){
-  const linked=purchasePlan(db,t);delete t.planned;
+  const linked=purchasePlan(db,t,budgetsOnly);delete t.planned;
   if(linked)t.planned=linked.id;
  }
  return put(db,t);
@@ -186,7 +198,7 @@ export function addPurchase(db,id,values){
  validateAccount(db,transaction);
  return put(db,transaction);
 }
-export function totals(db,month){let income=0,expenses=0,savings=0,pending=0,estimated=0;for(const t of transactions(db,month)){const n=ils(t);if(n===null){pending++;continue}if(t.estimated)estimated++;if(t.type==='income')income+=n;if(t.type==='expenses')expenses+=t.refundOf?-n:n;if(t.type==='savings')savings+=n}const plans=list(db,'planned').filter(x=>x.month===month),m=list(db,'month').find(x=>x.month===month);let commitments=plans.filter(x=>x.status!=='skipped'&&x.type!=='income').reduce((s,x)=>s+(x.type==='expenses'?expenseProgress(db,x).remaining:x.status==='pending'?x.amount:0),0);return {income,expenses,savings,pending,estimated,remain:income-expenses-savings,available:income-expenses-savings-commitments,commitments,plannedIncome:plans.filter(x=>x.status!=='skipped'&&x.type==='income').reduce((s,x)=>s+x.amount,0),plannedSavings:plans.filter(x=>x.status!=='skipped'&&x.type==='savings').reduce((s,x)=>s+x.amount,0),plannedExpenses:monthlyExpenseBudget(db,month),expenseRemaining:monthlyExpenseBudget(db,month)-expenses,plannedSpecificExpenses:plans.filter(p=>p.type==='expenses'&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0)}}
+export function totals(db,month){let income=0,expenses=0,savings=0,pending=0,estimated=0;for(const t of transactions(db,month)){const n=ils(t);if(n===null){pending++;continue}if(t.estimated)estimated++;if(t.type==='income')income+=n;if(t.type==='expenses')expenses+=t.refundOf?-n:n;if(t.type==='savings')savings+=n}const plans=list(db,'planned').filter(x=>x.month===month),m=list(db,'month').find(x=>x.month===month);let commitments=plans.filter(x=>x.status!=='skipped'&&x.type!=='income').reduce((s,x)=>s+(x.type==='expenses'?expenseCommitment(db,x):x.status==='pending'?x.amount:0),0);return {income,expenses,savings,pending,estimated,remain:income-expenses-savings,available:income-expenses-savings-commitments,commitments,plannedIncome:plans.filter(x=>x.status!=='skipped'&&x.type==='income').reduce((s,x)=>s+x.amount,0),plannedSavings:plans.filter(x=>x.status!=='skipped'&&x.type==='savings').reduce((s,x)=>s+x.amount,0),plannedExpenses:monthlyExpenseBudget(db,month),expenseRemaining:monthlyExpenseBudget(db,month)-expenses,plannedSpecificExpenses:plans.filter(p=>p.type==='expenses'&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0)}}
 function balanceMovement(t){
  const amount=ils(t)??0;
  return t.type==='income'||t.refundOf?amount:-amount;
@@ -217,7 +229,7 @@ export function monthlyBalances(db,month){
  for(const p of list(db,'planned').filter(p=>p.month===month&&p.status!=='skipped')){
   const bucket=accounts[accountOf(p)];
   if(p.type==='income')bucket.plannedIncome+=p.amount;
-  if(p.type==='expenses')bucket.commitments+=expenseProgress(db,p).remaining;
+  if(p.type==='expenses')bucket.commitments+=expenseCommitment(db,p);
   if(p.type==='savings'&&p.status==='pending')bucket.commitments+=p.amount;
  }
  for(const [account,bucket] of Object.entries(accounts)){
@@ -228,7 +240,7 @@ export function monthlyBalances(db,month){
 }
 export function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&t.category===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
 export function confirmationDate(p){return dateFor(p.month,p.type==='expenses'||p.day==null?Number(today().slice(-2)):p.day)}
-export function confirm(db,id,changes={}){const p=db.entities[id];if(!p||p.deleted||p.status!=='pending')throw Error('הפריט כבר אושר או דולג');const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:'transaction:'+p.id,planned:p.id};assertPlanMonth(p,values);validateAccount(db,values);const t=put(db,values);put(db,{...p,status:'paid',transaction:t.id});return t}
+export function confirm(db,id,changes={}){const p=db.entities[id];if(!p||p.deleted||!planAwaitsConfirmation(db,p))throw Error('הפריט כבר אושר או דולג');const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:'transaction:'+p.id,planned:p.id};assertPlanMonth(p,values);validateAccount(db,values);const t=put(db,values);put(db,{...p,status:'paid',transaction:t.id});return t}
 export function deleteTransaction(db,id){
  const t=db.entities[id];
  if(list(db,'transaction').some(x=>x.refundOf===id))throw Error('יש למחוק תחילה את ההחזרים המקושרים');
