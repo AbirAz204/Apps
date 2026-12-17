@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.7';
-export const VERSION='1.14.7';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.8';
+export const VERSION='1.14.8';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -10,6 +10,15 @@ export function list(db,kind){return Object.values(db.entities).filter(x=>x.kind
 export function remove(db,id){if(db.entities[id])put(db,{...db.entities[id],deleted:true})}
 export function dateFor(month,day){const [y,m]=month.split('-').map(Number);return `${month}-${String(Math.min(Number(day)||1,new Date(y,m,0).getDate())).padStart(2,'0')}`}
 export function nextMonth(month,step=1){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+step,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+const recordNames=new Intl.Collator('he-IL',{sensitivity:'base'});
+export function compareRecordNames(a,b){return recordNames.compare(a.name??'',b.name??'')}
+export function comparePlannedRecords(a,b){
+ const monthA=a.month??a.start,monthB=b.month??b.start;
+ const dateA=a.day==null?monthA+'-99':dateFor(monthA,a.day);
+ const dateB=b.day==null?monthB+'-99':dateFor(monthB,b.day);
+ return dateA.localeCompare(dateB)||compareRecordNames(a,b);
+}
+export function compareActualRecords(a,b){return b.date.localeCompare(a.date)||compareRecordNames(a,b)}
 export function accountOf(item){
  if(item.account==='bank'||item.account==='tenbis')return item.account;
  return item.type==='income'&&['תןביס','10bs','10bis','tenbis','סטנדביס'].includes(normalizeName(item.name))?'tenbis':'bank';
