@@ -215,9 +215,8 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .monthly-figures .stat { padding: 6px 8px; text-align: start; }
 .monthly-figures .stat span { justify-content: start; }
-.monthly-figures .stat b,
-.monthly-figures .stat small { display: inline; margin: 0; }
-.monthly-figures .stat small { margin-inline-start: 6px; }
+.monthly-figures .stat b { display: block; margin: 0; }
+.monthly-figures .stat b + span { margin-block-start: 2px; }
 .monthly-figures .donut-center strong { font-size: clamp(14px, 4.5vw, 29px); }
 .monthly-figures .donut-center small { max-width: 70%; text-align: center; }
 
@@ -236,8 +235,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
   .monthly-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .monthly-figures .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .monthly-figures .stat { padding: 10px; }
-  .monthly-figures .stat b,
-  .monthly-figures .stat small { display: block; margin: 4px 0 0; }
 }
 
 /* Financial records read in order: identity, details, progress, actions. */
@@ -387,7 +384,7 @@ input[data-amount-input] { text-align: right; }
 .monthly-figures .stats--comparison .stat-column > span { justify-content: center; }
 .monthly-figures .stats--comparison .stat-column > b {
   display: block;
-  margin: 2px 0 0;
+  margin: 0;
   font-size: clamp(13px, 3.8vw, 19px);
   white-space: nowrap;
 }
@@ -428,3 +425,6 @@ input[data-amount-input] { text-align: right; }
 .month-picker-actions span,
 .month-picker-actions small { display: block; }
 .month-picker-actions small { margin-block-start: 3px; font-size: .75rem; }
+
+.expense-group strong { margin-block: 0 2px; }
+.summary small { display: block; margin-block-start: 2px; }
