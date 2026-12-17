@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.22';
-export const VERSION='1.14.22';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.23';
+export const VERSION='1.14.23';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -12,13 +12,18 @@ export function dateFor(month,day){const [y,m]=month.split('-').map(Number);retu
 export function nextMonth(month,step=1){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+step,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
 const recordNames=new Intl.Collator('he-IL',{sensitivity:'base'});
 export function compareRecordNames(a,b){return recordNames.compare(a.name??'',b.name??'')}
+const recordTypeOrder=['income','expenses','savings'];
+function compareRecordTypes(a,b){
+ const rank=type=>{const index=recordTypeOrder.indexOf(type);return index<0?recordTypeOrder.length:index};
+ return rank(a.type)-rank(b.type);
+}
 export function comparePlannedRecords(a,b){
  const monthA=a.month??a.start,monthB=b.month??b.start;
  const dateA=a.day==null?monthA+'-99':dateFor(monthA,a.day);
  const dateB=b.day==null?monthB+'-99':dateFor(monthB,b.day);
- return dateA.localeCompare(dateB)||compareRecordNames(a,b);
+ return dateA.localeCompare(dateB)||(a.day!=null&&b.day!=null?compareRecordTypes(a,b):0)||compareRecordNames(a,b);
 }
-export function compareActualRecords(a,b){return b.date.localeCompare(a.date)||compareRecordNames(a,b)}
+export function compareActualRecords(a,b){return b.date.localeCompare(a.date)||compareRecordTypes(a,b)||compareRecordNames(a,b)}
 export function accountOf(item){
  if(item.account==='bank'||item.account==='tenbis')return item.account;
  return item.type==='income'&&['תןביס','10bs','10bis','tenbis','סטנדביס'].includes(normalizeName(item.name))?'tenbis':'bank';
