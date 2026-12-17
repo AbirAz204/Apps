@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.2';
-import * as V from './vault.js?v=1.15.2';
-import * as S from './sync.js?v=1.15.2';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.2';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.2';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.2';
-import {startUpdates} from './updates.js?v=1.15.2';
+import * as M from './model.js?v=1.15.3';
+import * as V from './vault.js?v=1.15.3';
+import * as S from './sync.js?v=1.15.3';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.3';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.3';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.3';
+import {startUpdates} from './updates.js?v=1.15.3';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -122,7 +122,8 @@ function recordAmount(amount,tone=''){
  return `<span class="amount num ${tone}">${money(amount)}</span>`;
 }
 function plannedRow(p,options={}){
- const date=p.day==null?'':M.dateFor(p.month,p.day).slice(-2)+'.'+Number(p.month.slice(5));
+ const due=p.day==null?'':M.dateFor(p.month,p.day);
+ const date=due?(options.showFullDate?new Date(due+'T12:00:00').toLocaleDateString('he-IL'):due.slice(-2)+'.'+Number(p.month.slice(5))):'';
  const account=accountLabels[M.accountOf(p)];
  const category=db.entities[p.category]?.name;
  const details=[date,options.showType?labels[p.type]:'',account,category];
@@ -159,6 +160,10 @@ function balanceForm(account){
  </form>`);
  bindForm(async f=>{M.setAccountBalance(db,account,date,parseAmountInput(f.get('balance'),-1e11));close();await changed('היתרה עודכנה')});
 }
+function overdueSection(plans,id,title,showFullDate=false){
+ if(!plans.length)return '';
+ return `<section class="overdue-section" aria-labelledby="${id}"><div class="section-head"><h3 id="${id}">${title}</h3></div>${plans.map(p=>plannedRow(p,{showType:true,showFullDate})).join('')}</section>`;
+}
 let homeDate;
 function overview(t,planned){
  homeDate=M.today();
@@ -166,7 +171,7 @@ function overview(t,planned){
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
  const monthlyRemainder=`<div class="balance monthly-remainder"><span>יתרת התמונה החודשית</span><strong class="num ${color(t.remain)}">${money(t.remain)}</strong></div>`;
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t,planned)}</div>${monthlyRemainder}${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdue.length?`<section class="overdue-section" aria-labelledby="overdue-title"><div class="section-head"><h3 id="overdue-title">באיחור</h3></div>${overdue.map(p=>plannedRow(p,{showType:true})).join('')}</section>`:''}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t,planned)}</div>${monthlyRemainder}${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
