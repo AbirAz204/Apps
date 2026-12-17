@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.7';
-export const VERSION='1.12.7';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.8';
+export const VERSION='1.12.8';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -187,6 +187,22 @@ export function addPurchase(db,id,values){
  return put(db,transaction);
 }
 export function totals(db,month){let income=0,expenses=0,savings=0,pending=0,estimated=0;for(const t of transactions(db,month)){const n=ils(t);if(n===null){pending++;continue}if(t.estimated)estimated++;if(t.type==='income')income+=n;if(t.type==='expenses')expenses+=t.refundOf?-n:n;if(t.type==='savings')savings+=n}const plans=list(db,'planned').filter(x=>x.month===month),m=list(db,'month').find(x=>x.month===month);let commitments=plans.filter(x=>x.status!=='skipped'&&x.type!=='income').reduce((s,x)=>s+(x.type==='expenses'?expenseProgress(db,x).remaining:x.status==='pending'?x.amount:0),0);return {income,expenses,savings,pending,estimated,remain:income-expenses-savings,available:income-expenses-savings-commitments,commitments,plannedIncome:plans.filter(x=>x.status!=='skipped'&&x.type==='income').reduce((s,x)=>s+x.amount,0),plannedSavings:plans.filter(x=>x.status!=='skipped'&&x.type==='savings').reduce((s,x)=>s+x.amount,0),plannedExpenses:monthlyExpenseBudget(db,month),expenseRemaining:monthlyExpenseBudget(db,month)-expenses,plannedSpecificExpenses:plans.filter(p=>p.type==='expenses'&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0)}}
+function balanceMovement(t){
+ const amount=ils(t)??0;
+ return t.type==='income'||t.refundOf?amount:-amount;
+}
+export function setAccountBalance(db,account,date,balance){
+ if(!['bank','tenbis'].includes(account)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isSafeInteger(balance))throw Error('יש לבדוק את פרטי היתרה');
+ const month=date.slice(0,7);
+ const recorded=transactions(db,month).filter(t=>t.date===date&&transactionAccount(db,t)===account).reduce((sum,t)=>sum+balanceMovement(t),0);
+ return put(db,{id:'account-balance:'+account+':'+month,kind:'account-balance',account,date,balance,recorded});
+}
+function carriedBalance(db,account,month,monthlyNet){
+ const anchor=list(db,'account-balance').filter(x=>x.account===account&&x.date.slice(0,7)<=month).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ if(!anchor)return monthlyNet;
+ return list(db,'transaction').filter(t=>t.date>=anchor.date&&t.date.slice(0,7)<=month&&transactionAccount(db,t)===account)
+  .reduce((sum,t)=>sum+balanceMovement(t),anchor.balance-anchor.recorded);
+}
 export function monthlyBalances(db,month){
  const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
  const tenbis={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
@@ -204,8 +220,8 @@ export function monthlyBalances(db,month){
   if(p.type==='expenses')bucket.commitments+=expenseProgress(db,p).remaining;
   if(p.type==='savings'&&p.status==='pending')bucket.commitments+=p.amount;
  }
- for(const bucket of Object.values(accounts)){
-  bucket.remaining=bucket.income-bucket.expenses-bucket.savings;
+ for(const [account,bucket] of Object.entries(accounts)){
+  bucket.remaining=carriedBalance(db,account,month,bucket.income-bucket.expenses-bucket.savings);
   bucket.available=bucket.remaining-bucket.commitments;
  }
  return accounts;
