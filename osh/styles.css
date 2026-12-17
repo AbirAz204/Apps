@@ -216,14 +216,29 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .record-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  align-items: center;
+  column-gap: 10px;
 }
 
-.record .record-main > b { font-size: 15px; line-height: 1.35; }
-.record .record-main .amount { max-width: none; font-size: 15px; }
-.record .record-main > svg { width: 16px; height: 16px; align-self: center; }
+.record-body {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.record .record-body > b { font-size: 15px; line-height: 1.35; }
+.record-value { min-width: 0; justify-self: end; text-align: center; }
+.record .record-value .amount {
+  display: block;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.record .record-value .num { font-size: clamp(20px, 5.5vw, 28px); font-weight: 600; }
+.record-value > svg { display: block; width: 16px; height: 16px; }
 
 .row .record-details {
   display: flex;

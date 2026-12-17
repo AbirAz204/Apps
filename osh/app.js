@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.1';
-import * as V from './vault.js?v=1.13.1';
-import * as S from './sync.js?v=1.13.1';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.1';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.1';
-import {startUpdates} from './updates.js?v=1.13.1';
+import * as M from './model.js?v=1.13.2';
+import * as V from './vault.js?v=1.13.2';
+import * as S from './sync.js?v=1.13.2';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.2';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.2';
+import {startUpdates} from './updates.js?v=1.13.2';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -59,9 +59,9 @@ document.fonts?.addEventListener('loadingdone',fitAmounts);
 function categories(){
  return M.list(db,'category').map(c=>({category:c,amount:M.spent(db,month,c.id)})).filter(item=>item.amount!==0).sort((a,b)=>b.amount-a.amount).map(({category,amount})=>`<div class="row record">${recordContent(category.name,{value:recordAmount(amount,'expenses')})}</div>`).join('');
 }
-function recordContent(name,{value='',details=[],progress=''}={}){
+function recordContent(name,{value='',details=[],progress='',actions=''}={}){
  const metadata=details.filter(Boolean).map(detail=>`<span>${esc(detail)}</span>`).join('');
- return `<span class="record-main"><b>${esc(name)}</b>${value}</span>${metadata?`<small class="record-details">${metadata}</small>`:''}${progress}`;
+ return `<span class="record-main"><span class="record-body"><b>${esc(name)}</b>${metadata?`<small class="record-details">${metadata}</small>`:''}${progress}${actions?`<span class="planned-actions record-actions">${actions}</span>`:''}</span>${value?`<span class="record-value">${value}</span>`:''}</span>`;
 }
 function recordAmount(amount,tone=''){
  return `<span class="amount num ${tone}">${money(amount)}</span>`;
@@ -86,7 +86,7 @@ function plannedRow(p,options={}){
  }else{
   buttons=`<span class="tag">${status==='paid'?'אושר':'דולג'}</span>`+action(status==='paid'?'undo':'unskip',status==='paid'?'ביטול אישור':'החזרה',`data-id="${p.id}"`);
  }
- return `<div class="row record planned">${recordContent(p.name,{value:recordAmount(p.amount,p.type),details,progress})}<div class="planned-actions record-actions">${buttons}${edit}</div></div>`;
+ return `<div class="row record planned">${recordContent(p.name,{value:recordAmount(p.amount,p.type),details,progress,actions:buttons+edit})}</div>`;
 }
 function transactionRow(t){
  const amount=M.ils(t),category=db.entities[t.category]?.name;
@@ -123,7 +123,7 @@ function plan(){
   const later=upcoming.filter(p=>p.type===type);
   const amount=t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]];
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
-   <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row record">${recordContent(p.name,{value:recordAmount(p.amount,type),details:['החל מ'+monthLabel(p.start),'חוזר בכל חודש']})}<div class="record-actions">${action('edit-plan','עריכה',`data-id="${p.id}"`)}</div></div>`).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
+   <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row record">${recordContent(p.name,{value:recordAmount(p.amount,type),details:['החל מ'+monthLabel(p.start),'חוזר בכל חודש'],actions:action('edit-plan','עריכה',`data-id="${p.id}"`)})}</div>`).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
  return heading('תכנון החודש')+`<div class="plan-sections">${sections}</div>`+`<div class="section-head section-divider"><h3>התמונה המתוכננת</h3></div><div class="monthly-figures">${donut(t.plannedIncome,t.plannedExpenses,t.plannedSavings,true)}${stats(t,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}">${money(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}</strong></div>`;
 }
