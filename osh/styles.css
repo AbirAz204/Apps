@@ -478,30 +478,30 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 
 
 .monthly-figures.monthly-figures--home {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
 }
 .monthly-figures > .stats:only-child { grid-column: 1 / -1; }
 .monthly-pie {
   justify-self: center;
   width: min(100%, 220px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--pie-fill);
 }
 .monthly-pie svg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   overflow: hidden;
 }
+.monthly-pie text:not(.pie-callout) { text-anchor: middle; }
+.monthly-pie polyline { fill: none; stroke-width: 1; }
 .monthly-pie text {
   fill: #fff;
-  font-size: 6px;
-  font-weight: 600;
-  text-anchor: middle;
+  font-size: 12px;
+  font-weight: 700;
+  dominant-baseline: central;
   direction: ltr;
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
 }
+.monthly-pie text.pie-callout { fill: #252525; font-size: 10px; }
 
 .balance-neutral { color: #141414; }

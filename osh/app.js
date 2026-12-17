@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.9';
-import * as V from './vault.js?v=1.15.9';
-import * as S from './sync.js?v=1.15.9';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.9';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.9';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.9';
-import {startUpdates} from './updates.js?v=1.15.9';
+import * as M from './model.js?v=1.15.10';
+import * as V from './vault.js?v=1.15.10';
+import * as S from './sync.js?v=1.15.10';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.10';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.10';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.10';
+import {startUpdates} from './updates.js?v=1.15.10';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -89,7 +89,7 @@ function monthLabel(m){return new Intl.DateTimeFormat('he-IL',{month:'long',year
 function heading(title,action=''){return `<div class="page-head"><h2>${title}</h2>${action}</div>`}
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
-function monthlyPie(t,{percentOnly=false}={}){
+function monthlyPie(t){
  const slices=[
   {label:labels.expenses,amount:t.expenses,color:'#a74d49'},
   {label:labels.savings,amount:t.savings,color:'#866520'},
@@ -98,27 +98,36 @@ function monthlyPie(t,{percentOnly=false}={}){
  if(!slices.length)return '';
  const total=slices.reduce((sum,slice)=>sum+slice.amount,0);
  const percent=new Intl.NumberFormat('he-IL',{style:'percent',maximumFractionDigits:1});
- let offset=0;
+ const center={x:84,y:60},radius=49;
+ const point=(angle,distance)=>({x:center.x+Math.cos(angle)*distance,y:center.y+Math.sin(angle)*distance});
+ let start=-Math.PI/2;
  const segments=slices.map(slice=>{
-  const share=slice.amount/total,start=offset,end=offset+=share;
-  const stops=`${slice.color} ${start*100}% ${end*100}%`;
-  const angle=(start+end)*Math.PI-Math.PI/2;
-  const radius=slices.length===1?0:30;
-  const x=50+Math.cos(angle)*radius,y=50+Math.sin(angle)*radius;
-  const amount=money(slice.amount),value=percent.format(share);
-  const narrow=share<0.13;
-  let rotation=angle*180/Math.PI;
-  if(rotation>90&&rotation<270)rotation-=180;
-  const text=percentOnly
-   ?`<text x="${x}" y="${y}" dominant-baseline="central">${value}</text>`
-   :narrow
-   ?`<text textLength="29" lengthAdjust="spacingAndGlyphs" transform="translate(${x} ${y}) rotate(${rotation})" dominant-baseline="central">${amount} · ${value}</text>`
-   :`<text x="${x}" y="${y-1}">${amount}</text><text x="${x}" y="${y+7}">${value}</text>`;
-  return {stops,text,description:`${slice.label} ${amount} ${value}`};
+  const share=slice.amount/total,end=start+share*2*Math.PI,mid=(start+end)/2;
+  const from=point(start,radius),to=point(end,radius),rim=point(mid,radius),elbow=point(mid,radius+5);
+  const inside=point(mid,share===1?0:29);
+  const shape=share===1
+   ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="${slice.color}"/>`
+   :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="${slice.color}"/>`;
+  start=end;
+  const value=share<0.001?'<0.1%':percent.format(share);
+  return {...slice,shape,value,inside,rim,elbow,outside:share<0.15,labelY:elbow.y};
  });
- const fill=slices.length===1?slices[0].color:`conic-gradient(${segments.map(segment=>segment.stops).join(', ')})`;
- return `<div class="monthly-pie" role="img" style="--pie-fill:${fill}" aria-label="${segments.map(segment=>segment.description).join(', ')}">
-  <svg viewBox="0 0 100 100" aria-hidden="true">${segments.map(segment=>segment.text).join('')}</svg>
+ for(const left of [true,false]){
+  const labels=segments.filter(s=>s.outside&&(s.rim.x<center.x)===left).sort((a,b)=>a.labelY-b.labelY);
+  let nextY=11;
+  for(const [index,s] of labels.entries()){
+   s.labelY=Math.min(Math.max(s.labelY,nextY),109-13*(labels.length-1-index));
+   nextY=s.labelY+13;
+  }
+ }
+ const leftEdge=segments.some(s=>s.outside&&s.rim.x<center.x)?0:30;
+ const rightEdge=segments.some(s=>s.outside&&s.rim.x>=center.x)?168:138;
+ return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
+  <svg viewBox="${leftEdge} 0 ${rightEdge-leftEdge} 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
+   if(!s.outside)return `<text x="${s.inside.x}" y="${s.inside.y}">${esc(s.value)}</text>`;
+   const left=s.rim.x<center.x,x=left?31:137;
+   return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="${s.color}"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
+  }).join('')}</svg>
  </div>`;
 }
 function stats(t,values,planned=false){
@@ -235,7 +244,7 @@ function plan(t,planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(planEntry).join('')}${later.map(planEntry).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
- return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures">${monthlyPie(planned,{percentOnly:true})}${stats(t,planned,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(planned.remain)}">${money(planned.remain)}</strong></div></section><div class="plan-sections">${sections}</div>`;
+ return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures">${monthlyPie(planned)}${stats(t,planned,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(planned.remain)}">${money(planned.remain)}</strong></div></section><div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p)).join('')}`:'';
