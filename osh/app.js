@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.13';
-import * as V from './vault.js?v=1.15.13';
-import * as S from './sync.js?v=1.15.13';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.13';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.13';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.13';
-import {startUpdates} from './updates.js?v=1.15.13';
+import * as M from './model.js?v=1.15.14';
+import * as V from './vault.js?v=1.15.14';
+import * as S from './sync.js?v=1.15.14';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.14';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.14';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.14';
+import {startUpdates} from './updates.js?v=1.15.14';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -115,28 +115,26 @@ function monthlyPie(t){
  const segments=slices.map(slice=>{
   const share=slice.amount/total,end=start+share*2*Math.PI,mid=(start+end)/2;
   const from=point(start,radius),to=point(end,radius),rim=point(mid,radius),elbow=point(mid,radius+5);
-  const inside=point(mid,share===1?0:31);
   const shape=share===1
    ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="${slice.color}"/>`
    :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="${slice.color}"/>`;
   start=end;
   const formatted=percent.format(share);
   const value=share<0.001?'<0.1%':share<1&&formatted===percent.format(1)?'>99.9%':formatted;
-  return {...slice,shape,value,inside,rim,elbow,outside:share<0.23,labelY:elbow.y};
+  return {...slice,shape,value,rim,elbow,labelY:elbow.y};
  });
  for(const left of [true,false]){
-  const labels=segments.filter(s=>s.outside&&(s.rim.x<center.x)===left).sort((a,b)=>a.labelY-b.labelY);
+  const labels=segments.filter(s=>(s.rim.x<center.x)===left).sort((a,b)=>a.labelY-b.labelY);
   let nextY=11;
   for(const [index,s] of labels.entries()){
-   s.labelY=Math.min(Math.max(s.labelY,nextY),109-17*(labels.length-1-index));
-   nextY=s.labelY+17;
+   s.labelY=Math.min(Math.max(s.labelY,nextY),109-23*(labels.length-1-index));
+   nextY=s.labelY+23;
   }
  }
- const leftEdge=segments.some(s=>s.outside&&s.rim.x<center.x)?-9:30;
- const rightEdge=segments.some(s=>s.outside&&s.rim.x>=center.x)?177:138;
+ const leftEdge=segments.some(s=>s.rim.x<center.x)?-9:30;
+ const rightEdge=segments.some(s=>s.rim.x>=center.x)?177:138;
  return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
   <svg viewBox="${leftEdge} 0 ${rightEdge-leftEdge} 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
-   if(!s.outside)return `<text x="${s.inside.x}" y="${s.inside.y}">${esc(s.value)}</text>`;
    const left=s.rim.x<center.x,x=left?31:137;
    return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="${s.color}"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
   }).join('')}</svg>
