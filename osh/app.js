@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.28';
-import * as V from './vault.js?v=1.14.28';
-import * as S from './sync.js?v=1.14.28';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.28';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.28';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.28';
-import {startUpdates} from './updates.js?v=1.14.28';
+import * as M from './model.js?v=1.14.29';
+import * as V from './vault.js?v=1.14.29';
+import * as S from './sync.js?v=1.14.29';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.29';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.29';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.29';
+import {startUpdates} from './updates.js?v=1.14.29';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -213,34 +213,50 @@ function bindAccount(form,getType,manual=false){
  refresh();
 }
 function plannedForm(id,type='expenses'){
- const original=db.entities[id]||{},p=original.kind==='template'?{...original,...M.templateAt(original,M.nextRecurringMonth(original,month)||month)}:original,categories=M.list(db,'category'),wasRecurring=id&&M.isRecurring(db,p);
+ const original=db.entities[id]||{},start=original.kind==='template'?(M.nextRecurringMonth(original,month)||month):month;
+ const p=original.kind==='template'?{...original,...M.templateAt(original,start),month:start}:original;
+ const categories=M.list(db,'category'),duration=id?M.planDuration(db,p,true):{kind:'monthly'};
+ const initial={month:'month',monthly:'future',limited:'limited'}[duration.kind];
+ const firstFuture=M.nextMonth(month);
  type=p.type||type;
  if(type==='expenses'&&!categories.length&&!id){categoryForm();return}
- sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="משכורת, שכר דירה או חשבון השקעות"></label><div class="form-grid"><label>סכום בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}<label class="check recurrence-switch"><input type="checkbox" role="switch" name="recurring" ${!id||wasRecurring?'checked':''}>חוזר בכל חודש</label><fieldset class="scope-options" data-expense-duration><legend>משך התכנון</legend><label class="scope-option"><input type="radio" name="duration" value="month" ${id?'checked':''}>רק החודש הזה</label><label class="scope-option"><input type="radio" name="duration" value="future" ${!id?'checked':''}>מהחודש הזה ואילך</label><label class="scope-option"><input type="radio" name="duration" value="limited">מספר חודשים</label><label data-month-count hidden>מספר חודשים כולל החודש הזה<input name="monthCount" type="number" min="2" max="1200" step="1" inputmode="numeric"></label></fieldset><div data-plan-scope ${wasRecurring?'':'hidden'}>${planScope()}</div><p class="note" data-repeat-note></p><div class="edit-actions"><button class="primary wide">שמירת הפריט</button>${id?action('delete-plan','מחיקת הפריט',`type="button" data-id="${id}"`,'danger wide'):''}</div></form>`);
- const form=modal.querySelector('form'),repeat=form.elements.recurring;
+ sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="משכורת, שכר דירה או חשבון השקעות"></label><div class="form-grid"><label>סכום בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}<fieldset class="scope-options" data-plan-duration><legend>מתי לתכנן?</legend>
+ <label class="scope-option"><input type="radio" name="duration" value="month" ${initial==='month'?'checked':''}>החודש הנוכחי</label>
+ <label class="scope-option"><input type="radio" name="duration" value="scheduled">חודש עתידי</label>
+ <label class="scope-option"><input type="radio" name="duration" value="future" ${initial==='future'?'checked':''}>כל חודש</label>
+ <label class="scope-option"><input type="radio" name="duration" value="limited" ${initial==='limited'?'checked':''}>מספר חודשים</label>
+ <label hidden>בחירת חודש עתידי<input name="targetMonth" type="month" min="${firstFuture}" value="${firstFuture}"></label>
+ <label hidden>כמה חודשים כולל החודש הזה?<input name="monthCount" type="number" min="2" max="1200" step="1" inputmode="numeric" value="${duration.count??''}"></label>
+ </fieldset><div class="edit-actions"><button class="primary wide">שמירת הפריט</button>${id?action('delete-plan','מחיקת הפריט',`type="button" data-id="${id}"`,'danger wide'):''}</div></form>`);
+ const form=modal.querySelector('form');
  if(p.status==='paid'){
   form.elements.type.disabled=true;
   form.elements.type.closest('label').insertAdjacentHTML('beforeend','<small>כדי לשנות סוג, יש לבטל תחילה את האישור.</small>');
+  form.querySelector('[name=duration][value=scheduled]').disabled=true;
  }
  const refresh=()=>{
-  const expense=form.elements.type.value==='expenses';
-  form.querySelector('[data-expense-fields]').hidden=!expense;
-  const limited=expense&&form.elements.duration.value==='limited';
-  form.querySelector('[data-expense-duration]').hidden=!expense;
-  repeat.closest('label').hidden=expense;
-  form.elements.monthCount.closest('label').hidden=!limited;
-  form.elements.monthCount.disabled=!limited;form.elements.monthCount.required=limited;
-  form.querySelector('[data-plan-scope]').hidden=expense||!wasRecurring||!repeat.checked;
-  form.querySelector('[data-repeat-note]').hidden=expense;
-  form.querySelector('[data-repeat-note]').textContent=!repeat.checked?(wasRecurring?'יישמר בחודש הזה. החזרה החודשית תיפסק מהחודש הבא.':'יישמר רק ב'+monthLabel(month)+'.'):wasRecurring?'בחרו אם השינוי חל רק החודש או גם בחודשים הבאים.':'יופיע ב'+monthLabel(month)+' ובכל חודש אחריו.';
+  form.querySelector('[data-expense-fields]').hidden=form.elements.type.value!=='expenses';
+  for(const [input,visible] of [[form.elements.monthCount,form.elements.duration.value==='limited'],[form.elements.targetMonth,form.elements.duration.value==='scheduled']]){
+   input.closest('label').hidden=!visible;
+   input.disabled=!visible;
+   input.required=visible;
+  }
  };
- form.elements.type.addEventListener('change',refresh);repeat.addEventListener('change',refresh);form.querySelector('[data-expense-duration]').addEventListener('change',refresh);refresh();
+ form.elements.type.addEventListener('change',refresh);
+ form.querySelector('[data-plan-duration]').addEventListener('change',refresh);
+ refresh();
  bindAccount(form,()=>form.elements.type.value,Boolean(p.id));
  bindForm(async f=>{
   const type=f.get('type')??p.type,category=type==='expenses'?f.get('category'):'';
   if(type==='expenses'&&!category)throw Error('יש לבחור קטגוריה להוצאה');
-  M.savePlan(db,month,{id,type,account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:type==='expenses'?(p.place||''):'',recurring:type==='expenses'?(f.get('duration')!=='month'||Boolean(p.template||original.kind==='template')):f.has('recurring'),scope:(type==='expenses'?f.get('duration'):f.get('scope'))||'month',monthCount:Number(f.get('monthCount'))});
-  close();await changed('התכנון נשמר');
+  const scope=f.get('duration');
+  const values={id,type,account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:type==='expenses'?(p.place||''):'',recurring:scope==='future'||scope==='limited',scope,monthCount:Number(f.get('monthCount'))};
+  const target=f.get('targetMonth');
+  if(scope==='scheduled'){
+   if(target<firstFuture)throw Error('יש לבחור חודש עתידי תקין');
+   M.movePlanToFutureMonth(db,start,target,values);
+  }else M.savePlan(db,month,values);
+  close();await changed(scope==='scheduled'?'התכנון נשמר ל'+monthLabel(target):'התכנון נשמר');
  });
 }
 function deletePlannedForm(id){
