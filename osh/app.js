@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.30';
-import * as V from './vault.js?v=1.14.30';
-import * as S from './sync.js?v=1.14.30';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.30';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.30';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.30';
-import {startUpdates} from './updates.js?v=1.14.30';
+import * as M from './model.js?v=1.14.31';
+import * as V from './vault.js?v=1.14.31';
+import * as S from './sync.js?v=1.14.31';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.31';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.31';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.31';
+import {startUpdates} from './updates.js?v=1.14.31';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -553,7 +553,8 @@ function monthPicker(origin){
   </div>
   <div class="month-picker-actions">
    ${action('this-month',`<span>לחודש הנוכחי</span><small>${esc(monthLabel(current))}</small>`)}
-   ${action('reset-month',`<span>איפוס</span><small>${esc(monthLabel(month))}</small>`,'','danger')}
+   ${action('reset-month',`<span>איפוס נתונים</span><small>${esc(monthLabel(month))}</small>`,'data-id="data"','danger')}
+   ${action('reset-month',`<span>איפוס מוחלט</span><small>${esc(monthLabel(month))}</small>`,'data-id="full"','danger')}
   </div>`,'',origin);
  const yearControl=modal.querySelector('[name=year]'),monthButtons=modal.querySelectorAll('[data-month-index]'),arrows=modal.querySelectorAll('[data-year-step]');
  function refresh(){
@@ -625,8 +626,13 @@ if(a==='export-csv'){
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
 if(a==='month')monthPicker(button);if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
 if(a==='reset-month'){
- const selected=month;
- ask('איפוס '+monthLabel(selected),'התנועות, עדכוני היתרה וההתאמות המקומיות בתכנון של החודש יימחקו. פריטים חוזרים יחזרו לתכנון כשהם ממתינים לאישור. האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{M.resetMonth(db,selected);await changed('החודש אופס')});
+ const selected=month,full=id==='full';
+ const title=full?'איפוס מוחלט':'איפוס נתונים';
+ const scope=full?'התנועות, עדכוני היתרה וכל פריטי התכנון בחודש הזה יימחקו. תכנון חוזר בחודשים אחרים יישאר.':'התנועות ועדכוני היתרה בחודש הזה יימחקו. התכנון יישאר ופריטים שאושרו יחזרו להמתין לאישור.';
+ ask(title+' · '+monthLabel(selected),scope+' האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{
+  M.resetMonth(db,selected,id);
+  await changed(full?'החודש אופס במלואו':'נתוני החודש אופסו');
+ });
 }
 if(a==='this-month'||a==='pick-month'){month=a==='this-month'?M.monthNow():id;M.ensureMonth(db,month);close();await changed()}
 if(a==='check-updates')await checkUpdates({manual:true});

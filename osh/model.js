@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.30';
-export const VERSION='1.14.30';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.31';
+export const VERSION='1.14.31';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -106,22 +106,20 @@ export function ensureMonth(db,month){
  for(const t of list(db,'template'))materialize(db,t,month);
  return m;
 }
-export function resetMonth(db,month){
- if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('יש לבחור חודש תקין');
+export function resetMonth(db,month,mode='data'){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!['data','full'].includes(mode))throw Error('יש לבחור חודש וסוג איפוס תקינים');
  const allTransactions=list(db,'transaction'),monthTransactions=transactions(db,month);
  const ids=new Set(monthTransactions.map(t=>t.id));
  if(allTransactions.some(t=>ids.has(t.refundOf)&&!ids.has(t.id)))throw Error('יש החזר בחודש אחר שמקושר להוצאה בחודש הזה. כדי לאפס, יש לטפל תחילה בהחזר המקושר.');
+ if(mode==='full')ensureMonth(db,month);
  for(const t of monthTransactions)remove(db,t.id);
  for(const balance of list(db,'account-balance').filter(b=>b.date.slice(0,7)===month))remove(db,balance.id);
- remove(db,'month:'+month);
- for(const p of Object.values(db.entities).filter(p=>p.kind==='planned'&&p.month===month)){
-  const template=templateAt(db.entities[p.template],month);
-  if(template){
-   put(db,{id:p.id,kind:'planned',month,...fieldsOf(template),template:p.template,status:'pending'});
-  }else if(!p.deleted){
-   remove(db,p.id);
-  }
+ for(const plan of list(db,'planned').filter(p=>p.month===month)){
+  if(mode==='full')put(db,{...plan,deleted:true,recurrenceStopped:false});
+  else if(plan.status==='paid'||ids.has(plan.transaction))
+   put(db,{...plan,status:plan.status==='paid'?'pending':plan.status,transaction:null});
  }
+ if(mode==='full')remove(db,'month:'+month);
  return ensureMonth(db,month);
 }
 export function nextRecurringMonth(t,month){return [t.start,...(t.changes||[]).map(c=>c.from)].filter(m=>m&&m>month&&templateAt(t,m)).sort()[0]||null}

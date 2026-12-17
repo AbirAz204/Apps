@@ -411,6 +411,7 @@ input[data-amount-input] { text-align: right; }
   padding-block-start: 12px;
   border-block-start: 1px solid #e3e1d8;
 }
+.month-picker-actions [data-action='this-month'] { grid-column: 1 / -1; }
 .month-picker-actions button { padding: 7px 4px; line-height: 1.3; }
 .month-picker-actions span,
 .month-picker-actions small { display: block; }
