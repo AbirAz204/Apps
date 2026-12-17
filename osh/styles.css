@@ -480,7 +480,7 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 .monthly-figures.monthly-figures--home {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
-.monthly-figures--home > .stats:only-child { grid-column: 1 / -1; }
+.monthly-figures > .stats:only-child { grid-column: 1 / -1; }
 .monthly-pie {
   justify-self: center;
   width: min(100%, 220px);

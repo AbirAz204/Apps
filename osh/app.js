@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.8';
-import * as V from './vault.js?v=1.15.8';
-import * as S from './sync.js?v=1.15.8';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.8';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.8';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.8';
-import {startUpdates} from './updates.js?v=1.15.8';
+import * as M from './model.js?v=1.15.9';
+import * as V from './vault.js?v=1.15.9';
+import * as S from './sync.js?v=1.15.9';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.9';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.9';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.9';
+import {startUpdates} from './updates.js?v=1.15.9';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -89,8 +89,7 @@ function monthLabel(m){return new Intl.DateTimeFormat('he-IL',{month:'long',year
 function heading(title,action=''){return `<div class="page-head"><h2>${title}</h2>${action}</div>`}
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
-function donut(income,expenses,savings,planned=false){const remaining=income-expenses-savings,parts=[Math.max(0,expenses),Math.max(0,savings),Math.max(0,remaining)],den=Math.max(income,parts.reduce((a,b)=>a+b,0),1);let offset=0;const colors=['#b45f5b','#927333','#5b7fa8'];let circles=parts.map((n,i)=>{const p=n/den*100,svg=`<circle cx="60" cy="60" r="49" pathLength="100" stroke="${colors[i]}" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${-offset}"/>`;offset+=p;return svg}).join('');return `<div class="donut" role="img" aria-label="${planned?'תכנון':'בפועל'}: הכנסות ${money(income)}, הוצאות ${money(expenses)}, חסכונות ${money(savings)}, יתרה ${money(remaining)}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="49" stroke="#eeeeea"/>${circles}</svg><div class="donut-center">${planned?'<small>הכנסה מתוכננת</small>':''}<strong class="num">${money(income)}</strong></div></div>`}
-function monthlyPie(t){
+function monthlyPie(t,{percentOnly=false}={}){
  const slices=[
   {label:labels.expenses,amount:t.expenses,color:'#a74d49'},
   {label:labels.savings,amount:t.savings,color:'#866520'},
@@ -110,7 +109,9 @@ function monthlyPie(t){
   const narrow=share<0.13;
   let rotation=angle*180/Math.PI;
   if(rotation>90&&rotation<270)rotation-=180;
-  const text=narrow
+  const text=percentOnly
+   ?`<text x="${x}" y="${y}" dominant-baseline="central">${value}</text>`
+   :narrow
    ?`<text textLength="29" lengthAdjust="spacingAndGlyphs" transform="translate(${x} ${y}) rotate(${rotation})" dominant-baseline="central">${amount} · ${value}</text>`
    :`<text x="${x}" y="${y-1}">${amount}</text><text x="${x}" y="${y+7}">${value}</text>`;
   return {stops,text,description:`${slice.label} ${amount} ${value}`};
@@ -135,7 +136,7 @@ function expenseGroupSummary(){
  return `<section class="expense-groups" aria-label="הוצאות לפי קבוצה">${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><strong class="num expenses">${money(amounts[group])}</strong><span>${label}</span></div>`).join('')}</section>`;
 }
 function fitAmounts(){
- for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
+ for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num')){
   element.style.fontSize='';let size=parseFloat(getComputedStyle(element).fontSize);
   const minimum=element.parentElement.matches('.account-balance')?9:11;
   while(element.clientWidth>0&&element.scrollWidth>element.clientWidth+1&&size>minimum){size-=.5;element.style.fontSize=size+'px'}
@@ -234,7 +235,7 @@ function plan(t,planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(planEntry).join('')}${later.map(planEntry).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
- return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures">${donut(planned.income,planned.expenses,planned.savings,true)}${stats(t,planned,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(planned.remain)}">${money(planned.remain)}</strong></div></section><div class="plan-sections">${sections}</div>`;
+ return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures">${monthlyPie(planned,{percentOnly:true})}${stats(t,planned,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(planned.remain)}">${money(planned.remain)}</strong></div></section><div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p)).join('')}`:'';
