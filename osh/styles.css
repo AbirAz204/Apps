@@ -427,3 +427,18 @@ input[data-amount-input] { text-align: right; }
 
 .expense-group strong { margin-block: 0 2px; }
 .summary small { display: block; margin-block-start: 2px; }
+
+/* Equal columns on either side keep settings subpage titles centered. */
+dialog > header:has(.dialog-title > [data-action="settings"]) {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+dialog > header:has(.dialog-title > [data-action="settings"]) > .dialog-title {
+  display: contents;
+}
+dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
