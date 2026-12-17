@@ -475,3 +475,42 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 .overdue-section h3 { color: #8f3b36; }
 .overdue-section .row { border-block-end-color: #ead0cb; }
 .overdue-section .row:last-child { border-block-end: 0; }
+
+
+.monthly-figures.monthly-figures--home {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.monthly-pie {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: min(100%, 220px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pie-fill);
+}
+.monthly-pie-details {
+  display: grid;
+  gap: 2px;
+  width: 80%;
+  container-type: inline-size;
+}
+.monthly-pie-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+  padding: 2px 3px;
+  border-inline-start: 3px solid var(--slice-color);
+  border-radius: 4px;
+  background: #fff;
+  color: #222;
+  font-size: clamp(9px, 10cqw, 13px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.pie-amount {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

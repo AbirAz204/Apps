@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.4';
-import * as V from './vault.js?v=1.15.4';
-import * as S from './sync.js?v=1.15.4';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.4';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.4';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.4';
-import {startUpdates} from './updates.js?v=1.15.4';
+import * as M from './model.js?v=1.15.5';
+import * as V from './vault.js?v=1.15.5';
+import * as S from './sync.js?v=1.15.5';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.5';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.5';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.5';
+import {startUpdates} from './updates.js?v=1.15.5';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -90,6 +90,22 @@ function heading(title,action=''){return `<div class="page-head"><h2>${title}</h
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
 function donut(income,expenses,savings,planned=false){const remaining=income-expenses-savings,parts=[Math.max(0,expenses),Math.max(0,savings),Math.max(0,remaining)],den=Math.max(income,parts.reduce((a,b)=>a+b,0),1);let offset=0;const colors=['#b45f5b','#927333','#5b7fa8'];let circles=parts.map((n,i)=>{const p=n/den*100,svg=`<circle cx="60" cy="60" r="49" pathLength="100" stroke="${colors[i]}" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${-offset}"/>`;offset+=p;return svg}).join('');return `<div class="donut" role="img" aria-label="${planned?'תכנון':'בפועל'}: הכנסות ${money(income)}, הוצאות ${money(expenses)}, חסכונות ${money(savings)}, יתרה ${money(remaining)}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="49" stroke="#eeeeea"/>${circles}</svg><div class="donut-center">${planned?'<small>הכנסה מתוכננת</small>':''}<strong class="num">${money(income)}</strong></div></div>`}
+function monthlyPie(t){
+ const expenses=Math.max(0,t.expenses),savings=Math.max(0,t.savings),remaining=Math.max(0,t.remain);
+ const total=expenses+savings+remaining;
+ const expenseStop=total?expenses/total*100:0;
+ const savingsStop=total?(expenses+savings)/total*100:0;
+ const fill=total?`conic-gradient(#b45f5b 0 ${expenseStop}%, #927333 ${expenseStop}% ${savingsStop}%, #5b7fa8 ${savingsStop}% 100%)`:'#eeeeea';
+ const percent=new Intl.NumberFormat('he-IL',{style:'percent',maximumFractionDigits:1});
+ const slices=[
+  {label:labels.expenses,amount:t.expenses,share:expenses,color:'#b45f5b'},
+  {label:labels.savings,amount:t.savings,share:savings,color:'#927333'},
+  {label:'יתרה',amount:t.remain,share:remaining,color:'#5b7fa8'}
+ ].map(slice=>({...slice,percentage:percent.format(total?slice.share/total:0)}));
+ return `<div class="monthly-pie" role="img" style="--pie-fill:${fill}" aria-label="${slices.map(slice=>slice.label+' '+money(slice.amount)+' '+slice.percentage).join(', ')}">
+  <div class="monthly-pie-details" aria-hidden="true">${slices.map(slice=>`<div style="--slice-color:${slice.color}"><bdi class="pie-amount">${money(slice.amount)}</bdi><bdi>${slice.percentage}</bdi></div>`).join('')}</div>
+ </div>`;
+}
 function stats(t,values,planned=false){
  return `<div class="stats${planned?'':' stats--comparison'}">${['income','expenses','savings'].map(type=>{
   const actual=`<b class="num ${type}">${money(planned?values[type]:t[type])}</b><span>${labels[type]}</span>`;
@@ -105,7 +121,7 @@ function expenseGroupSummary(){
  return `<section class="expense-groups" aria-label="הוצאות לפי קבוצה">${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><strong class="num expenses">${money(amounts[group])}</strong><span>${label}</span></div>`).join('')}</section>`;
 }
 function fitAmounts(){
- for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
+ for(const element of root.querySelectorAll('.stat b,.pie-amount,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
   element.style.fontSize='';let size=parseFloat(getComputedStyle(element).fontSize);
   const minimum=element.parentElement.matches('.account-balance')?9:11;
   while(element.clientWidth>0&&element.scrollWidth>element.clientWidth+1&&size>minimum){size-=.5;element.style.fontSize=size+'px'}
@@ -173,7 +189,7 @@ function overview(t,planned){
  const currentMonth=month===homeDate.slice(0,7);
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t,planned)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--home">${stats(t,planned)}${monthlyPie(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
