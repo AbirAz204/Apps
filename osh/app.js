@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.35';
-import * as V from './vault.js?v=1.14.35';
-import * as S from './sync.js?v=1.14.35';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.35';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.35';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.35';
-import {startUpdates} from './updates.js?v=1.14.35';
+import * as M from './model.js?v=1.14.36';
+import * as V from './vault.js?v=1.14.36';
+import * as S from './sync.js?v=1.14.36';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.36';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.36';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.36';
+import {startUpdates} from './updates.js?v=1.14.36';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -166,7 +166,13 @@ function balanceForm(account){
  </form>`);
  bindForm(async f=>{M.setAccountBalance(db,account,date,parseAmountInput(f.get('balance'),-1e11));close();await changed('היתרה עודכנה')});
 }
-function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&M.planAwaitsConfirmation(db,p)).sort(M.comparePlannedRecords);if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}${history()}`}
+let homeDate;
+function overview(){
+ homeDate=M.today();
+ const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)};
+ const currentMonth=month===homeDate.slice(0,7);
+ const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
+if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
@@ -667,7 +673,11 @@ window.addEventListener('storage',e=>{if(e.key==='osh.session.epoch'){lock({forg
 window.addEventListener('pageshow',e=>{if(e.persisted&&!key)boot()});
 window.addEventListener('pagehide',()=>{rememberScroll();persistScroll();key=null;raw=null;db=null});
 let lastInput=0;
-function visibleSync(){if(!document.hidden&&!modal.open&&Date.now()-lastInput>3000)sync().catch(()=>{})}
+function visibleSync(){
+ if(document.hidden||modal.open||Date.now()-lastInput<=3000)return;
+ if(db&&view==='overview'&&homeDate!==M.today())render();
+ sync().catch(()=>{});
+}
 setInterval(visibleSync,20000);window.addEventListener('focus',visibleSync);
 document.addEventListener('input',()=>lastInput=Date.now());
 const checkUpdates=startUpdates({version:M.VERSION,

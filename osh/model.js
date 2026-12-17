@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.35';
-export const VERSION='1.14.35';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.36';
+export const VERSION='1.14.36';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -217,6 +217,11 @@ export function planAwaitsConfirmation(db,p){
  if(p.status!=='pending')return false;
  if(p.type!=='expenses')return true;
  return !transactions(db,p.month).some(t=>t.type==='expenses'&&!t.refundOf&&t.planned===p.id);
+}
+export function pendingPlansForDate(db,date){
+ const month=date.slice(0,7);
+ return list(db,'planned').filter(p=>p.month===month&&p.day!=null&&dateFor(month,p.day)===date&&planAwaitsConfirmation(db,p))
+  .sort(comparePlannedRecords);
 }
 export function plannedExpenseTotal(db,month){
  return list(db,'planned').filter(p=>p.type==='expenses'&&p.month===month&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0);
