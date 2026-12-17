@@ -226,7 +226,7 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .page .summary { padding: 10px 12px; }
 .page .summary p { margin-block: 0; }
 .plan-section-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.plan-section-label strong { margin: 0; border-inline-start: 1px solid #d1cfc5; padding-inline-start: 8px; }
+.plan-section-label strong { margin: 0; }
 
 @media (min-width: 600px) {
   .monthly-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
@@ -517,9 +517,34 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 }
 .monthly-figures .stats--planned .stat span { font-size: .75rem; white-space: nowrap; }
 .monthly-figures .stats--planned .stat b {
-  border-inline-start: 1px solid #d1cfc5;
-  padding-inline-start: 5px;
   text-align: end;
   font-size: clamp(13px, 3.6vw, 19px);
   white-space: nowrap;
 }
+
+/* Separate each displayed amount from its label, along the layout's axis. */
+:root { --amount-rule: 1px solid #c5c2b8; }
+
+.stats--planned .stat > b,
+.plan-section-label > strong,
+.plan-entry-head > .amount,
+.record-value:has(> .num),
+.account-balance > strong,
+.inline-labeled-amount {
+  border-inline-start: var(--amount-rule);
+  padding-inline-start: 5px;
+}
+
+.stats--comparison .stat-column > span,
+.expense-group > span,
+.summary > div > small {
+  display: block;
+  border-block-start: var(--amount-rule);
+  margin-block-start: 3px;
+  padding-block-start: 3px;
+}
+
+.monthly-figures .stats--comparison .stat-column > span { margin-block-start: 3px; }
+.inline-labeled-amount { display: inline-block; margin-inline-start: 5px; }
+
+.account-balance > strong { padding-inline-start: 0; }
