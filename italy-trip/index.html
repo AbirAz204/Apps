@@ -32,7 +32,7 @@
     <div class="section-heading"><h2 id="route-heading">המסלול שבחרנו</h2></div>
     <ol id="trip-stays" class="trip-stays"><li><strong>מילאנו</strong></li><li><strong>אגם קומו</strong></li><li><strong>רומא</strong></li></ol>
   </section>
-  <section class="trip-section trip-comparison" aria-labelledby="trip-comparison-heading">
+  <details class="trip-section"><summary>השוואות קודמות</summary><section class="trip-section trip-comparison" aria-labelledby="trip-comparison-heading">
     <div class="section-heading"><h2 id="trip-comparison-heading">השוואת האפשרויות</h2></div>
     <section class="table-scroll" tabindex="0" aria-label="השוואת משך הטיול והעלות">
       <table>
@@ -47,15 +47,17 @@
     </section>
     <p class="trip-comparison-note">הערכה הכוללת טיסות, מלונות, נסיעות, אטרקציות ואוכל לפי <bdi dir="ltr">₪300</bdi> לאדם ליום. מחירי הטיסות והמלונות נבדקו ב־<bdi dir="ltr">15.12.2026</bdi> ועשויים להשתנות; מחיר המלון ברומא לחברי Booking. ללא ביטוח וקניות.</p>
   </section>
+  </details>
   <section class="trip-section overview" aria-labelledby="selected-heading">
     <div class="section-heading"><h2 id="selected-heading">הבחירות שלנו</h2></div>
     <div class="overview-list">
-      <div class="overview-row"><div><h3>טיסות</h3><p>מתלבטים בין <bdi dir="ltr">8–10</bdi> לילות · יציאה ב־<bdi dir="ltr">31.5.2027</bdi></p></div><a href="flights/">לאפשרויות הטיסה</a></div>
+      <div class="overview-row"><div><h3>טיסות</h3><p id="booked-overview">טרם הוזנו טיסות שהוזמנו</p></div><a href="flights/">לפרטי הטיסות</a></div>
       <div class="overview-row"><div><h3>מלונות</h3><p>מילאנו: טרם נבחר · אגם קומו: טרם נבחר · רומא: טרם נבחר</p></div><a href="hotels/">לאפשרויות הלינה</a></div>
       <div class="overview-row"><div><h3>אטרקציות</h3><p>טרם נבחרו אטרקציות</p></div><a href="attractions/">לתכנון האטרקציות</a></div>
     </div>
   </section>
 </main>
 
+<script src="trip-booking.js?v=1" defer></script>
 </body>
 </html>

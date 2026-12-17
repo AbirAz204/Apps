@@ -250,3 +250,8 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
 .current-choice .choice-price { margin-top:16px; font-weight:700; color:var(--blue); }
 .current-choice a { display:inline-block; margin-top:6px; }
 @media (max-width:760px) { .current-options-grid { grid-template-columns:1fr; } }
+
+.booking-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.booking-form label { display: grid; gap: .35rem; }
+.booking-form input { padding: .6rem; border: 1px solid #b5c7bc; border-radius: .5rem; font: inherit; max-width: 100%; }
+.booking-form button { padding: .7rem 1rem; align-self: end; font: inherit; cursor: pointer; }
