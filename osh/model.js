@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.26';
-export const VERSION='1.14.26';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.27';
+export const VERSION='1.14.27';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -107,6 +107,19 @@ export function nextRecurringMonth(t,month){return [t.start,...(t.changes||[]).m
 export function isRecurring(db,p){
  const t=p.kind==='template'?p:db.entities[p.template],month=p.month||monthNow();
  return Boolean(t&&!t.deleted&&(templateAt(t,nextMonth(month))||nextRecurringMonth(t,month)));
+}
+export function planDuration(db,p){
+ const template=p.kind==='template'?db.entities[p.id]:db.entities[p.template];
+ const month=p.month??p.start;
+ if(!templateAt(template,month))return {kind:'month'};
+ const changes=[...(template.changes||[])].sort((a,b)=>a.from.localeCompare(b.from));
+ const until=changes.find(c=>c.from>month&&c.active===false);
+ if(!until)return {kind:'monthly'};
+ const effectiveStart=changes.findLast(c=>c.from<until.from&&c.active!==false)?.from||template.start||month;
+ if(effectiveStart>month)return {kind:'monthly'};
+ const monthIndex=value=>Number(value.slice(0,4))*12+Number(value.slice(5));
+ const count=monthIndex(until.from)-monthIndex(effectiveStart);
+ return count>1?{kind:'limited',count}:{kind:'month'};
 }
 function changeSchedule(db,t,from,values,active=true,until){
  const before=copy(t),changes=(t.changes||[]).filter(c=>c.from<from);

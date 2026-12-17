@@ -442,3 +442,33 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
   margin: 0;
   text-align: center;
 }
+
+.plan-section > .plan-entry { display: grid; gap: 8px; }
+
+.plan-entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-entry-head > b { min-width: 0; line-height: 1.35; }
+.plan-section .plan-entry-head .amount { display: block; max-width: 100%; text-align: end; white-space: nowrap; }
+.plan-edit {
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--plan-wash);
+  border-color: var(--plan-border);
+  color: var(--plan-ink);
+  font-weight: 600;
+}
+
+.plan-entry-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.plan-entry-details dt { color: #666661; font-size: 12px; }
+.plan-entry-details dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
