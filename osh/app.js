@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.4';
-import * as V from './vault.js?v=1.13.4';
-import * as S from './sync.js?v=1.13.4';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.4';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.4';
-import {startUpdates} from './updates.js?v=1.13.4';
+import * as M from './model.js?v=1.13.5';
+import * as V from './vault.js?v=1.13.5';
+import * as S from './sync.js?v=1.13.5';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.5';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.5';
+import {startUpdates} from './updates.js?v=1.13.5';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -247,7 +247,20 @@ function syncStatus(){
 function syncBadge(){const state=syncStatus();return `<span data-sync-status class="sync-badge ${state.tone}">${state.label}</span>`}
 function refreshSyncStatus(){const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage})}
 function settingButton(name,label,glyph,extra='',meta=''){return `<button class="setting-button" data-action="${name}" ${extra}><span class="setting-icon">${icon(glyph)}</span><span class="setting-label">${label}</span>${meta?`<span class="setting-meta">${meta}</span>`:''}${icon('left')}</button>`}
-function settings(){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<div class="settings-footer">${action('releases',`Osh v${M.VERSION} · עדכונים`)}</div>`)}
+let updateStatus={phase:'idle',version:M.VERSION};
+function showUpdateStatus(status=updateStatus){
+ updateStatus=status;
+ const output=modal.querySelector('[data-update-status]'),button=modal.querySelector('[data-action=check-updates]');
+ if(!output||!button)return;
+ const message={
+  idle:'',checking:'בודק עדכונים…',current:'Osh מעודכנת',offline:'אין חיבור לרשת',
+  waiting:`גרסה ${status.version} מוכנה ותותקן כשהשמירה תסתיים והמסך יהיה פנוי`,
+  applying:`מתקין גרסה ${status.version}…`,error:'לא ניתן להשלים את העדכון כרגע. אפשר לנסות שוב.'
+ }[status.phase];
+ if(output.textContent!==message)output.textContent=message;
+ button.disabled=['checking','applying'].includes(status.phase);
+}
+function settings(){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`);showUpdateStatus()}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -373,8 +386,7 @@ if(a==='reset-month'){
  ask('איפוס '+monthLabel(selected),'התנועות, עדכוני היתרה וההתאמות המקומיות בתכנון של החודש יימחקו. פריטים חוזרים יחזרו לתכנון כשהם ממתינים לאישור. האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{M.resetMonth(db,selected);await changed('החודש אופס')});
 }
 if(a==='this-month'){month=M.monthNow();M.ensureMonth(db,month);close();await changed()}
-if(a==='releases')sheet('גרסאות ועדכונים',`<h3>Osh ${M.VERSION}</h3><p class="note">הגדרות מסודרות לפי נושאים, פחות טקסט וחיבור גיבוי מתוך ההגדרות.</p>${action('check-updates','בדיקת עדכונים')}`);
-if(a==='check-updates'){await checkUpdates();toast('בדיקת העדכונים הושלמה')}
+if(a==='check-updates')await checkUpdates({manual:true});
 if(a==='reset-demo')ask('מחיקת כספת ההדגמה','הנתונים לדוגמה יימחקו מהמכשיר.',async()=>{localStorage.removeItem('osh.vault.v1');localStorage.removeItem('osh.attempts.v1');await lock()});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;dispatch(b).catch(err)});
@@ -389,10 +401,11 @@ function visibleSync(){if(!document.hidden&&!modal.open&&Date.now()-lastInput>30
 setInterval(visibleSync,20000);window.addEventListener('focus',visibleSync);
 document.addEventListener('input',()=>lastInput=Date.now());
 const checkUpdates=startUpdates({version:M.VERSION,
-  isSafe:()=>!modal.open&&!syncing&&!document.querySelector('button:disabled')&&
+  isSafe:manual=>(!modal.open||(manual&&Boolean(modal.querySelector('[data-update-settings]'))))&&!syncing&&!document.querySelector('button:disabled:not([data-action=check-updates])')&&
     ![...document.querySelectorAll('#auth-form input')].some(input=>input.value)&&
     !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'),
-  save:()=>saving
+  save:()=>saving,
+  onStatus:showUpdateStatus
 });
 if(!window.isSecureContext||!crypto.subtle){root.innerHTML='<div class="auth"><h1>נדרש חיבור מאובטח</h1><p>יש לפתוח את Osh בכתובת HTTPS או localhost כדי להצפין את הנתונים.</p></div>'}else{boot().catch(e=>{root.innerHTML='<div class="auth"><h1>לא ניתן לפתוח את הכספת</h1><p>האחסון המקומי אינו זמין או שהנתונים פגומים. יש לשמור עותק של הנתונים ולשחזר מגיבוי.</p></div>';console.error(e)})}
 

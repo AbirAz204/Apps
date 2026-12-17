@@ -269,3 +269,14 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .summary .num,
 .expense-group .num { text-align: right; }
 .summary .num { display: block; font-size: clamp(18px, 5vw, 24px); font-weight: 500; }
+
+.update-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.update-controls button { min-height: 44px; }
+.update-settings [role="status"] { margin-block: 8px 0; }
+.update-settings [role="status"]:empty { display: none; }
