@@ -1,9 +1,10 @@
-import * as M from './model.js?v=1.14.0';
-import * as V from './vault.js?v=1.14.0';
-import * as S from './sync.js?v=1.14.0';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.0';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.0';
-import {startUpdates} from './updates.js?v=1.14.0';
+import * as M from './model.js?v=1.14.1';
+import * as V from './vault.js?v=1.14.1';
+import * as S from './sync.js?v=1.14.1';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.1';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.1';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.1';
+import {startUpdates} from './updates.js?v=1.14.1';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -22,8 +23,16 @@ const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',minimumFractionDigits:0,maximumFractionDigits:2}).format((n||0)/100);
 const color=n=>n<0?'negative':n>0?'positive':'zero';
-const numberInput=(name,value='',min='0.01')=>`<input name="${name}" type="number" inputmode="decimal" min="${min}" max="1000000000" step="0.01" value="${value}" required>`;
-const cents=v=>{const n=Math.round(Number(v)*100);if(!Number.isSafeInteger(n)||n<0||n>1e11)throw Error('יש להזין סכום תקין');return n};
+const numberInput=(name,value='')=>`<input name="${name}" type="text" inputmode="decimal" dir="ltr" data-amount-input value="${esc(formatAmountInput(value))}" required>`;
+document.addEventListener('input',event=>{
+ if(event.target.matches('[data-amount-input]')&&!event.isComposing)groupAmountField(event.target);
+});
+document.addEventListener('compositionend',event=>{
+ if(event.target.matches('[data-amount-input]'))groupAmountField(event.target);
+});
+document.addEventListener('beforeinput',event=>{
+ if(event.target.matches('[data-amount-input]'))deleteAcrossAmountSeparator(event,event.target);
+});
 const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh<small>v${M.VERSION}</small></div></div>`;
 function toast(text){const e=document.querySelector('#toast');e.textContent=text;setTimeout(()=>{if(e.textContent===text)e.textContent=''},3500)}
 function err(error){console.error(error);if(modal.open){let e=modal.querySelector('[role=alert]');if(!e){e=document.createElement('div');e.setAttribute('role','alert');e.className='errorbox';modal.querySelector('.dialog-body').prepend(e)}e.textContent=error.message||String(error)}else toast(error.message||String(error))}
@@ -129,11 +138,11 @@ function balanceCards(){
 function balanceForm(account){
  const date=month===M.monthNow()?M.today():M.dateFor(month,31);
  sheet('עדכון יתרת '+accountLabels[account],`<form>
-  <label>יתרה בשקלים${numberInput('balance','','-1000000000')}</label>
+  <label>יתרה בשקלים${numberInput('balance')}</label>
   <p class="note">הזינו את היתרה נכון ל־${new Date(date+'T12:00:00').toLocaleDateString('he-IL')}, כולל התנועות שכבר נרשמו עד אותו יום.</p>
   <button class="primary wide">שמירת היתרה</button>
  </form>`);
- bindForm(async f=>{M.setAccountBalance(db,account,date,Math.round(Number(f.get('balance'))*100));close();await changed('היתרה עודכנה')});
+ bindForm(async f=>{M.setAccountBalance(db,account,date,parseAmountInput(f.get('balance'),-1e11));close();await changed('היתרה עודכנה')});
 }
 function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&(M.isGroceryPlan(db,p)?p.status!=='skipped':M.planAwaitsConfirmation(db,p))).sort((a,b)=>(a.day??32)-(b.day??32));if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.',action('go-plan','לתכנון החודש','','gold'))+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3>${action('go-plan','לתכנון החודש')}</div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}${history()}`}
 function plan(){
@@ -209,7 +218,7 @@ function plannedForm(id,type='expenses'){
  bindForm(async f=>{
   const type=f.get('type')??p.type,category=type==='expenses'?f.get('category'):'';
   if(type==='expenses'&&!category)throw Error('יש לבחור קטגוריה להוצאה');
-  M.savePlan(db,month,{id,type,account:f.get('account')||'bank',name:f.get('name').trim(),amount:cents(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:type==='expenses'?f.get('place').trim():'',recurring:type==='expenses'?(f.get('duration')!=='month'||Boolean(p.template||original.kind==='template')):f.has('recurring'),scope:(type==='expenses'?f.get('duration'):f.get('scope'))||'month',monthCount:Number(f.get('monthCount'))});
+  M.savePlan(db,month,{id,type,account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:type==='expenses'?f.get('place').trim():'',recurring:type==='expenses'?(f.get('duration')!=='month'||Boolean(p.template||original.kind==='template')):f.has('recurring'),scope:(type==='expenses'?f.get('duration'):f.get('scope'))||'month',monthCount:Number(f.get('monthCount'))});
   close();await changed('התכנון נשמר');
  });
 }
@@ -250,11 +259,11 @@ if(!old&&!p){
  refreshPlan();
 }
 bindAccount(entryForm,()=>type,Boolean(old||p||draft[type]?.account));
-bindForm(async f=>{const name=f.get('name').trim(),amount=cents(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place:type==='expenses'?name:'',amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
+bindForm(async f=>{const name=f.get('name').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place:type==='expenses'?name:'',amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD')Object.assign(transaction,await S.rateFor(db,date));else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
 const link=p?.id||f.get('planned');if(type==='expenses'&&!old&&!p&&entryForm.elements.planned.dataset.manual==='')transaction.planned=null;if(link&&!old){if(M.isGroceryPlan(db,db.entities[link]))M.addPurchase(db,link,transaction);else M.confirm(db,link,transaction);}else M.saveTransaction(db,transaction,true);if(type==='expenses'){const place=findPlace(places,name);if(!place||f.has('updateDefault'))M.put(db,{...place,kind:'place',name,category})}M.ensureMonth(db,date.slice(0,7));month=date.slice(0,7);close();await changed(p&&!grocery?'אושר ונרשם':'התנועה נשמרה')})}
-function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: ${remaining/100} ${t.currency==='USD'?'דולר':'שקלים'}.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">רישום החזר</button></form>`);bindForm(async f=>{const r=M.refund(db,id,cents(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
+function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: ${remaining/100} ${t.currency==='USD'?'דולר':'שקלים'}.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">רישום החזר</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
 function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async()=>{try{await fn();close()}catch(e){err(e)}}}
 function syncStatus(){
   if(!db?.connection)return {tone:'',label:'לא מחובר'};
