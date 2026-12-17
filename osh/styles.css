@@ -128,7 +128,7 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .account-balance {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 52%) 44px;
+  grid-template-columns: minmax(44px, 1fr) minmax(0, 54%) minmax(44px, 1fr);
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
@@ -147,11 +147,12 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
   min-width: 0;
   font-size: clamp(1rem, 4.6vw, 1.4rem);
   line-height: 1.25;
-  text-align: left;
+  text-align: center;
 }
 
 .account-balance > .balance-edit {
   min-height: 44px;
+  justify-self: end;
   border-color: transparent;
   background: transparent;
   color: #59564d;
