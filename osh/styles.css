@@ -115,3 +115,11 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .plan-section .planned-actions button:not(.primary):hover{background:#f2f2ee}
 .plan-section .expense-budget{margin:0;border:0;border-radius:0;background:#fff;padding:12px}
 .plan-empty{padding:12px;margin:0}
+
+.account-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.account-balance{min-width:0;padding:11px 9px;border:1px solid #d1dbeb;border-radius:12px;background:#ecf2fa}
+.account-balance--tenbis{border-color:#ead9b9;background:#fbf1df}
+.account-balance h3{margin:0;font-size:.9rem}
+.account-balance>strong{display:block;font-size:clamp(1rem,4vw,1.35rem);overflow-wrap:anywhere;white-space:normal}
+.account-balance small{display:block}
+.account-balance small b{display:block;white-space:normal;overflow-wrap:anywhere}

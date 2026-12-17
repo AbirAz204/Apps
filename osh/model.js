@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName} from './defaults.js?v=1.11.1';
-export const VERSION='1.11.1';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.0';
+export const VERSION='1.12.0';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -10,8 +10,20 @@ export function list(db,kind){return Object.values(db.entities).filter(x=>x.kind
 export function remove(db,id){if(db.entities[id])put(db,{...db.entities[id],deleted:true})}
 export function dateFor(month,day){const [y,m]=month.split('-').map(Number);return `${month}-${String(Math.min(Number(day)||1,new Date(y,m,0).getDate())).padStart(2,'0')}`}
 export function nextMonth(month,step=1){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+step,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
-const planFields=['type','name','amount','day','category','place'];
-const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='day'&&p.type==='expenses'?null:p[k]??(k==='day'?1:'')]));
+export function accountOf(item){
+ if(item.account==='bank'||item.account==='tenbis')return item.account;
+ return item.type==='income'&&['תןביס','10bs','10bis','tenbis','סטנדביס'].includes(normalizeName(item.name))?'tenbis':'bank';
+}
+export function transactionAccount(db,item){
+ return accountOf(item.refundOf&&db.entities[item.refundOf]||item);
+}
+function validateAccount(db,item){
+ if(accountOf(item)!=='tenbis'||item.refundOf)return;
+ if(item.type==='income'||(item.type==='expenses'&&isFoodCategory(db.entities[item.category])))return;
+ throw Error('תן־ביס זמין רק להכנסות תן־ביס ולהוצאות סופר, מזון ומסעדות');
+}
+const planFields=['type','name','amount','day','category','place','account'];
+const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='account'?accountOf(p):k==='day'&&p.type==='expenses'?null:p[k]??(k==='day'?1:'')]));
 export function templateAt(t,month){
  if(!t||t.deleted||(t.start&&month<t.start))return null;
  const change=[...(t.changes||[])].filter(c=>c.from<=month).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
@@ -82,6 +94,7 @@ function changeSchedule(db,t,from,values,active=true){
 export function savePlan(db,month,input){
  const values=fieldsOf(input);
  if(!/^\d{4}-\d{2}$/.test(month)||!['income','expenses','savings'].includes(values.type)||!values.name.trim()||!Number.isSafeInteger(values.amount)||values.amount<=0||(values.type!=='expenses'&&(!Number.isInteger(values.day)||values.day<1||values.day>31)))throw Error('יש לבדוק את פרטי התכנון');
+ validateAccount(db,values);
  const old=db.entities[input.id],template=old?.kind==='template'?old:db.entities[old?.template];
  const existing=old?.kind==='planned'?old:old?.kind==='template'?Object.values(db.entities).find(p=>p.kind==='planned'&&p.month===month&&p.template===old.id):null;
  if(existing?.status==='paid'&&existing.type!==values.type)throw Error('כדי לשנות סוג, יש לבטל תחילה את האישור');
@@ -144,6 +157,7 @@ function assertPlanMonth(p,t){
 }
 export function saveTransaction(db,values){
  const t={...values,kind:'transaction'};
+ validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
  if(t.type!=='expenses'&&t.planned){
   const plan=db.entities[t.planned],previous=db.entities[t.id];
@@ -162,12 +176,37 @@ export function saveTransaction(db,values){
 export function addPurchase(db,id,values){
  const p=db.entities[id];
  if(!p||p.deleted||p.type!=='expenses'||p.status==='skipped'||values.date?.slice(0,7)!==p.month)throw Error('יש לשייך את הקנייה לתכנון פעיל באותו חודש');
- return put(db,{...values,id:values.id||uid(),kind:'transaction',type:'expenses',planned:p.id});
+ const transaction={...values,id:values.id||uid(),kind:'transaction',type:'expenses',planned:p.id};
+ validateAccount(db,transaction);
+ return put(db,transaction);
 }
 export function totals(db,month){let income=0,expenses=0,savings=0,pending=0,estimated=0;for(const t of transactions(db,month)){const n=ils(t);if(n===null){pending++;continue}if(t.estimated)estimated++;if(t.type==='income')income+=n;if(t.type==='expenses')expenses+=t.refundOf?-n:n;if(t.type==='savings')savings+=n}const plans=list(db,'planned').filter(x=>x.month===month),m=list(db,'month').find(x=>x.month===month);let commitments=plans.filter(x=>x.status!=='skipped'&&x.type!=='income').reduce((s,x)=>s+(x.type==='expenses'?expenseProgress(db,x).remaining:x.status==='pending'?x.amount:0),0);return {income,expenses,savings,pending,estimated,remain:income-expenses-savings,available:income-expenses-savings-commitments,commitments,plannedIncome:plans.filter(x=>x.status!=='skipped'&&x.type==='income').reduce((s,x)=>s+x.amount,0),plannedSavings:plans.filter(x=>x.status!=='skipped'&&x.type==='savings').reduce((s,x)=>s+x.amount,0),plannedExpenses:monthlyExpenseBudget(db,month),expenseRemaining:monthlyExpenseBudget(db,month)-expenses,plannedSpecificExpenses:plans.filter(p=>p.type==='expenses'&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0)}}
+export function monthlyBalances(db,month){
+ const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
+ const tenbis={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
+ const accounts={bank,tenbis};
+ for(const t of transactions(db,month)){
+  const amount=ils(t);if(amount===null)continue;
+  const bucket=accounts[transactionAccount(db,t)];
+  if(t.type==='income')bucket.income+=amount;
+  if(t.type==='expenses')bucket.expenses+=t.refundOf?-amount:amount;
+  if(t.type==='savings')bucket.savings+=amount;
+ }
+ for(const p of list(db,'planned').filter(p=>p.month===month&&p.status!=='skipped')){
+  const bucket=accounts[accountOf(p)];
+  if(p.type==='income')bucket.plannedIncome+=p.amount;
+  if(p.type==='expenses')bucket.commitments+=expenseProgress(db,p).remaining;
+  if(p.type==='savings'&&p.status==='pending')bucket.commitments+=p.amount;
+ }
+ for(const bucket of Object.values(accounts)){
+  bucket.remaining=bucket.income-bucket.expenses-bucket.savings;
+  bucket.available=bucket.remaining-bucket.commitments;
+ }
+ return accounts;
+}
 export function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&t.category===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
 export function confirmationDate(p){return p.type==='expenses'?dateFor(p.month,Number(today().slice(-2))):dateFor(p.month,p.day)}
-export function confirm(db,id,changes={}){const p=db.entities[id];if(!p||p.deleted||p.status!=='pending')throw Error('הפריט כבר אושר או דולג');const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',date:confirmationDate(p),...changes,id:'transaction:'+p.id,planned:p.id};assertPlanMonth(p,values);const t=put(db,values);put(db,{...p,status:'paid',transaction:t.id});return t}
+export function confirm(db,id,changes={}){const p=db.entities[id];if(!p||p.deleted||p.status!=='pending')throw Error('הפריט כבר אושר או דולג');const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:'transaction:'+p.id,planned:p.id};assertPlanMonth(p,values);validateAccount(db,values);const t=put(db,values);put(db,{...p,status:'paid',transaction:t.id});return t}
 export function deleteTransaction(db,id){
  const t=db.entities[id];
  if(list(db,'transaction').some(x=>x.refundOf===id))throw Error('יש למחוק תחילה את ההחזרים המקושרים');

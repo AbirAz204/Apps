@@ -68,3 +68,10 @@ export function categoryGroup(category={}){
   const match=groups.find(([,label,aliases])=>[label,...aliases].some(n=>normalizeName(n)===name))||groups.find(([slug])=>category.id==='default:category:'+slug);
   return match&&!livingCategories.has(match[0])?'leisure':'living';
 }
+
+export function isFoodCategory(category){
+ if(!category||category.deleted)return false;
+ const name=normalizeName(category.name);
+ return groups.some(([slug,label,aliases])=>['groceries','dining'].includes(slug)&&
+  (category.id==='default:category:'+slug||[label,...aliases,'אוכל','מסעדות ובתי אוכל'].some(value=>normalizeName(value)===name)));
+}
