@@ -554,3 +554,19 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
   line-height: 1.25;
 }
 .monthly-figures .stats--planned .stat b { font-size: clamp(13px, 3.8vw, 19px); }
+
+.history-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.history-stack > i { flex-shrink: 0; }
+.history-stack > [data-series="savings"]:not([hidden]) + [data-series="expenses"] {
+  border-radius: 0;
+}
+.history-stack:has(> [data-series="expenses"]:not([hidden])) > [data-series="savings"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.history-bars i[hidden] { display: block; visibility: hidden; }

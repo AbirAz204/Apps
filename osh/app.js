@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.18';
-import * as V from './vault.js?v=1.15.18';
-import * as S from './sync.js?v=1.15.18';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.18';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.18';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.18';
-import {startUpdates} from './updates.js?v=1.15.18';
+import * as M from './model.js?v=1.15.19';
+import * as V from './vault.js?v=1.15.19';
+import * as S from './sync.js?v=1.15.19';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.19';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.19';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.19';
+import {startUpdates} from './updates.js?v=1.15.19';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -205,7 +205,22 @@ function transactionRow(t){
  const value=amount===null?'<span class="amount">ממתין לשער</span>':recordAmount(t.refundOf?-amount:amount,t.type);
  return `<button class="row record transaction" data-action="transaction" data-id="${t.id}">${recordContent(t.name,{value,details})}</button>`;
 }
-function history(){const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);if(months.length<2)return '';const data=months.map(m=>({month:m,...M.totals(db,m)})),max=Math.max(...data.flatMap(x=>[x.income,x.expenses,x.savings]),1);return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div><div class="legend">${[['הכנסות','#4d8060'],['הוצאות','#b45f5b'],['חסכונות','#927333']].map(([s,c])=>`<span><i class="dot" style="background:${c}"></i>${s}</span>`).join('')}</div><div class="history-chart" dir="ltr" role="img" aria-label="השוואת הכנסות הוצאות וחסכונות בשקלים לפי חודש">${data.map(t=>`<div class="history-group"><div class="history-bars" dir="rtl">${['income','expenses','savings'].map((k,i)=>`<i title="${labels[k]} ${money(t[k])}" style="height:${Math.max(0,t[k])/max*90}px;background:${['#4d8060','#b45f5b','#927333'][i]}"></i>`).join('')}</div><small>${t.month.slice(5)}/${t.month.slice(2,4)}</small></div>`).join('')}</div>`}
+function history(){
+ const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);
+ if(months.length<2)return '';
+ const series={income:'#4d8060',expenses:'#b45f5b',savings:'#927333'};
+ const data=months.map(month=>({month,...M.totals(db,month)}));
+ const positive=amount=>Math.max(0,amount);
+ const max=Math.max(1,...data.map(t=>Math.max(t.income,positive(t.expenses)+positive(t.savings))));
+ const bar=(t,type)=>`<i data-series="${type}" ${t[type]<=0?'hidden':''} title="${labels[type]} ${money(t[type])}" style="height:${positive(t[type])/max*100}%;background:${series[type]}"></i>`;
+ const description=data.map(t=>`${monthLabel(t.month)}: ${Object.keys(series).map(type=>labels[type]+' '+money(t[type])).join(', ')}`).join('. ');
+ return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div>
+  <div class="legend history-legend" dir="ltr">${Object.entries(series).map(([type,color])=>`<span><i class="dot" style="background:${color}"></i>${labels[type]}</span>`).join('')}</div>
+  <div class="history-chart" dir="ltr" role="img" aria-label="${esc(description)}">${data.map(t=>`<div class="history-group" data-month="${t.month}">
+   <div class="history-bars">${bar(t,'income')}<div class="history-stack">${bar(t,'savings')}${bar(t,'expenses')}</div></div>
+   <small>${t.month.slice(5)}/${t.month.slice(2,4)}</small>
+  </div>`).join('')}</div>`;
+}
 function balanceCards(){
  const balances=M.monthlyBalances(db,month);
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרות חשבון</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
