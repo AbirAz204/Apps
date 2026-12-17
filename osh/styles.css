@@ -240,17 +240,20 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .record .record-value .num { font-size: clamp(20px, 5.5vw, 28px); font-weight: 600; }
 .record-value > svg { display: block; width: 16px; height: 16px; }
 
+.record .record-body > b,
 .row .record-details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row .record-details {
   margin: 0;
   color: #666661;
   font-size: 12px;
   line-height: 1.4;
 }
-
-.record-details > span { min-width: 0; overflow-wrap: anywhere; }
 
 .record .record-actions {
   display: flex;

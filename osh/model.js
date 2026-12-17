@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.14.1';
-export const VERSION='1.14.1';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.2';
+export const VERSION='1.14.2';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -156,27 +156,26 @@ export function spendingGroups(db,month){
  }
  return amounts;
 }
-export function isGroceryPlan(db,p){return p?.type==='expenses'&&isGroceryCategory(db.entities[p.category])}
 export function planAwaitsConfirmation(db,p){
  if(p.status!=='pending')return false;
- if(p.type!=='expenses'||isGroceryPlan(db,p))return true;
+ if(p.type!=='expenses')return true;
  return !transactions(db,p.month).some(t=>t.type==='expenses'&&!t.refundOf&&t.planned===p.id);
 }
 export function plannedExpenseTotal(db,month){
  return list(db,'planned').filter(p=>p.type==='expenses'&&p.month===month&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0);
 }
 function expenseCommitment(db,p){
- return isGroceryPlan(db,p)?expenseProgress(db,p).remaining:planAwaitsConfirmation(db,p)?p.amount:0;
+ return planAwaitsConfirmation(db,p)?p.amount:0;
 }
 // Explicit links take priority; an unlinked purchase matches only one place plan.
-export function purchasePlan(db,t,budgetsOnly=false){
+export function purchasePlan(db,t,autoMatch=true){
  if(t.planned===null)return null;
  if(t.type!=='expenses')return null;
  if(t.refundOf){const original=db.entities[t.refundOf];if(!original||original.planned===null)return null;t={...original,date:t.date,planned:original.date?.slice(0,7)===t.date?.slice(0,7)?original.planned:undefined,refundOf:null};}
  const plans=list(db,'planned').filter(p=>p.type==='expenses'&&p.month===t.date?.slice(0,7));
- const linked=plans.find(p=>p.id===t.planned);if(linked)return linked;
+ const linked=plans.find(p=>p.id===t.planned);if(linked||!autoMatch)return linked||null;
  const name=normalizeName(t.place||t.name||'');
- const matches=plans.filter(p=>(!budgetsOnly||isGroceryPlan(db,p))&&p.status!=='skipped'&&name&&normalizeName(p.place||p.name||'')===name);
+ const matches=plans.filter(p=>p.status!=='skipped'&&name&&normalizeName(p.place||p.name||'')===name);
  return matches.length===1?matches[0]:null;
 }
 export function expenseProgress(db,p){
@@ -191,7 +190,7 @@ export function expenseProgress(db,p){
 function assertPlanMonth(p,t){
  if(!p||p.deleted||p.type!==t.type||p.month!==t.date?.slice(0,7))throw Error('תאריך התנועה חייב להיות בחודש של הפריט המתוכנן');
 }
-export function saveTransaction(db,values,budgetsOnly=false){
+export function saveTransaction(db,values,autoMatch=true){
  const t={...values,kind:'transaction'};
  validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
@@ -204,7 +203,7 @@ export function saveTransaction(db,values,budgetsOnly=false){
  // Recurring destination plans must exist before resolving an edited purchase.
  ensureMonth(db,t.date.slice(0,7));
  if(t.type==='expenses'&&!t.refundOf&&t.planned!==null){
-  const linked=purchasePlan(db,t,budgetsOnly);delete t.planned;
+  const linked=purchasePlan(db,t,autoMatch);delete t.planned;
   if(linked)t.planned=linked.id;
  }
  return put(db,t);

@@ -69,12 +69,6 @@ export function categoryGroup(category={}){
   return match&&!livingCategories.has(match[0])?'leisure':'living';
 }
 
-export function isGroceryCategory(category){
- const [slug,label,aliases]=groups[0];
- return Boolean(category&&!category.deleted&&(category.id==='default:category:'+slug||
-  [label,...aliases,'סופר','קניות בסופר'].some(name=>normalizeName(name)===normalizeName(category.name))));
-}
-
 export function isFoodCategory(category){
  if(!category||category.deleted)return false;
  const name=normalizeName(category.name);
