@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.3';
-import * as V from './vault.js?v=1.13.3';
-import * as S from './sync.js?v=1.13.3';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.3';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.3';
-import {startUpdates} from './updates.js?v=1.13.3';
+import * as M from './model.js?v=1.13.4';
+import * as V from './vault.js?v=1.13.4';
+import * as S from './sync.js?v=1.13.4';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.4';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.4';
+import {startUpdates} from './updates.js?v=1.13.4';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -247,7 +247,7 @@ function syncStatus(){
 function syncBadge(){const state=syncStatus();return `<span data-sync-status class="sync-badge ${state.tone}">${state.label}</span>`}
 function refreshSyncStatus(){const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage})}
 function settingButton(name,label,glyph,extra='',meta=''){return `<button class="setting-button" data-action="${name}" ${extra}><span class="setting-icon">${icon(glyph)}</span><span class="setting-label">${label}</span>${meta?`<span class="setting-meta">${meta}</span>`:''}${icon('left')}</button>`}
-function settings(){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section><section class="settings-group" aria-label="אבטחה"><h4>אבטחה</h4>${settingButton('lock','נעילה עכשיו','lock')}${db.demo?settingButton('reset-demo','מחיקת ההדגמה','x'):''}</section><div class="settings-footer">${action('releases',`Osh v${M.VERSION} · עדכונים`)}</div>`)}
+function settings(){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<div class="settings-footer">${action('releases',`Osh v${M.VERSION} · עדכונים`)}</div>`)}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -367,7 +367,6 @@ if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יי�
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){download(`Osh-transactions-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');toast('הקובץ מכיל נתונים גלויים — יש לשמור אותו במקום בטוח')}
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
-if(a==='lock')await lock();
 if(a==='month')monthPicker();if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
 if(a==='reset-month'){
  const selected=month;
