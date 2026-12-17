@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.39';
-export const VERSION='1.14.39';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.15.0';
+export const VERSION='1.15.0';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -295,11 +295,10 @@ export function setAccountBalance(db,account,date,balance){
  const recorded=transactions(db,month).filter(t=>t.date===date&&transactionAccount(db,t)===account).reduce((sum,t)=>sum+balanceMovement(t),0);
  return put(db,{id:'account-balance:'+account+':'+month,kind:'account-balance',account,date,balance,recorded});
 }
-function carriedBalance(db,account,month,monthlyNet){
+function carriedBalance(db,account,month){
  const anchor=list(db,'account-balance').filter(x=>x.account===account&&x.date.slice(0,7)<=month).sort((a,b)=>b.date.localeCompare(a.date))[0];
- if(!anchor)return monthlyNet;
- return list(db,'transaction').filter(t=>t.date>=anchor.date&&t.date.slice(0,7)<=month&&transactionAccount(db,t)===account)
-  .reduce((sum,t)=>sum+balanceMovement(t),anchor.balance-anchor.recorded);
+ return list(db,'transaction').filter(t=>(!anchor||t.date>=anchor.date)&&t.date.slice(0,7)<=month&&transactionAccount(db,t)===account)
+  .reduce((sum,t)=>sum+balanceMovement(t),anchor?anchor.balance-anchor.recorded:0);
 }
 export function monthlyBalances(db,month){
  const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
@@ -319,7 +318,7 @@ export function monthlyBalances(db,month){
   if(p.type==='savings'&&p.status==='pending')bucket.commitments+=p.amount;
  }
  for(const [account,bucket] of Object.entries(accounts)){
-  bucket.remaining=carriedBalance(db,account,month,bucket.income-bucket.expenses-bucket.savings);
+  bucket.remaining=carriedBalance(db,account,month);
   bucket.available=bucket.remaining-bucket.commitments;
  }
  return accounts;
