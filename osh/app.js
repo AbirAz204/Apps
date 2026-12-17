@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.20';
-import * as V from './vault.js?v=1.14.20';
-import * as S from './sync.js?v=1.14.20';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.20';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.20';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.20';
-import {startUpdates} from './updates.js?v=1.14.20';
+import * as M from './model.js?v=1.14.21';
+import * as V from './vault.js?v=1.14.21';
+import * as S from './sync.js?v=1.14.21';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.21';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.21';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.21';
+import {startUpdates} from './updates.js?v=1.14.21';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -335,8 +335,88 @@ function syncSettings(){
   if(db&&key&&!modal.open)syncSettings();
  });
 }
-async function resolveConflicts(conflicts,merged){for(const c of conflicts){const choice=await new Promise(resolve=>{sheet('שינויים בשני מכשירים',`<p>יש לבחור איזו גרסה לשמור עבור ״${esc(c.local.name||c.local.month||'פריט')}״.</p><div class="note">במכשיר: ${c.local.deleted?'נמחק':esc(c.local.name||'תכנית חודש')+(c.local.amount!==undefined?' · '+money(c.local.amount):'')}</div><div class="note">בגיבוי: ${c.remote.deleted?'נמחק':esc(c.remote.name||'תכנית חודש')+(c.remote.amount!==undefined?' · '+money(c.remote.amount):'')}</div><div class="form-actions">${action('choose-local','הגרסה במכשיר')}${action('choose-remote','הגרסה בגיבוי')}</div>`);modal.querySelector('[data-action=choose-local]').onclick=()=>{close();resolve('local')};modal.querySelector('[data-action=choose-remote]').onclick=()=>{close();resolve('remote')};modal.addEventListener('close',()=>setTimeout(()=>resolve(null),0),{once:true})});if(!choice)throw Error('הסנכרון בוטל. השינויים במכשיר נשמרו');M.put(merged,choice==='local'?c.local:c.remote)}return merged}
-async function sync({interactive=false}={}){if(syncing||!key||!db?.connection||!navigator.onLine||modal.open)return;syncing=true;syncMessage='';refreshSyncStatus();const epoch=uiEpoch,sessionKey=key;try{await saving;const start=M.copy(db),config={...db.connection},result=await S.prepare(config,sessionKey,safeDB(),db.syncBase);Object.assign(config,result.connection);if(modal.open)return;if(result.unchanged){syncHealth='ok';if(config.repo!==db.connection.repo||config.path!==db.connection.path||!db.connection.lastSync||JSON.stringify(db.syncBase?.entities)!==JSON.stringify(start.entities)){db.connection={...config,lastSync:new Date().toISOString()};db.syncBase=safeDB();await save({auto:false});render();}return;}if(result.conflicts.length&&!interactive){syncHealth='conflict';syncMessage='אותו פריט השתנה במכשיר ובגיבוי. לחצו על סנכרון כדי לבחור איזו גרסה לשמור.';return;}let merged=await resolveConflicts(result.conflicts,result.merged);if(epoch!==uiEpoch)throw Error('הסנכרון הופסק עקב נעילה');if(JSON.stringify(db.entities)!==JSON.stringify(start.entities))throw Error('נוספו שינויים בזמן הסנכרון. נסו שוב');await S.push(config,sessionKey,merged,result.sha,result.repositoryKey);syncHealth='ok';if(epoch!==uiEpoch||modal.open)return;if(JSON.stringify(db.entities)!==JSON.stringify(start.entities)){const base=M.copy(merged);delete base.connection;delete base.syncBase;db.syncBase=base;db.connection={...config,lastSync:new Date().toISOString()};await save();render();return;}merged.connection={...config,lastSync:new Date().toISOString()};const base=M.copy(merged);delete base.connection;delete base.syncBase;merged.syncBase=base;db=merged;await save({auto:false});render()}catch(e){syncHealth='error';syncMessage=e.message;throw e}finally{syncing=false;refreshSyncStatus()}}
+function showSyncConflict(){
+ syncHealth='conflict';
+ syncMessage='אותו פריט השתנה במכשיר ובגיבוי. לחצו על סנכרון כדי לבחור איזו גרסה לשמור.';
+}
+function chooseSyncVersion(conflict,index,count){
+ const {local,remote}=conflict;
+ const describe=record=>record.deleted?'נמחק':esc(record.name||'תכנית חודש')+(record.amount!==undefined?' · '+money(record.amount):'');
+ return new Promise(resolve=>{
+  sheet('שינויים בשני מכשירים',`<p>בחירה ${index} מתוך ${count} · ${esc(local.name||remote.name||local.month||'פריט')}</p>
+   <div class="note">במכשיר: ${describe(local)}</div><div class="note">בגיבוי: ${describe(remote)}</div>
+   <div class="form-actions">${action('choose-local','הגרסה במכשיר')}${action('choose-remote','הגרסה בגיבוי')}</div>`);
+  const localButton=modal.querySelector('[data-action=choose-local]');
+  function finish(choice){
+   modal.removeEventListener('close',onClose);
+   resolve(choice);
+  }
+  function onClose(){
+   // The same dialog element can still receive the previous sheet's close event.
+   if(!modal.open||!modal.contains(localButton))finish(null);
+  }
+  localButton.onclick=()=>{finish('local');close()};
+  modal.querySelector('[data-action=choose-remote]').onclick=()=>{finish('remote');close()};
+  modal.addEventListener('close',onClose);
+ });
+}
+async function resolveConflicts(conflicts,merged,choices){
+ for(const [i,c] of conflicts.entries()){
+  const revision=JSON.stringify([c.id,c.local.rev,c.remote.rev]);
+  const choice=choices.get(revision)||await chooseSyncVersion(c,i+1,conflicts.length);
+  if(!choice)return null;
+  choices.set(revision,choice);
+  M.put(merged,choice==='local'?c.local:c.remote);
+ }
+ return merged;
+}
+async function sync({interactive=false}={}){
+ if(syncing||!key||!db?.connection||!navigator.onLine||modal.open)return;
+ syncing=true;syncMessage='';refreshSyncStatus();
+ const epoch=uiEpoch,sessionKey=key,choices=new Map();
+ const active=()=>epoch===uiEpoch&&key===sessionKey;
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   await saving;
+   if(!active()||modal.open)return;
+   const start=safeDB(),config={...db.connection};
+   const result=await S.prepare(config,sessionKey,start,db.syncBase);
+   if(!active()||modal.open)return;
+   Object.assign(config,result.connection);
+   if(result.conflicts.length&&!interactive){showSyncConflict();return;}
+   const merged=await resolveConflicts(result.conflicts,result.merged,choices);
+   if(!active())return;
+   if(!merged){showSyncConflict();return;}
+   if(modal.open)return;
+   if(JSON.stringify(db.entities)!==JSON.stringify(start.entities))continue;
+   if(!result.unchanged){
+    try{await S.push(config,sessionKey,merged,result.sha,result.repositoryKey)}
+    catch(error){
+     if((error.status===409||error.status===422)&&attempt<2)continue;
+     throw error;
+    }
+   }
+   if(!active())return;
+   const base=M.copy(merged),live=safeDB();
+   for(const [id,record] of Object.entries(live.entities)){
+    if(start.entities[id]?.rev!==record.rev)merged.entities[id]=record;
+   }
+   merged.rates={...merged.rates,...Object.fromEntries(Object.entries(live.rates).filter(([date,value])=>JSON.stringify(value)!==JSON.stringify(start.rates[date])))};
+   const pending=JSON.stringify(merged.entities)!==JSON.stringify(base.entities)||JSON.stringify(merged.rates)!==JSON.stringify(base.rates);
+   const sameBase=JSON.stringify(db.syncBase?.entities)===JSON.stringify(base.entities)&&JSON.stringify(db.syncBase?.rates)===JSON.stringify(base.rates);
+   const samePath=config.repo===db.connection.repo&&config.path===db.connection.path;
+   syncHealth='ok';
+   if(result.unchanged&&sameBase&&samePath&&db.connection.lastSync&&!pending)return;
+   db={...merged,connection:{...config,lastSync:new Date().toISOString()},syncBase:base};
+   await save({auto:pending});render();
+   return;
+  }
+  throw Error('נוספו שינויים בזמן הסנכרון. הנתונים נשמרו במכשיר ואפשר לסנכרן שוב.');
+ }catch(error){
+  if(active()){syncHealth='error';syncMessage=error.message;}
+  throw error;
+ }finally{syncing=false;refreshSyncStatus()}
+}
 async function activate(session){
  syncHealth='idle';syncMessage='';M.validate(session.data);key=session.key;raw=session.raw;db=session.data;
  const before=JSON.stringify(db),epoch=++uiEpoch;M.migrateExpenseBudgets(db);seedDefaults(db);M.ensureMonth(db,month);
