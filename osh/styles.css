@@ -118,6 +118,8 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 /* Both accounts share a single balance panel. */
 .account-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 14px;
   border: 1px solid #e0ded6;
   border-radius: 12px;
@@ -128,21 +130,26 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .account-balance {
   display: grid;
-  grid-template-columns: minmax(44px, 1fr) minmax(0, 54%) minmax(44px, 1fr);
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas: "label edit" "amount amount";
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
+  gap: 0 4px;
+  min-width: 0;
+  padding: 3px 8px 10px;
 }
 
-.account-balance + .account-balance { border-block-start: 1px solid #e7e5de; }
+.account-balance + .account-balance { border-inline-start: 1px solid #e7e5de; }
 
 .account-balance > h4 {
+  grid-area: label;
+  padding-inline-start: 4px;
   margin: 0;
   font-size: .875rem;
   line-height: 1.25;
 }
 
 .account-balance > strong {
+  grid-area: amount;
   display: block;
   min-width: 0;
   font-size: clamp(1rem, 4.6vw, 1.4rem);
@@ -151,6 +158,7 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 }
 
 .account-balance > .balance-edit {
+  grid-area: edit;
   min-height: 44px;
   justify-self: end;
   border-color: transparent;
