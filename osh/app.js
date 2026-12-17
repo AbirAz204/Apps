@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.25';
-import * as V from './vault.js?v=1.14.25';
-import * as S from './sync.js?v=1.14.25';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.25';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.25';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.25';
-import {startUpdates} from './updates.js?v=1.14.25';
+import * as M from './model.js?v=1.14.26';
+import * as V from './vault.js?v=1.14.26';
+import * as S from './sync.js?v=1.14.26';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.26';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.26';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.26';
+import {startUpdates} from './updates.js?v=1.14.26';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -108,7 +108,7 @@ function plannedRow(p,options={}){
  const date=p.day==null?'':M.dateFor(p.month,p.day).slice(-2)+'.'+Number(p.month.slice(5));
  const account=p.type==='savings'?'':accountLabels[M.accountOf(p)];
  const category=db.entities[p.category]?.name;
- const details=[date,options.showType?labels[p.type]:'',account,category,M.isRecurring(db,p)?'חוזר בכל חודש':''];
+ const details=[date,options.showType?labels[p.type]:'',account,category,options.editPlan&&M.isRecurring(db,p)?'חוזר בכל חודש':''];
  const actions=options.editPlan
   ?action('edit-plan','עריכה',`data-id="${p.id}" aria-label="עריכת התכנון"`)
   :p.status==='skipped'
