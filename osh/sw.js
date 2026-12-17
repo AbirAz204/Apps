@@ -1,6 +1,6 @@
 const CACHE_PREFIX='apps-osh-';
-const CACHE=CACHE_PREFIX+'1.14.32';
-const FILES=["./","./amounts.js","./amounts.js?v=1.14.32","./app.js","./app.js?v=1.14.32","./apple-touch-icon.png","./apple-touch-icon.png?v=1.14.32","./defaults.js","./defaults.js?v=1.14.32","./icon-192.png","./icon-192.png?v=1.14.32","./icon-512.png","./icon-512.png?v=1.14.32","./icon.svg","./icon.svg?v=1.14.32","./index.html","./logo.svg","./logo.svg?v=1.14.32","./manifest.webmanifest","./model.js","./model.js?v=1.14.32","./session.js","./session.js?v=1.14.32","./styles.css","./styles.css?v=1.14.32","./sync.js","./sync.js?v=1.14.32","./updates.js","./updates.js?v=1.14.32","./vault.js","./vault.js?v=1.14.32","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
+const CACHE=CACHE_PREFIX+'1.14.33';
+const FILES=["./","./amounts.js","./amounts.js?v=1.14.33","./app.js","./app.js?v=1.14.33","./apple-touch-icon.png","./apple-touch-icon.png?v=1.14.33","./defaults.js","./defaults.js?v=1.14.33","./icon-192.png","./icon-192.png?v=1.14.33","./icon-512.png","./icon-512.png?v=1.14.33","./icon.svg","./icon.svg?v=1.14.33","./index.html","./logo.svg","./logo.svg?v=1.14.33","./manifest.webmanifest","./model.js","./model.js?v=1.14.33","./session.js","./session.js?v=1.14.33","./styles.css","./styles.css?v=1.14.33","./sync.js","./sync.js?v=1.14.33","./updates.js","./updates.js?v=1.14.33","./vault.js","./vault.js?v=1.14.33","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)));
 });

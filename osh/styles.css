@@ -357,7 +357,7 @@ button[data-working]::before {
 .auth-guest { display: grid; gap: 5px; margin-block-start: 14px; text-align: center; }
 .auth-guest small { color: #666661; }
 
-input[data-amount-input] { text-align: right; }
+input[data-amount-input], input[data-numeric-caret] { text-align: right; }
 
 .monthly-figures .stats--comparison { grid-template-columns: minmax(0, 1fr); }
 .stats--comparison .stat {

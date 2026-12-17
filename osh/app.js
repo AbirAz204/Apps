@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.32';
-import * as V from './vault.js?v=1.14.32';
-import * as S from './sync.js?v=1.14.32';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.32';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.32';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.32';
-import {startUpdates} from './updates.js?v=1.14.32';
+import * as M from './model.js?v=1.14.33';
+import * as V from './vault.js?v=1.14.33';
+import * as S from './sync.js?v=1.14.33';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.33';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.33';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.33';
+import {startUpdates} from './updates.js?v=1.14.33';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -26,6 +26,25 @@ const money=(minor=0,currency='ILS')=>new Intl.NumberFormat(currency==='USD'?'en
 }).format((minor||0)/100);
 const color=n=>n<0?'negative':n>0?'positive':'zero';
 const numberInput=(name,value='')=>`<input name="${name}" type="text" inputmode="decimal" dir="ltr" data-amount-input value="${esc(formatAmountInput(value))}" required>`;
+const numericField='input[data-amount-input],input[data-numeric-caret]';
+let firstNumericTap=null;
+document.addEventListener('pointerdown',event=>{
+ const input=event.target.closest(numericField);
+ firstNumericTap=input&&input!==document.activeElement?input:null;
+});
+document.addEventListener('focusin',event=>{
+ if(event.target.matches(numericField)){
+  const end=event.target.value.length;
+  event.target.setSelectionRange(end,end);
+ }
+});
+document.addEventListener('click',event=>{
+ if(event.target===firstNumericTap&&document.activeElement===firstNumericTap){
+  const end=firstNumericTap.value.length;
+  firstNumericTap.setSelectionRange(end,end);
+ }
+ firstNumericTap=null;
+});
 document.addEventListener('input',event=>{
  if(event.target.matches('[data-amount-input]')&&!event.isComposing){
   const incremental=event.inputType?.startsWith('delete')||(event.inputType==='insertText'&&/^[0-9.]$/.test(event.data??''));
@@ -222,13 +241,13 @@ function plannedForm(id,type='expenses'){
  const firstFuture=M.nextMonth(month);
  type=p.type||type;
  if(type==='expenses'&&!categories.length&&!id){categoryForm();return}
- sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="משכורת, שכר דירה או חשבון השקעות"></label><div class="form-grid"><label>סכום בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}<fieldset class="scope-options" data-plan-duration><legend>מתי לתכנן?</legend>
+ sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="משכורת, שכר דירה או חשבון השקעות"></label><div class="form-grid"><label>סכום בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="text" inputmode="numeric" dir="ltr" pattern="[0-9]+" data-numeric-caret value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}<fieldset class="scope-options" data-plan-duration><legend>מתי לתכנן?</legend>
  <label class="scope-option"><input type="radio" name="duration" value="month" ${initial==='month'?'checked':''}>החודש הנוכחי</label>
  <label class="scope-option"><input type="radio" name="duration" value="scheduled">חודש עתידי</label>
  <label class="scope-option"><input type="radio" name="duration" value="future" ${initial==='future'?'checked':''}>כל חודש</label>
  <label class="scope-option"><input type="radio" name="duration" value="limited" ${initial==='limited'?'checked':''}>מספר חודשים</label>
  <label hidden>בחירת חודש עתידי<input name="targetMonth" type="month" min="${firstFuture}" value="${firstFuture}"></label>
- <label hidden>כמה חודשים כולל החודש הזה?<input name="monthCount" type="number" min="2" max="1200" step="1" inputmode="numeric" value="${duration.count??''}"></label>
+ <label hidden>כמה חודשים כולל החודש הזה?<input name="monthCount" type="text" inputmode="numeric" dir="ltr" pattern="[0-9]+" data-numeric-caret value="${duration.count??''}"></label>
  </fieldset><div class="edit-actions"><button class="primary wide">שמירת הפריט</button>${id?action('delete-plan','מחיקת הפריט',`type="button" data-id="${id}"`,'danger wide'):''}</div></form>`);
  const form=modal.querySelector('form');
  if(p.status==='paid'){
