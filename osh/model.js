@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.27';
-export const VERSION='1.14.27';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.28';
+export const VERSION='1.14.28';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -43,6 +43,27 @@ export function templateAt(t,month){
  const change=[...(t.changes||[])].filter(c=>c.from<=month).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
  if(change?.active===false)return null;
  return {...t,...change};
+}
+export function deleteCategory(db,id,current=monthNow()){
+ const entities=Object.values(db.entities);
+ const inUse=entities.some(x=>!x.deleted&&x.kind!=='template'&&x.category===id)||list(db,'template').some(template=>{
+  const occurrences=new Map(entities.filter(x=>x.kind==='planned'&&x.template===template.id).map(x=>[x.month,x]));
+  // A category can still be needed in an unvisited month. Check schedule
+  // boundaries and the month after each already materialized occurrence.
+  const candidates=[current,template.start,...(template.changes||[]).map(change=>change.from),
+   ...Array.from(occurrences.keys(),month=>nextMonth(month))];
+  return candidates.some(month=>{
+   if(!month||month<current||templateAt(template,month)?.category!==id)return false;
+   const existing=occurrences.get(month);
+   return !existing||existing.recurrenceStopped;
+  });
+ });
+ if(inUse)throw Error('הקטגוריה בשימוש. יש לשנות תחילה את הרשומות המקושרות');
+ for(const m of list(db,'month')){
+  const budgets=(m.budgets||[]).filter(x=>x.category!==id);
+  if(budgets.length!==(m.budgets||[]).length)put(db,{...m,budgets});
+ }
+ remove(db,id);
 }
 function materialize(db,t,month){
  const effective=templateAt(t,month);if(!effective)return;
@@ -221,6 +242,9 @@ export function saveTransaction(db,values,autoMatch=true){
  const t={...values,kind:'transaction'};
  validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
+ if(t.planned&&db.entities[t.planned]?.deleted&&db.entities[t.id]?.planned===t.planned){
+  t.planned=null;
+ }
  if(t.planned&&(t.type!=='expenses'||db.entities[t.planned]?.transaction===t.id)){
   const plan=db.entities[t.planned],previous=db.entities[t.id];
   // Allow repairs to transactions whose plan type was changed by an older release.
@@ -284,7 +308,19 @@ export function monthlyBalances(db,month){
 }
 export function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&t.category===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
 export function confirmationDate(p){return dateFor(p.month,p.type==='expenses'||p.day==null?Number(today().slice(-2)):p.day)}
-export function confirm(db,id,changes={}){const p=db.entities[id];if(!p||p.deleted||!planAwaitsConfirmation(db,p))throw Error('הפריט כבר אושר או דולג');const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:'transaction:'+p.id,planned:p.id};assertPlanMonth(p,values);validateAccount(db,values);const t=put(db,values);put(db,{...p,status:'paid',transaction:t.id});return t}
+export function confirm(db,id,changes={}){
+ const p=db.entities[id];
+ if(!p||p.deleted||!planAwaitsConfirmation(db,p))throw Error('הפריט כבר אושר או דולג');
+ const originalId='transaction:'+p.id,occupied=db.entities[originalId];
+ // An old confirmation can survive as a detached transaction in another month.
+ const transactionId=occupied&&!occupied.deleted&&occupied.planned!==p.id?originalId+':'+p.rev:originalId;
+ const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:transactionId,planned:p.id};
+ assertPlanMonth(p,values);
+ validateAccount(db,values);
+ const t=put(db,values);
+ put(db,{...p,status:'paid',transaction:t.id});
+ return t;
+}
 export function deleteTransaction(db,id){
  const t=db.entities[id];
  if(list(db,'transaction').some(x=>x.refundOf===id))throw Error('יש למחוק תחילה את ההחזרים המקושרים');

@@ -1,6 +1,9 @@
 const ungroup = value => String(value ?? '').replaceAll(',', '');
+const validGrouping = value => !value.includes(',') || /^-?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(value);
+const priorValues = new WeakMap();
 
-export function formatAmountInput(value) {
+export function formatAmountInput(value, regroup = false) {
+ if (!regroup && !validGrouping(String(value ?? ''))) return value;
  const raw = ungroup(value);
  if (!/^-?\d*(?:\.\d*)?$/.test(raw)) return value;
  const [whole, fraction] = raw.split('.');
@@ -9,6 +12,7 @@ export function formatAmountInput(value) {
 }
 
 export function parseAmountInput(value, min = 1) {
+ if (!validGrouping(String(value ?? ''))) throw Error('יש להשתמש בפסיקים לאלפים ובנקודה לאגורות');
  const match = /^(-?)(\d*)(?:\.(\d{0,2}))?$/.exec(ungroup(value));
  if (!match || !(match[2] || match[3])) throw Error('יש להזין סכום עם עד שתי ספרות אחרי הנקודה');
  const [, sign, whole, fraction = ''] = match;
@@ -17,9 +21,11 @@ export function parseAmountInput(value, min = 1) {
  return minor || 0;
 }
 
-export function groupAmountField(input) {
+export function groupAmountField(input, incremental = false) {
  const { value, selectionStart, selectionEnd, selectionDirection } = input;
- const formatted = formatAmountInput(value);
+ const regroup = incremental && validGrouping(priorValues.get(input) ?? input.defaultValue);
+ const formatted = formatAmountInput(value, regroup);
+ priorValues.set(input, formatted);
  if (formatted === value) return;
  const position = index => {
   const logicalOffset = ungroup(value.slice(0, index)).length;
@@ -35,7 +41,7 @@ export function groupAmountField(input) {
 }
 
 export function deleteAcrossAmountSeparator(event, input) {
- if (!event.cancelable || input.selectionStart !== input.selectionEnd) return;
+ if (!event.cancelable || input.selectionStart !== input.selectionEnd || !validGrouping(input.value)) return;
  const cursor = input.selectionStart, value = input.value;
  const backward = event.inputType === 'deleteContentBackward' && value[cursor - 1] === ',';
  const forward = event.inputType === 'deleteContentForward' && value[cursor] === ',';
@@ -44,5 +50,6 @@ export function deleteAcrossAmountSeparator(event, input) {
  const start = backward ? cursor - 2 : cursor;
  const end = backward ? cursor : cursor + 2;
  input.setRangeText('', start, end, 'start');
+ groupAmountField(input, true);
  input.dispatchEvent(new Event('input', { bubbles:true }));
 }
