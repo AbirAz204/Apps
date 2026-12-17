@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.4';
-export const VERSION='1.12.4';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.12.5';
+export const VERSION='1.12.5';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -76,9 +76,10 @@ export function isRecurring(db,p){
  const t=p.kind==='template'?p:db.entities[p.template],month=p.month||monthNow();
  return Boolean(t&&!t.deleted&&(templateAt(t,nextMonth(month))||nextRecurringMonth(t,month)));
 }
-function changeSchedule(db,t,from,values,active=true){
+function changeSchedule(db,t,from,values,active=true,until){
  const before=copy(t),changes=(t.changes||[]).filter(c=>c.from<from);
  changes.push({from,...fieldsOf(values),active});
+ if(until)changes.push({from:until,active:false});
  const saved=put(db,{...t,start:t.start&&t.start<from?t.start:from,changes});
  for(const p of list(db,'planned').filter(p=>p.template===t.id&&p.month>=from&&['pending','skipped'].includes(p.status))){
   const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
@@ -94,6 +95,9 @@ function changeSchedule(db,t,from,values,active=true){
 export function savePlan(db,month,input){
  const values=fieldsOf(input);
  if(!/^\d{4}-\d{2}$/.test(month)||!['income','expenses','savings'].includes(values.type)||!values.name.trim()||!Number.isSafeInteger(values.amount)||values.amount<=0||(values.type!=='expenses'&&(!Number.isInteger(values.day)||values.day<1||values.day>31)))throw Error('יש לבדוק את פרטי התכנון');
+ const limited=input.scope==='limited';
+ if(limited&&(values.type!=='expenses'||!Number.isInteger(input.monthCount)||input.monthCount<2||input.monthCount>1200))throw Error('יש להזין מספר חודשים בין 2 ל־1200');
+ const until=limited?nextMonth(month,input.monthCount):undefined;
  validateAccount(db,values);
  const old=db.entities[input.id],template=old?.kind==='template'?old:db.entities[old?.template];
  const existing=old?.kind==='planned'?old:old?.kind==='template'?Object.values(db.entities).find(p=>p.kind==='planned'&&p.month===month&&p.template===old.id):null;
@@ -102,12 +106,14 @@ export function savePlan(db,month,input){
  if(!p.id)p.id=template?'planned:'+month+':'+template.id:uid();
  const wasRecurring=template&&isRecurring(db,{...p,template:template.id});
  let t=template&&!template.deleted?template:null;
- if(input.recurring&&!t)t=put(db,{id:'template:'+p.id,kind:'template',start:month,...values});
+ const recurring=input.recurring||limited;
+ if(recurring&&!t)t=put(db,{id:'template:'+p.id,kind:'template',start:month,...values});
  if(t)p.template=t.id;
- p.monthlyOverride=Boolean(t&&input.recurring&&wasRecurring&&input.scope!=='future');
+ p.monthlyOverride=Boolean(t&&recurring&&(wasRecurring||templateAt(t,month))&&input.scope!=='future'&&!limited&&template);
  const saved=put(db,p);
- if(input.recurring&&t&&(input.scope==='future'||!wasRecurring))changeSchedule(db,t,month,values,true);
- else if(!input.recurring&&t&&wasRecurring)changeSchedule(db,t,nextMonth(month),values,false);
+ const monthOnlyExpense=template&&values.type==='expenses'&&input.scope==='month';
+ if(recurring&&t&&(input.scope==='future'||limited||(!wasRecurring&&!monthOnlyExpense)))changeSchedule(db,t,month,values,true,until);
+ else if(!recurring&&t&&wasRecurring)changeSchedule(db,t,nextMonth(month),values,false);
  for(const m of list(db,'month').filter(m=>m.month>=month))if(t)materialize(db,db.entities[t.id],m.month);
  return db.entities[saved.id];
 }

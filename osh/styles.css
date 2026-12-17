@@ -143,7 +143,7 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  inline-size: min(50%, 180px);
+  inline-size: 100%;
   block-size: 3px;
   border-radius: 2px;
   background: #93938a;
