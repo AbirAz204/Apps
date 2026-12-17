@@ -3,6 +3,7 @@ const validGrouping = value => !value.includes(',') || /^-?\d{1,3}(?:,\d{3})+(?:
 const priorValues = new WeakMap();
 
 export function formatAmountInput(value, regroup = false) {
+ if (typeof value === 'number' && Number.isFinite(value)) value = value.toFixed(Number.isInteger(value) ? 0 : 2);
  if (!regroup && !validGrouping(String(value ?? ''))) return value;
  const raw = ungroup(value);
  if (!/^-?\d*(?:\.\d*)?$/.test(raw)) return value;

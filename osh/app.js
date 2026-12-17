@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.31';
-import * as V from './vault.js?v=1.14.31';
-import * as S from './sync.js?v=1.14.31';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.31';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.31';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.31';
-import {startUpdates} from './updates.js?v=1.14.31';
+import * as M from './model.js?v=1.14.32';
+import * as V from './vault.js?v=1.14.32';
+import * as S from './sync.js?v=1.14.32';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.32';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.32';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.32';
+import {startUpdates} from './updates.js?v=1.14.32';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -21,7 +21,9 @@ const labels={overview:'בית',plan:'תכנון',income:'הכנסות',expenses
 const paths={plus:'M12 5v14M5 12h14',x:'M6 6l12 12M18 6 6 18',overview:'m3 10 9-7 9 7v10H3ZM9 20v-7h6v7',plan:'M5 5h14v16H5ZM8 2v6M16 2v6M5 10h14',income:'M3 6h18v14H3ZM3 10h18M16 14h3',expenses:'M5 7h14l2 13H3ZM8 8V5a4 4 0 0 1 8 0v3',savings:'m3 8 9-5 9 5ZM4 9h16M6 10v8M12 10v8M18 10v8M3 21h18',settings:'M10 2h4l.6 2.7 1.5.9 2.7-.8 2 3.4-2 2v1.7l2 2-2 3.4-2.7-.8-1.5.9L14 20h-4l-.6-2.6-1.5-.9-2.7.8-2-3.4 2-2v-1.7l-2-2 2-3.4 2.7.8 1.5-.9L10 2Z M15 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',left:'m14 6-6 6 6 6',right:'m10 6 6 6-6 6',down:'m6 9 6 6 6-6',check:'m5 12 4 4 10-10',lock:'M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4',edit:'M4 20h4L20 8l-4-4L4 16Zm10-14 4 4',chart:'M4 3v18h17M8 17v-6M13 17V7M18 17V4'};
 const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]||paths.plan}"/></svg>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',minimumFractionDigits:0,maximumFractionDigits:2}).format((n||0)/100);
+const money=(minor=0,currency='ILS')=>new Intl.NumberFormat(currency==='USD'?'en-US':'he-IL',{
+ style:'currency',currency,minimumFractionDigits:minor%100?2:0,maximumFractionDigits:2
+}).format((minor||0)/100);
 const color=n=>n<0?'negative':n>0?'positive':'zero';
 const numberInput=(name,value='')=>`<input name="${name}" type="text" inputmode="decimal" dir="ltr" data-amount-input value="${esc(formatAmountInput(value))}" required>`;
 document.addEventListener('input',event=>{
@@ -122,7 +124,7 @@ function plannedRow(p,options={}){
 function transactionRow(t){
  const amount=M.ils(t),category=db.entities[t.category]?.name;
  const date=new Date(t.date+'T12:00:00').toLocaleDateString('he-IL');
- const details=[date,accountLabels[M.transactionAccount(db,t)],category,t.currency==='USD'?'$'+(t.amount/100).toLocaleString('en-US'):'',t.estimated?'שער משוער':''];
+ const details=[date,accountLabels[M.transactionAccount(db,t)],category,t.currency==='USD'?money(t.amount,'USD'):'',t.estimated?'שער משוער':''];
  const value=amount===null?'<span class="amount">ממתין לשער</span>':recordAmount(t.refundOf?-amount:amount,t.type);
  return `<button class="row record transaction" data-action="transaction" data-id="${t.id}">${recordContent(t.name,{value,details})}</button>`;
 }
@@ -310,7 +312,7 @@ bindForm(async f=>{const name=f.get('name').trim(),amount=parseAmountInput(f.get
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD')Object.assign(transaction,await S.rateFor(db,date));else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
 const link=f.get('planned');if(type==='expenses'&&!old&&entryForm.elements.planned.dataset.manual==='')transaction.planned=null;if(link&&!old)M.confirm(db,link,transaction);else M.saveTransaction(db,transaction,false);if(type==='expenses'){const place=findPlace(places,name);if(!place||f.has('updateDefault'))M.put(db,{...place,kind:'place',name,category})}M.ensureMonth(db,date.slice(0,7));month=date.slice(0,7);close();await changed('התנועה נשמרה')})}
-function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: ${remaining/100} ${t.currency==='USD'?'דולר':'שקלים'}.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">רישום החזר</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
+function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: ${money(remaining,t.currency||'ILS')}.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">רישום החזר</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
 function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async()=>{try{await fn();close()}catch(e){err(e)}}}
 function syncStatus(){
   if(!db?.connection)return {tone:'',label:'לא מחובר'};
