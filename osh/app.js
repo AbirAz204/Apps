@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.10';
-import * as V from './vault.js?v=1.15.10';
-import * as S from './sync.js?v=1.15.10';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.10';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.10';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.10';
-import {startUpdates} from './updates.js?v=1.15.10';
+import * as M from './model.js?v=1.15.11';
+import * as V from './vault.js?v=1.15.11';
+import * as S from './sync.js?v=1.15.11';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.11';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.11';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.11';
+import {startUpdates} from './updates.js?v=1.15.11';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -130,15 +130,14 @@ function monthlyPie(t){
   }).join('')}</svg>
  </div>`;
 }
-function stats(t,values,planned=false){
- return `<div class="stats${planned?'':' stats--comparison'}">${['income','expenses','savings'].map(type=>{
-  const actual=`<b class="num ${type}">${money(planned?values[type]:t[type])}</b><span>${labels[type]}</span>`;
-  if(planned)return `<div class="stat">${actual}</div>`;
+function stats(t,values){
+ return `<div class="stats stats--comparison">${['income','expenses','savings'].map(type=>{
+  const actual=`<b class="num ${type}">${money(t[type])}</b><span>${labels[type]}</span>`;
   return `<div class="stat"><div class="stat-column">${actual}</div><div class="stat-column"><b class="num">${money(values[type])}</b><span>מתוכנן</span></div></div>`;
- }).join('')}${planned?'':`<div class="stat monthly-remainder">
+ }).join('')}<div class="stat monthly-remainder">
   <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>יתרה בפועל</span></div>
   <div class="stat-column"><b class="num balance-neutral">${money(values.remain)}</b><span>יתרה מתוכננת</span></div>
- </div>`}</div>`;
+ </div></div>`;
 }
 function expenseGroupSummary(){
  const amounts=M.spendingGroups(db,month);
@@ -235,7 +234,9 @@ function planEntry(p){
   <dl class="plan-entry-details">${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
  </article>`;
 }
-function plan(t,planned){
+function plan(planned){
+ const summaryRows=[...['income','expenses','savings'].map(type=>[labels[type],planned[type],type]),['יתרה מתוכננת',planned.remain,color(planned.remain)]];
+ const summary=`<div class="stats stats--planned">${summaryRows.map(([label,amount,tone])=>`<div class="stat"><span>${label}</span><b class="num ${tone}">${money(amount)}</b></div>`).join('')}</div>`;
  const upcoming=month===M.monthNow()?M.list(db,'template').flatMap(t=>{const next=M.nextRecurringMonth(t,month);return next&&!Object.values(db.entities).some(p=>p.kind==='planned'&&p.month===month&&p.template===t.id)?[{...M.templateAt(t,next),id:t.id,start:next}]:[]}):[];
  const sections=['income','expenses','savings'].map(type=>{
   const items=M.list(db,'planned').filter(p=>p.type===type&&p.month===month).sort(M.comparePlannedRecords);
@@ -244,7 +245,7 @@ function plan(t,planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(planEntry).join('')}${later.map(planEntry).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
- return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures">${monthlyPie(planned)}${stats(t,planned,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(planned.remain)}">${money(planned.remain)}</strong></div></section><div class="plan-sections">${sections}</div>`;
+ return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures monthly-figures--plan">${monthlyPie(planned)}${summary}</div></section><div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p)).join('')}`:'';
@@ -272,7 +273,7 @@ function activity(type,t,planned){
   (type==='expenses'?'<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>'+categories():'')+
   activitySection('דולגו החודש',plans.filter(p=>p.status==='skipped'));
 }
-function render(){if(!db||!key)return;rememberScroll();persistScroll();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);const totals=M.totals(db,month);const planned={income:totals.plannedIncome,expenses:totals.plannedSpecificExpenses,savings:totals.plannedSavings,remain:totals.plannedIncome-totals.plannedSpecificExpenses-totals.plannedSavings};root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action('new-transaction',icon('plus')+'הוספה','','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month)),'aria-haspopup="dialog"','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><div id="save-status" class="statusline error" role="alert" hidden></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview(totals,planned):view==='plan'?plan(totals,planned):activity(view,totals,planned)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`;const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
+function render(){if(!db||!key)return;rememberScroll();persistScroll();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);const totals=M.totals(db,month);const planned={income:totals.plannedIncome,expenses:totals.plannedSpecificExpenses,savings:totals.plannedSavings,remain:totals.plannedIncome-totals.plannedSpecificExpenses-totals.plannedSavings};root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action('new-transaction',icon('plus')+'הוספה','','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month)),'aria-haspopup="dialog"','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><div id="save-status" class="statusline error" role="alert" hidden></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview(totals,planned):view==='plan'?plan(planned):activity(view,totals,planned)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`;const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
 function options(items,selected,placeholder='בחירה',compare=M.compareRecordNames){return `<option value="">${placeholder}</option>`+[...items].sort(compare).map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x.name)}</option>`).join('')}
 const catalogText=value=>value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase();
 function categoryForm(id){
