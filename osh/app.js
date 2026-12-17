@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.15';
-import * as V from './vault.js?v=1.14.15';
-import * as S from './sync.js?v=1.14.15';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.15';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.15';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.15';
-import {startUpdates} from './updates.js?v=1.14.15';
+import * as M from './model.js?v=1.14.16';
+import * as V from './vault.js?v=1.14.16';
+import * as S from './sync.js?v=1.14.16';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.16';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.16';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.16';
+import {startUpdates} from './updates.js?v=1.14.16';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -417,7 +417,44 @@ async function unlockBiometric(button){
 async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
-function monthPicker(origin){const year=Number(month.slice(0,4));sheet('בחירת חודש',`<form><div class="form-grid"><label>חודש<select name="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${Number(month.slice(5))===i+1?'selected':''}>${new Intl.DateTimeFormat('he-IL',{month:'long'}).format(new Date(2026,i,15))}</option>`).join('')}</select></label><label>שנה<input name="year" type="number" min="1900" max="2200" required value="${year}"></label></div><button class="primary wide">מעבר לחודש</button></form><div class="form-actions">${action('this-month','לחודש הנוכחי: '+monthLabel(M.monthNow()))}${action('reset-month','איפוס '+monthLabel(month),'','danger')}</div>`,'',origin);bindForm(async f=>{month=`${f.get('year')}-${String(f.get('month')).padStart(2,'0')}`;M.ensureMonth(db,month);close();await changed()})}
+function monthPicker(origin){
+ const year=Number(month.slice(0,4)),current=M.monthNow();
+ const firstYear=Math.min(1900,year),lastYear=Math.max(2200,year);
+ const monthNames=new Intl.DateTimeFormat('he-IL',{month:'long'});
+ sheet('בחירת חודש',`
+  <div class="month-picker-year" role="group" aria-label="בחירת שנה">
+   <button type="button" class="iconbutton" data-year-step="-1" aria-label="שנה קודמת">${icon('right')}</button>
+   <select name="year" aria-label="שנה">${Array.from({length:lastYear-firstYear+1},(_,i)=>{
+    const option=firstYear+i;return `<option value="${option}" ${option===year?'selected':''}>${option}</option>`;
+   }).join('')}</select>
+   <button type="button" class="iconbutton" data-year-step="1" aria-label="שנה הבאה">${icon('left')}</button>
+  </div>
+  <div class="month-picker-grid" role="group" aria-label="חודשים">
+   ${Array.from({length:12},(_,i)=>action('pick-month',monthNames.format(new Date(2026,i,15)),`data-month-index="${String(i+1).padStart(2,'0')}"`)).join('')}
+  </div>
+  <div class="month-picker-actions">
+   ${action('this-month',`<span>לחודש הנוכחי</span><small>${esc(monthLabel(current))}</small>`)}
+   ${action('reset-month',`<span>איפוס</span><small>${esc(monthLabel(month))}</small>`,'','danger')}
+  </div>`,'',origin);
+ const yearControl=modal.querySelector('[name=year]'),monthButtons=modal.querySelectorAll('[data-month-index]'),arrows=modal.querySelectorAll('[data-year-step]');
+ function refresh(){
+  for(const button of monthButtons){
+   const target=`${yearControl.value}-${button.dataset.monthIndex}`;
+   button.dataset.id=target;
+   button.setAttribute('aria-label',monthLabel(target));
+   button.setAttribute('aria-pressed',String(target===month));
+  }
+  for(const arrow of arrows){
+   const next=Number(yearControl.value)+Number(arrow.dataset.yearStep);
+   arrow.disabled=next<firstYear||next>lastYear;
+  }
+ }
+ yearControl.addEventListener('change',refresh);
+ for(const arrow of arrows)arrow.addEventListener('click',()=>{
+  yearControl.value=String(Number(yearControl.value)+Number(arrow.dataset.yearStep));refresh();
+ });
+ refresh();
+}
 async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
 if(a==='navigate'){
  if(view===button.dataset.view)return;
@@ -469,7 +506,7 @@ if(a==='reset-month'){
  const selected=month;
  ask('איפוס '+monthLabel(selected),'התנועות, עדכוני היתרה וההתאמות המקומיות בתכנון של החודש יימחקו. פריטים חוזרים יחזרו לתכנון כשהם ממתינים לאישור. האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{M.resetMonth(db,selected);await changed('החודש אופס')});
 }
-if(a==='this-month'){month=M.monthNow();M.ensureMonth(db,month);close();await changed()}
+if(a==='this-month'||a==='pick-month'){month=a==='this-month'?M.monthNow():id;M.ensureMonth(db,month);close();await changed()}
 if(a==='check-updates')await checkUpdates({manual:true});
 if(a==='reset-demo')ask('מחיקת כספת ההדגמה','הנתונים לדוגמה יימחקו מהמכשיר.',async()=>{localStorage.removeItem('osh.vault.v1');localStorage.removeItem('osh.attempts.v1');await lock()});
 }
