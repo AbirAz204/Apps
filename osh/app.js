@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.3';
-import * as V from './vault.js?v=1.14.3';
-import * as S from './sync.js?v=1.14.3';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.3';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.3';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.3';
-import {startUpdates} from './updates.js?v=1.14.3';
+import * as M from './model.js?v=1.14.4';
+import * as V from './vault.js?v=1.14.4';
+import * as S from './sync.js?v=1.14.4';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.4';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.4';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.4';
+import {startUpdates} from './updates.js?v=1.14.4';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -127,7 +127,7 @@ function balanceCards(){
   <section class="account-balance account-balance--${account}">
    <h4>${accountLabels[account]}</h4>
    <strong class="num ${color(b.remaining)}">${money(b.remaining)}</strong>
-   ${action('edit-balance','עדכון יתרה',`data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}"`)}
+   ${action('edit-balance',icon('edit'),`data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}" title="עדכון יתרת ${accountLabels[account]}"`,'iconbutton balance-edit')}
   </section>`).join('')}</div></section>`;
 }
 function balanceForm(account){
