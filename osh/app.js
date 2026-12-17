@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.11.0';
-import * as V from './vault.js?v=1.11.0';
-import * as S from './sync.js?v=1.11.0';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.11.0';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels} from './defaults.js?v=1.11.0';
-import {startUpdates} from './updates.js?v=1.11.0';
+import * as M from './model.js?v=1.11.1';
+import * as V from './vault.js?v=1.11.1';
+import * as S from './sync.js?v=1.11.1';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.11.1';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels} from './defaults.js?v=1.11.1';
+import {startUpdates} from './updates.js?v=1.11.1';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -81,9 +81,11 @@ function plan(){
  const sections=['income','expenses','savings'].map(type=>{
   const items=M.list(db,'planned').filter(p=>p.type===type&&p.month===month);
   const later=upcoming.filter(p=>p.type===type);
-  return `<div class="section-head"><h3>${labels[type]}</h3>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${type==='expenses'?expenseBudgetSummary():''}${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row"><div class="grow"><b>${esc(p.name)}</b><small>חוזר בכל חודש · החל מ${monthLabel(p.start)}</small></div><span class="num">${money(p.amount)}</span>${action('edit-plan','עריכה',`data-id="${p.id}"`)}</div>`).join('')}${!items.length&&!later.length?'<p class="small muted">אפשר להוסיף פריט לתכנון.</p>':''}`;
+  const amount=t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]];
+  return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
+   <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3>${type==='expenses'?'':`<strong class="num">${money(amount)}</strong>`}</div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${type==='expenses'?expenseBudgetSummary():''}${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row"><div class="grow"><b>${esc(p.name)}</b><small>חוזר בכל חודש · החל מ${monthLabel(p.start)}</small></div><span class="num">${money(p.amount)}</span>${action('edit-plan','עריכה',`data-id="${p.id}"`)}</div>`).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
- return heading('תכנון החודש')+sections+`<div class="section-head"><h3>התמונה המתוכננת</h3></div><div class="columns"><div>${donut(t.plannedIncome,t.plannedExpenses,t.plannedSavings,true)}${stats(t,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}">${money(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}</strong></div></div>`;
+ return heading('תכנון החודש')+`<div class="plan-sections">${sections}</div>`+`<div class="section-head"><h3>התמונה המתוכננת</h3></div><div class="columns"><div>${donut(t.plannedIncome,t.plannedExpenses,t.plannedSavings,true)}${stats(t,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}">${money(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}</strong></div></div>`;
 }
 function activity(type){const t=M.totals(db,month),planned=t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]],items=M.transactions(db,month).filter(x=>x.type===type).sort((a,b)=>b.date.localeCompare(a.date)),pending=M.list(db,'planned').filter(p=>p.type===type&&p.month===month&&(p.type==='expenses'?p.status!=='skipped':p.status==='pending'));return heading(labels[type])+`<div class="summary"><div><small>בפועל החודש</small><strong class="num ${type}">${money(t[type])}</strong></div><div><small>מתוכנן</small><p class="num">${money(planned)}</p></div></div>${type==='expenses'?expenseGroupSummary():''}${pending.length?'<div class="section-head"><h3>ממתין לאישור</h3></div>'+pending.map(plannedRow).join(''):''}<div class="section-head"><h3>תנועות החודש</h3></div>${items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.')}${type==='expenses'?'<div class="section-head"><h3>הוצאות לפי קטגוריה</h3></div>'+categories():''}`}
 function render(){if(!db||!key)return;rememberScroll();persistScroll();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action('new-transaction',icon('plus')+'הוספה','','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month))+icon('down'),'','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div><div class="statusline"><span id="save-status">${navigator.onLine?'נשמר':'ללא רשת · נשמר'}</span></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview():view==='plan'?plan():activity(view)}</section></main><nav class="nav" aria-label="ניווט ראשי">${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`;const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
@@ -215,10 +217,10 @@ function auth(){
  root.querySelector('form').onsubmit=async event=>{
   event.preventDefault();
   const fields=new FormData(event.target),button=event.submitter;
-  button.disabled=true;
+  button.disabled=true;button.textContent='מתחבר ל־GitHub…';
   try{await activate(await S.signIn(fields.get('syncUser').trim().toLowerCase(),fields.get('token').trim()))}
   catch(error){const alert=root.querySelector('#auth-error');if(alert){alert.className='errorbox';alert.textContent=error.message}}
-  finally{if(button.isConnected)button.disabled=false}
+  finally{if(button.isConnected){button.disabled=false;button.textContent='כניסה'}}
  };
 }
 function showRecovery(secret){root.innerHTML=`<div class="auth">${brand()}<h1>שומרים את מפתח השחזור</h1><p>שמרו את המפתח בנפרד מהמכשיר. לשחזור לאחר אובדן נדרשים המפתח וגיבוי מוצפן.</p><div class="recovery-key">${esc(secret)}</div><button id="download-key" class="gold">הורדת מפתח השחזור</button><label class="check"><input id="saved-key" type="checkbox">שמרתי את המפתח במקום בטוח</label><button id="start-app" class="primary" disabled>כניסה ל־Osh</button></div>`;root.querySelector('#download-key').onclick=()=>download('Osh-recovery-key.txt',`Osh recovery key — keep private\n\n${secret}\n\nRequires your encrypted backup to restore on a new device.\n`,'text/plain');root.querySelector('#saved-key').onchange=e=>root.querySelector('#start-app').disabled=!e.target.checked;root.querySelector('#start-app').onclick=async()=>{await changed();setup()}}

@@ -1,5 +1,5 @@
-import {copy,empty,merge,validate} from './model.js?v=1.11.0';
-import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.11.0';
+import {copy,empty,merge,validate} from './model.js?v=1.11.1';
+import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.11.1';
 export async function github(config,path,options={}){if(!/^[\w.-]+\/[\w.-]+$/.test(config.repo))throw Error('יש להזין מאגר בתבנית owner/repository');const url=`https://api.github.com/repos/${canonicalRepo(config.repo)}${path}`;const r=await fetch(url,{...options,headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${config.token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(20000)});if(r.status===404&&path.startsWith('/contents/'))return null;if(!r.ok)throw Error(r.status===409||r.status===422?'הגיבוי השתנה במכשיר אחר. יש לסנכרן שוב':r.status===401||r.status===403?'אין הרשאה למאגר. יש לבדוק את החיבור ל־GitHub':`GitHub: ${r.status}`);return r.status===204?null:r.json()}
 export async function verify(config){const repo=await github(config,'');if(!repo.private)throw Error('לנתונים פיננסיים נדרש מאגר פרטי');return repo}
 export const DEFAULT_REPO='amordechai-dn/Osh-priv';
@@ -26,11 +26,17 @@ function content(value){return b64(new TextEncoder().encode(JSON.stringify(value
 export const repositoryKeyPath=config=>contentsPath(config).replace(/osh-vault\.json$/,'osh-key.json');
 export async function signIn(user,token){
  const config={repo:DEFAULT_REPO,path:userPath(user),token};
- await verify(config);
- const remote=await readRemote(config),local=read();
+ // These reads use the same fixed private repository and can run together.
+ const [,remote,keyResult]=await Promise.all([
+  verify(config),
+  readRemote(config),
+  github(config,repositoryKeyPath(config)).then(file=>({file}),error=>({error}))
+ ]);
+ const local=read();
  let session;
  if(remote){
-  const file=remote.box.repositoryKey?null:await github(config,repositoryKeyPath(config));
+  if(!remote.box.repositoryKey&&keyResult.error)throw keyResult.error;
+  const file=remote.box.repositoryKey?null:keyResult.file;
   const record=file?JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0)))):null;
   const encodedKey=remote.box.repositoryKey||(record?.id===remote.box.id&&record.key);
   if(!encodedKey)throw Error('הכספת הקיימת עדיין לא הועברה לכניסה עם אסימון');
