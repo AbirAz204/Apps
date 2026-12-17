@@ -133,20 +133,33 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .month-control .monthbutton{padding-inline:4px}
 
 .section-head.section-divider {
-  border-block-start: 1px solid #d6d6ce;
-  margin-block-start: 20px;
-  padding-block-start: 14px;
+  position: relative;
+  margin-block-start: 22px;
+  padding-block-start: 18px;
 }
 
-@media (min-width: 760px) {
-  .overview-columns > :nth-child(2) {
-    border-inline-start: 1px solid #d6d6ce;
-    padding-inline-start: 16px;
-  }
+.section-divider::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: min(50%, 180px);
+  block-size: 3px;
+  border-radius: 2px;
+  background: #93938a;
+}
 
-  .overview-columns > :nth-child(2) > .section-divider:first-child {
-    border-block-start: 0;
-    margin-block-start: 0;
-    padding-block-start: 0;
-  }
+.page .row:has(+ .section-divider) {
+  border-block-end: 0;
+}
+
+.account-balance h4,
+.account-balance small {
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.account-balance > strong {
+  line-height: 1.25;
+  margin-block: 4px;
 }

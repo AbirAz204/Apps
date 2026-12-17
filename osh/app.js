@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.12.3';
-import * as V from './vault.js?v=1.12.3';
-import * as S from './sync.js?v=1.12.3';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.12.3';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.12.3';
-import {startUpdates} from './updates.js?v=1.12.3';
+import * as M from './model.js?v=1.12.4';
+import * as V from './vault.js?v=1.12.4';
+import * as S from './sync.js?v=1.12.4';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.12.4';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.12.4';
+import {startUpdates} from './updates.js?v=1.12.4';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -78,12 +78,12 @@ function balanceCards(){
  const balances=M.monthlyBalances(db,month);
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרה</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
   <section class="account-balance account-balance--${account}">
-   <h4>יתרת ${accountLabels[account]}</h4>
+   <h4>${accountLabels[account]}</h4>
    <strong class="num ${color(b.remaining)}">${money(b.remaining)}</strong>
    ${b.commitments?`<small>לאחר התחייבויות <b class="num ${color(b.available)}">${money(b.available)}</b></small>`:''}
   </section>`).join('')}</div></section>`;
 }
-function overview(){const t=M.totals(db,month),pending=M.list(db,'planned').filter(p=>p.month===month&&(p.type==='expenses'?p.status!=='skipped':p.status==='pending')).sort((a,b)=>(a.type==='expenses'?32:a.day)-(b.type==='expenses'?32:b.day));if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.',action('go-plan','לתכנון החודש','','gold'));return heading('התמונה החודשית')+`<div class="columns overview-columns"><div>${balanceCards()}${donut(t.income,t.expenses,t.savings)}${stats(t)}${expenseGroupSummary()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}${history()}</div><div><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3>${action('go-plan','לתכנון החודש')}</div>${pending.length?pending.map(plannedRow).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}</div></div>`}
+function overview(){const t=M.totals(db,month),pending=M.list(db,'planned').filter(p=>p.month===month&&(p.type==='expenses'?p.status!=='skipped':p.status==='pending')).sort((a,b)=>(a.type==='expenses'?32:a.day)-(b.type==='expenses'?32:b.day));if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.',action('go-plan','לתכנון החודש','','gold'));return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית">${donut(t.income,t.expenses,t.savings)}${stats(t)}${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3>${action('go-plan','לתכנון החודש')}</div>${pending.length?pending.map(plannedRow).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}${history()}`}
 function plan(){
  const t=M.totals(db,month);
  const upcoming=month===M.monthNow()?M.list(db,'template').flatMap(t=>{const next=M.nextRecurringMonth(t,month);return next&&!Object.values(db.entities).some(p=>p.kind==='planned'&&p.month===month&&p.template===t.id)?[{...M.templateAt(t,next),id:t.id,start:next}]:[]}):[];
