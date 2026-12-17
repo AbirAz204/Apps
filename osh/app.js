@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.19';
-import * as V from './vault.js?v=1.15.19';
-import * as S from './sync.js?v=1.15.19';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.19';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.19';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.19';
-import {startUpdates} from './updates.js?v=1.15.19';
+import * as M from './model.js?v=1.15.20';
+import * as V from './vault.js?v=1.15.20';
+import * as S from './sync.js?v=1.15.20';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.20';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.20';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.20';
+import {startUpdates} from './updates.js?v=1.15.20';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -190,8 +190,10 @@ function plannedRow(p,options={}){
  const date=due?(options.showFullDate?new Date(due+'T12:00:00').toLocaleDateString('he-IL'):due.slice(-2)+'.'+Number(p.month.slice(5))):'';
  const account=accountLabels[M.accountOf(p)];
  const category=db.entities[p.category]?.name;
- const details=[date,options.showType?labels[p.type]:'',account,category];
- const actions=p.status==='skipped'
+ const details=[options.laterMonth?monthLabel(p.month):'',date,options.showType?labels[p.type]:'',account,category];
+ const actions=options.laterMonth
+   ?action('pick-month','מעבר לחודש',`data-id="${p.month}"`)
+   :p.status==='skipped'
    ?action('unskip','החזרה',`data-id="${p.id}"`)
    :action('quick-confirm','אישור',`data-id="${p.id}" aria-label="אישור מהיר"`,'primary')+
     action('review-confirm','שינוי',`data-id="${p.id}" aria-label="שינוי סכום או תאריך"`)+
@@ -285,7 +287,20 @@ function plan(planned){
  return heading('תכנון החודש')+`<section aria-label="סיכום התכנון"><div class="monthly-figures monthly-figures--plan">${monthlyPie(planned)}${summary}</div></section><div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
- return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p)).join('')}`:'';
+ return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p,{laterMonth:p.month>month})).join('')}`:'';
+}
+function upcomingActivityPlans(type,cutoff){
+ const records=Object.values(db.entities).filter(p=>p.kind==='planned');
+ const later=records.filter(p=>!p.template&&!p.deleted&&p.type===type&&p.month>cutoff&&M.planAwaitsConfirmation(db,p));
+ for(const template of M.list(db,'template')){
+  if(M.templateAt(template,cutoff))continue;
+  const target=M.nextRecurringMonth(template,cutoff);
+  if(!target)continue;
+  const occurrence=records.find(p=>p.template===template.id&&p.month===target);
+  const p=occurrence??{...M.templateAt(template,target),month:target,status:'pending'};
+  if(!p.deleted&&p.type===type&&M.planAwaitsConfirmation(db,p))later.push(p);
+ }
+ return later;
 }
 function activity(type,t,planned){
  const items=M.transactions(db,month).filter(x=>x.type===type).sort(M.compareActualRecords);
@@ -305,7 +320,7 @@ function activity(type,t,planned){
   (items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
   overdueSection(dates.overdue,'activity-overdue','באיחור')+
   activitySection('היום',dates.today)+
-  activitySection('עתידי',dates.future)+
+  activitySection('עתידי',[...dates.future,...upcomingActivityPlans(type,month>today.slice(0,7)?month:today.slice(0,7))].sort(M.comparePlannedRecords))+
   activitySection('ללא תאריך',dates.undated)+
   (type==='expenses'?'<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>'+categories():'')+
   activitySection('דולגו החודש',plans.filter(p=>p.status==='skipped'));
