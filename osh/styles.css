@@ -190,7 +190,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .page .planned,
 .page .transaction { gap: 6px 9px; padding-block: 8px; }
-.page .planned > .grow { flex-basis: 110px; }
 .page .planned small,
 .page .transaction small { margin-block-start: 2px; line-height: 1.35; }
 .page .planned .amount { font-size: 14px; }
@@ -200,10 +199,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .plan-section-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .plan-section-label strong { margin: 0; }
 
-@media (max-width: 479px) {
-  .page .planned .glyph { display: none; }
-}
-
 @media (min-width: 600px) {
   .monthly-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .monthly-figures .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -211,3 +206,51 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
   .monthly-figures .stat b,
   .monthly-figures .stat small { display: block; margin: 4px 0 0; }
 }
+
+/* Financial records read in order: identity, details, progress, actions. */
+.row.record {
+  display: grid;
+  gap: 4px;
+  padding-block: 9px;
+}
+
+.record-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.record .record-main > b { font-size: 15px; line-height: 1.35; }
+.record .record-main .amount { max-width: none; font-size: 15px; }
+.record .record-main > svg { width: 16px; height: 16px; align-self: center; }
+
+.row .record-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  color: #666661;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.record-details > span { min-width: 0; overflow-wrap: anywhere; }
+
+.record .record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+}
+
+.record-actions button { min-height: 44px; padding: 4px 8px; font-size: 12px; }
+.plan-section .record-actions button:not(.primary) { border-color: #deded6; }
+.account-balance > button { width: 100%; margin-block-start: 4px; font-size: 13px; }
+
+.summary { align-items: start; }
+.summary .num,
+.expense-group .num { text-align: right; }
+.summary .num { display: block; font-size: clamp(18px, 5vw, 24px); font-weight: 500; }

@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.12.9';
-import * as V from './vault.js?v=1.12.9';
-import * as S from './sync.js?v=1.12.9';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.12.9';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.12.9';
-import {startUpdates} from './updates.js?v=1.12.9';
+import * as M from './model.js?v=1.13.0';
+import * as V from './vault.js?v=1.13.0';
+import * as S from './sync.js?v=1.13.0';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.0';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.0';
+import {startUpdates} from './updates.js?v=1.13.0';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -57,19 +57,44 @@ let amountResizeFrame;
 window.addEventListener('resize',()=>{cancelAnimationFrame(amountResizeFrame);amountResizeFrame=requestAnimationFrame(fitAmounts)});
 document.fonts?.addEventListener('loadingdone',fitAmounts);
 function categories(){
- return M.list(db,'category').map(c=>({category:c,amount:M.spent(db,month,c.id)})).filter(item=>item.amount!==0).sort((a,b)=>b.amount-a.amount).map(({category,amount})=>`<div class="row"><span class="grow">${esc(category.name)}</span><span class="num expenses">${money(amount)}</span></div>`).join('');
+ return M.list(db,'category').map(c=>({category:c,amount:M.spent(db,month,c.id)})).filter(item=>item.amount!==0).sort((a,b)=>b.amount-a.amount).map(({category,amount})=>`<div class="row record">${recordContent(category.name,{value:recordAmount(amount,'expenses')})}</div>`).join('');
+}
+function recordContent(name,{value='',details=[],progress=''}={}){
+ const metadata=details.filter(Boolean).map(detail=>`<span>${esc(detail)}</span>`).join('');
+ return `<span class="record-main"><b>${esc(name)}</b>${value}</span>${metadata?`<small class="record-details">${metadata}</small>`:''}${progress}`;
+}
+function recordAmount(amount,tone=''){
+ return `<span class="amount num ${tone}">${money(amount)}</span>`;
 }
 function plannedRow(p,options={}){
- const plannedDate=p.day==null?'':M.dateFor(p.month,p.day).slice(-2)+'.'+Number(p.month.slice(5));
+ const date=p.day==null?'':M.dateFor(p.month,p.day).slice(-2)+'.'+Number(p.month.slice(5));
+ const account=p.type==='savings'?'':accountLabels[M.accountOf(p)];
+ const category=db.entities[p.category]?.name;
+ const details=[date,options.showType?labels[p.type]:'',account,category,M.isRecurring(db,p)?'חוזר בכל חודש':''];
+ const edit=options.editPlan===true?action('edit-plan','עריכה',`data-id="${p.id}" aria-label="עריכת התכנון"`):'';
+ const status=p.status==='pending'&&!M.planAwaitsConfirmation(db,p)?'recorded':p.status;
+ let buttons,progress='';
  if(M.isGroceryPlan(db,p)){
-  const progress=M.expenseProgress(db,p),edit=options.editPlan===true?action('edit-plan',icon('edit'),`data-id="${p.id}" aria-label="עריכת התכנון"`,'iconbutton'):'';
-  return `<div class="row planned"><span class="glyph">${icon(p.type)}</span><div class="grow"><b>${esc(p.name)}</b><small>${plannedDate?plannedDate+' · ':''}תקציב ${money(p.amount)} · ${accountLabels[M.accountOf(p)]} · קניות ${money(progress.spent)}${progress.pending?' · ממתין לשער':''} · <span class="${progress.over?'negative':'muted'}">${progress.over?'חריגה '+money(progress.over):'נותר '+money(progress.remaining)}${p.status==='skipped'?' · דולג':''}</span></small></div><div class="planned-actions">${p.status==='skipped'?action('unskip','החזרה',`data-id="${p.id}"`):action('review-confirm','הוספת קנייה',`data-id="${p.id}"`,'primary')+action('skip','דילוג',`data-id="${p.id}"`)}${edit}</div></div>`;
+  const totals=M.expenseProgress(db,p);
+  progress=`<small class="record-details record-progress"><span>קניות ${money(totals.spent)}</span><span class="${totals.over?'negative':''}">${totals.over?'חריגה '+money(totals.over):'נותר '+money(totals.remaining)}</span>${totals.pending?'<span>ממתין לשער</span>':''}</small>`;
+  details.unshift('תקציב');
+  buttons=status==='skipped'?'<span class="tag">דולג</span>'+action('unskip','החזרה',`data-id="${p.id}"`):action('review-confirm','הוספת קנייה',`data-id="${p.id}"`,'primary')+action('skip','דילוג',`data-id="${p.id}"`);
+ }else if(status==='pending'){
+  buttons=action('quick-confirm','אישור',`data-id="${p.id}" aria-label="אישור מהיר"`,'primary')+action('review-confirm','סכום אחר',`data-id="${p.id}" aria-label="עריכה ואישור"`)+action('skip','דילוג',`data-id="${p.id}" aria-label="דילוג החודש"`);
+ }else if(status==='recorded'){
+  buttons='<span class="tag">נרשם</span>';
+ }else{
+  buttons=`<span class="tag">${status==='paid'?'אושר':'דולג'}</span>`+action(status==='paid'?'undo':'unskip',status==='paid'?'ביטול אישור':'החזרה',`data-id="${p.id}"`);
  }
- const status=p.status==='pending'&&!M.planAwaitsConfirmation(db,p)?'recorded':p.status,edit=options.editPlan===true?action('edit-plan',icon('edit'),`data-id="${p.id}" aria-label="עריכת התכנון" title="עריכת התכנון"`,'iconbutton'):'';
- const buttons=status==='pending'?`${action('quick-confirm','אישור',`data-id="${p.id}" aria-label="אישור מהיר"`,'primary')}${action('review-confirm','סכום אחר',`data-id="${p.id}" aria-label="עריכה ואישור"`)}${action('skip','דילוג',`data-id="${p.id}" aria-label="דילוג החודש"`)}`:status==='recorded'?'<span class="tag">נרשם</span>':`<span class="tag">${status==='paid'?'אושר':'דולג'}</span>${action(status==='paid'?'undo':'unskip',status==='paid'?'ביטול אישור':'החזרה',`data-id="${p.id}"`)}`;
- return `<div class="row planned"><span class="glyph">${icon(p.type)}</span><div class="grow"><b>${esc(p.name)}</b><small>${plannedDate?plannedDate+' · ':''}${labels[p.type]}${p.type==='income'?' · '+accountLabels[M.accountOf(p)]:''}${p.category?' · '+esc(db.entities[p.category]?.name||''):''}${M.isRecurring(db,p)?' · חוזר בכל חודש':''}</small></div><span class="amount num">${money(p.amount)}</span><div class="planned-actions">${buttons}${edit}</div></div>`;
+ return `<div class="row record planned">${recordContent(p.name,{value:recordAmount(p.amount,p.type),details,progress})}<div class="planned-actions record-actions">${buttons}${edit}</div></div>`;
 }
-function transactionRow(t){const amount=M.ils(t),cat=db.entities[t.category]?.name;return `<button class="row transaction" data-action="transaction" data-id="${t.id}"><span class="glyph">${icon(t.type)}</span><span class="grow"><b>${esc(t.name)}</b><small>${esc(cat||labels[t.type])} · ${accountLabels[M.transactionAccount(db,t)]} · ${new Date(t.date+'T12:00:00').toLocaleDateString('he-IL')}${t.estimated?' · שער משוער':''}${t.currency==='USD'?` · $${(t.amount/100).toLocaleString('en-US')}`:''}</small></span><span class="amount num ${t.type}">${t.refundOf?'−':''}${amount===null?'ממתין לשער':money(amount)}</span></button>`}
+function transactionRow(t){
+ const amount=M.ils(t),category=db.entities[t.category]?.name;
+ const date=new Date(t.date+'T12:00:00').toLocaleDateString('he-IL');
+ const details=[date,accountLabels[M.transactionAccount(db,t)],category,t.currency==='USD'?'$'+(t.amount/100).toLocaleString('en-US'):'',t.estimated?'שער משוער':''];
+ const value=amount===null?'<span class="amount">ממתין לשער</span>':recordAmount(t.refundOf?-amount:amount,t.type);
+ return `<button class="row record transaction" data-action="transaction" data-id="${t.id}">${recordContent(t.name,{value,details})}</button>`;
+}
 function history(){const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);if(months.length<2)return '';const data=months.map(m=>({month:m,...M.totals(db,m)})),max=Math.max(...data.flatMap(x=>[x.income,x.expenses,x.savings]),1);return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div><div class="legend">${[['הכנסות','#4d8060'],['הוצאות','#b45f5b'],['חסכונות','#927333']].map(([s,c])=>`<span><i class="dot" style="background:${c}"></i>${s}</span>`).join('')}</div><div class="history-chart" role="img" aria-label="השוואת הכנסות הוצאות וחסכונות בשקלים לפי חודש">${data.map(t=>`<div class="history-group"><div class="history-bars">${['income','expenses','savings'].map((k,i)=>`<i title="${labels[k]} ${money(t[k])}" style="height:${Math.max(0,t[k])/max*90}px;background:${['#4d8060','#b45f5b','#927333'][i]}"></i>`).join('')}</div><small>${t.month.slice(5)}/${t.month.slice(2,4)}</small></div>`).join('')}</div>`}
 function balanceCards(){
  const balances=M.monthlyBalances(db,month);
@@ -89,7 +114,7 @@ function balanceForm(account){
  </form>`);
  bindForm(async f=>{M.setAccountBalance(db,account,date,Math.round(Number(f.get('balance'))*100));close();await changed('היתרה עודכנה')});
 }
-function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&(M.isGroceryPlan(db,p)?p.status!=='skipped':M.planAwaitsConfirmation(db,p))).sort((a,b)=>(a.day??32)-(b.day??32));if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.',action('go-plan','לתכנון החודש','','gold'))+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3>${action('go-plan','לתכנון החודש')}</div>${pending.length?pending.map(plannedRow).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}${history()}`}
+function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&(M.isGroceryPlan(db,p)?p.status!=='skipped':M.planAwaitsConfirmation(db,p))).sort((a,b)=>(a.day??32)-(b.day??32));if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.',action('go-plan','לתכנון החודש','','gold'))+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3>${action('go-plan','לתכנון החודש')}</div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}${history()}`}
 function plan(){
  const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)};
  const upcoming=month===M.monthNow()?M.list(db,'template').flatMap(t=>{const next=M.nextRecurringMonth(t,month);return next&&!Object.values(db.entities).some(p=>p.kind==='planned'&&p.month===month&&p.template===t.id)?[{...M.templateAt(t,next),id:t.id,start:next}]:[]}):[];
@@ -98,7 +123,7 @@ function plan(){
   const later=upcoming.filter(p=>p.type===type);
   const amount=t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]];
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
-   <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row"><div class="grow"><b>${esc(p.name)}</b><small>חוזר בכל חודש · החל מ${monthLabel(p.start)}</small></div><span class="num">${money(p.amount)}</span>${action('edit-plan','עריכה',`data-id="${p.id}"`)}</div>`).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
+   <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(p=>plannedRow(p,{editPlan:true})).join('')}${later.map(p=>`<div class="row record">${recordContent(p.name,{value:recordAmount(p.amount,type),details:['החל מ'+monthLabel(p.start),'חוזר בכל חודש']})}<div class="record-actions">${action('edit-plan','עריכה',`data-id="${p.id}"`)}</div></div>`).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
  return heading('תכנון החודש')+`<div class="plan-sections">${sections}</div>`+`<div class="section-head section-divider"><h3>התמונה המתוכננת</h3></div><div class="monthly-figures">${donut(t.plannedIncome,t.plannedExpenses,t.plannedSavings,true)}${stats(t,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}">${money(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}</strong></div>`;
 }
@@ -226,7 +251,7 @@ function settings(){sheet('הגדרות',`<div class="settings-profile"><span cl
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
-  sheet('מקומות וקטגוריות',`<div class="list-actions">${action('place','מקום חדש')}</div><label>חיפוש מקום<input id="place-search" type="search" placeholder="שם מקום או קטגוריה"></label>${groups.map(group=>`<section data-place-group><div class="section-head"><h3>${esc(group.category.name)}</h3></div>${group.places.sort((a,b)=>a.name.localeCompare(b.name,'he')).map(p=>`<div class="row" data-place-search="${esc(normalizeName([p.name,...(p.aliases||[]),group.category.name].join(' ')))}" data-place-text="${esc(catalogText([p.name,...(p.aliases||[]),group.category.name].join(' ')))}"><div class="grow"><b>${esc(p.name)}</b></div>${action('place','עריכה',`data-id="${p.id}"`)}</div>`).join('')}</section>`).join('')}`);
+  sheet('מקומות וקטגוריות',`<div class="list-actions">${action('place','מקום חדש')}</div><label>חיפוש מקום<input id="place-search" type="search" placeholder="שם מקום או קטגוריה"></label>${groups.map(group=>`<section data-place-group><div class="section-head"><h3>${esc(group.category.name)}</h3></div>${group.places.sort((a,b)=>a.name.localeCompare(b.name,'he')).map(p=>`<button class="row record transaction" data-action="place" data-id="${p.id}" data-place-search="${esc(normalizeName([p.name,...(p.aliases||[]),group.category.name].join(' ')))}" data-place-text="${esc(catalogText([p.name,...(p.aliases||[]),group.category.name].join(' ')))}">${recordContent(p.name,{value:icon('left')})}</button>`).join('')}</section>`).join('')}`);
   modal.querySelector('#place-search').addEventListener('input',event=>{const raw=catalogText(event.target.value),query=normalizeName(raw);modal.querySelectorAll('[data-place-group]').forEach(group=>{group.querySelectorAll('[data-place-search]').forEach(row=>row.hidden=!(query?row.dataset.placeSearch.includes(query):row.dataset.placeText.includes(raw)));group.hidden=![...group.querySelectorAll('[data-place-search]')].some(row=>!row.hidden)})});
 }
 function placeForm(id){const p=db.entities[id]||{};sheet('פרטי מקום',`<form><label>שם<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>קטגוריית ברירת מחדל<select name="category" required>${options(M.list(db,'category'),p.category)}</select></label><button class="primary wide">שמירה</button>${id?action('delete-place','מחיקת המקום',`type="button" data-id="${id}"`,'danger wide'):''}</form>`);bindForm(async f=>{const name=f.get('name').trim();if(!name)throw Error('יש להזין שם');if(M.list(db,'place').some(x=>x.id!==id&&findPlace([x],name)))throw Error('המקום כבר קיים');M.put(db,{...p,kind:'place',name,category:f.get('category')});await changed();placeManager()})}
@@ -311,7 +336,7 @@ if(a==='delete-category')ask('מחיקת קטגוריה','אפשר למחוק ר
 if(a==='delete-plan')deletePlannedForm(id);
 if(a==='settings')settings();if(a==='places')placeManager();if(a==='place')placeForm(id);
 if(a==='delete-place')ask('מחיקת מקום','המקום יוסר מרשימת ההשלמה. התנועות הקיימות יישמרו.',async()=>{M.remove(db,id);await changed()});
-if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').map(c=>`<div class="row"><div class="grow"><b>${esc(c.name)}</b><small>${expenseGroupLabels[categoryGroup(c)]}</small></div>${action('category','עריכה',`data-id="${c.id}"`)}</div>`).join(''))}
+if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').map(c=>`<button class="row record transaction" data-action="category" data-id="${c.id}">${recordContent(c.name,{value:icon('left'),details:[expenseGroupLabels[categoryGroup(c)]]})}</button>`).join(''))}
 if(a==='sync-settings')syncSettings();if(a==='sync-now'){close();try{await sync({interactive:true})}finally{if(db&&key&&!modal.open)syncSettings()}}
 if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
