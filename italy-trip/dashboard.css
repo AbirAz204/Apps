@@ -132,3 +132,15 @@ body[data-page="dashboard"] details.trip-section > summary { cursor:pointer; col
  .flight-legs { grid-template-columns:1fr; gap:12px; }
  .flight-leg { padding-top:12px; }
 }
+
+/* Route sits directly after the cover; all trip-specific choices stay local. */
+body[data-page="dashboard"] .trip-route.page-summary { display:block; margin:30px auto 0; padding:0; border:0; background:transparent; }
+body[data-page="dashboard"] .trip-route .section-heading { margin-bottom:16px; }
+.stay-editor { margin-top:14px; color:var(--blue); font-size:.95rem; }
+.stay-editor summary { cursor:pointer; font-weight:600; }
+.stay-editor form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-top:14px; }
+.stay-editor label { display:grid; gap:4px; }
+.stay-editor input { width:92px; padding:8px; border:1px solid #b5c7bc; border-radius:7px; background:#fff; }
+.stay-editor button { padding:8px 12px; border:1px solid #215845; border-radius:7px; background:#215845; color:#fff; cursor:pointer; }
+.stay-editor p { width:100%; margin:0; color:var(--muted); }
+body[data-page="dashboard"] .booked-spotlight { margin-top:30px; }

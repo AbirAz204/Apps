@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="site.css?v=37">
-  <link rel="stylesheet" href="dashboard.css?v=20">
+  <link rel="stylesheet" href="dashboard.css?v=21">
   <script src="site.js?v=16" defer></script>
 </head>
 <body data-page="dashboard">
@@ -23,13 +23,25 @@
     <h1>דף הבית</h1>
   </header>
   <div class="travel-cover" role="img" aria-label="הדמיית נוף בהשראת אגם קומו"><span>ITALIA <bdi dir="ltr">2027</bdi></span></div>
-  <section class="page-summary" aria-label="פרטי הטיול">
-    <div class="page-fact"><span>תאריכים</span><strong id="home-trip-dates">טרם הוזנו</strong></div>
-    <div class="page-fact"><span>משך הטיול</span><strong id="home-trip-nights">טרם הוזן</strong></div>
-    <div class="page-fact"><span>נוסעים</span><strong><bdi dir="ltr">2</bdi> מבוגרים</strong></div>
+  <section class="trip-section trip-route page-summary" aria-labelledby="route-heading">
+    <div class="section-heading"><h2 id="route-heading">המסלול שבחרנו</h2></div>
+    <ol id="trip-stays" class="trip-stays">
+      <li><strong>מילאנו</strong><span id="stay-milan">טרם נקבעו לילות</span></li>
+      <li><strong>אגם קומו</strong><span id="stay-como">טרם נקבעו לילות</span></li>
+      <li><strong>רומא</strong><span id="stay-rome">טרם נקבעו לילות</span></li>
+    </ol>
+    <details class="stay-editor"><summary>עריכת חלוקת הלילות</summary>
+      <form id="stay-form">
+        <label>מילאנו <input type="number" name="milan" min="0" max="30" required></label>
+        <label>אגם קומו <input type="number" name="como" min="0" max="30" required></label>
+        <label>רומא <input type="number" name="rome" min="0" max="30" required></label>
+        <button type="submit">שמירת החלוקה</button>
+        <p id="stay-message" role="status"></p>
+      </form>
+    </details>
   </section>
   <section class="trip-section booked-spotlight" aria-labelledby="home-flight-heading">
-    <div class="booking-topline"><div><span class="booking-kicker">הטיסות שלנו</span><h2 id="home-flight-heading">פרטי הטיסות</h2></div><a class="booking-link" href="flights/">לפרטי הטיסות</a></div>
+    <div class="booking-topline"><div><h2 id="home-flight-heading">טיסות</h2></div><a class="booking-link" href="flights/">לפרטי הטיסות</a></div>
     <p id="booked-overview" class="booking-empty">טרם הוזנו טיסות שהוזמנו</p>
     <div id="home-flight-details" hidden>
       <div class="flight-legs">
@@ -39,36 +51,15 @@
       <div class="flight-total"><span>מחיר לזוג</span><strong><bdi id="home-flight-price" dir="ltr"></bdi></strong></div>
     </div>
   </section>
-  <section class="trip-section trip-route" aria-labelledby="route-heading">
-    <div class="section-heading"><h2 id="route-heading">המסלול שבחרנו</h2></div>
-    <ol id="trip-stays" class="trip-stays"><li><strong>מילאנו</strong></li><li><strong>אגם קומו</strong></li><li><strong>רומא</strong></li></ol>
-  </section>
-  <section class="trip-section overview" aria-labelledby="selected-heading">
-    <div class="section-heading"><h2 id="selected-heading">ממשיכים לתכנן</h2></div>
+  <section class="trip-section overview" aria-label="מלונות ואטרקציות">
     <div class="overview-list">
       <div class="overview-row"><div><h3>מלונות</h3><p>עדיין לא נבחרו מלונות</p></div><a href="hotels/">לאפשרויות הלינה</a></div>
       <div class="overview-row"><div><h3>אטרקציות</h3><p>עדיין לא נבחרו אטרקציות</p></div><a href="attractions/">לאפשרויות האטרקציות</a></div>
     </div>
   </section>
-  <details class="trip-section"><summary>השוואות קודמות</summary><section class="trip-section trip-comparison" aria-labelledby="trip-comparison-heading">
-    <div class="section-heading"><h2 id="trip-comparison-heading">השוואת האפשרויות</h2></div>
-    <section class="table-scroll" tabindex="0" aria-label="השוואת משך הטיול והעלות">
-      <table>
-        <caption class="sr-only">השוואת תאריכי הטיול ועלות משוערת לאדם ולזוג</caption>
-        <thead><tr><th scope="col">תאריכים</th><th scope="col">לילות</th><th scope="col">מילאנו / קומו / רומא</th><th scope="col">לאדם</th><th scope="col">לזוג</th></tr></thead>
-        <tbody>
-          <tr><th scope="row"><bdi dir="ltr">31.5–8.6</bdi></th><td>8</td><td><bdi dir="ltr">3 / 2 / 3</bdi></td><td><bdi dir="ltr">₪7,819</bdi></td><td><bdi dir="ltr">₪15,638</bdi></td></tr>
-          <tr><th scope="row"><bdi dir="ltr">31.5–9.6</bdi></th><td>9</td><td><bdi dir="ltr">3 / 2 / 4</bdi></td><td>כ־<bdi dir="ltr">₪8,435</bdi></td><td>כ־<bdi dir="ltr">₪16,869</bdi></td></tr>
-          <tr><th scope="row"><bdi dir="ltr">31.5–10.6</bdi></th><td>10</td><td><bdi dir="ltr">3 / 2 / 5</bdi></td><td><bdi dir="ltr">₪9,050</bdi></td><td><bdi dir="ltr">₪18,100</bdi></td></tr>
-        </tbody>
-      </table>
-    </section>
-    <p class="trip-comparison-note">הערכה הכוללת טיסות, מלונות, נסיעות, אטרקציות ואוכל לפי <bdi dir="ltr">₪300</bdi> לאדם ליום. מחירי הטיסות והמלונות נבדקו ב־<bdi dir="ltr">15.12.2026</bdi> ועשויים להשתנות; מחיר המלון ברומא לחברי Booking. ללא ביטוח וקניות.</p>
-  </section>
-  </details>
 
 </main>
 
-<script src="trip-booking.js?v=2" defer></script>
+<script src="trip-booking.js?v=3" defer></script>
 </body>
 </html>

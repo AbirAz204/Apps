@@ -25,6 +25,45 @@
     const details = document.getElementById('home-flight-details');
     if (details) details.hidden = false;
   }
+  const stayForm = document.getElementById('stay-form');
+  if (stayForm) {
+    const stayKey = 'italy-trip-stays-v1';
+    let stays;
+    try { stays = JSON.parse(localStorage.getItem(stayKey)); } catch { stays = null; }
+    const message = document.getElementById('stay-message');
+    const showStays = (values) => {
+      if (!values || !data?.outDate || !data?.inDate) return;
+      const total = Math.round((Date.parse(data.inDate) - Date.parse(data.outDate)) / 86400000);
+      if (values.reduce((a, b) => a + b, 0) !== total) {
+        message.textContent = 'חלוקת הלילות אינה תואמת לתאריכי הטיסות. אפשר לעדכן אותה כאן.';
+        return;
+      }
+      let day = new Date(`${data.outDate}T00:00:00Z`);
+      const shortDate = d => `${d.getUTCDate()}.${d.getUTCMonth() + 1}`;
+      ['stay-milan', 'stay-como', 'stay-rome'].forEach((id, i) => {
+        const start = shortDate(day);
+        day = new Date(day.getTime() + values[i] * 86400000);
+        const container = document.getElementById(id);
+        container.replaceChildren(document.createTextNode(`${values[i]} לילות · `), isolated(`${start}–${shortDate(day)}`));
+      });
+      ['milan', 'como', 'rome'].forEach((name, i) => { stayForm.elements[name].value = values[i]; });
+      message.textContent = '';
+    };
+    showStays(stays);
+    stayForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = ['milan', 'como', 'rome'].map(name => Number(stayForm.elements[name].value));
+      if (!data?.outDate || !data?.inDate) { message.textContent = 'יש להוסיף תחילה את תאריכי הטיסות.'; return; }
+      const total = Math.round((Date.parse(data.inDate) - Date.parse(data.outDate)) / 86400000);
+      if (values.some(n => !Number.isInteger(n) || n < 0) || values.reduce((a, b) => a + b, 0) !== total) {
+        message.textContent = `סך הלילות צריך להתאים למשך הטיול: ${total} לילות.`;
+        return;
+      }
+      localStorage.setItem(stayKey, JSON.stringify(values));
+      showStays(values);
+      stayForm.closest('details').open = false;
+    });
+  }
   const panel = document.getElementById('booked-flights');
   if (!panel) return;
   const form = panel.querySelector('form');
