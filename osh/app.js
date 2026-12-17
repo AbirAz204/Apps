@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.22';
-import * as V from './vault.js?v=1.15.22';
-import * as S from './sync.js?v=1.15.22';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.22';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.22';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.22';
-import {startUpdates} from './updates.js?v=1.15.22';
+import * as M from './model.js?v=1.15.23';
+import * as V from './vault.js?v=1.15.23';
+import * as S from './sync.js?v=1.15.23';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.23';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.23';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.23';
+import {startUpdates} from './updates.js?v=1.15.23';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -116,9 +116,9 @@ window.visualViewport?.addEventListener('resize',fitAppViewport);
 
 function monthlyPie(t){
  const slices=[
-  {label:labels.expenses,amount:t.expenses,color:'#a74d49'},
-  {label:labels.savings,amount:t.savings,color:'#866520'},
-  {label:'יתרה',amount:t.remain,color:'#466e9a'}
+  {label:labels.expenses,amount:t.expenses,tone:'expenses'},
+  {label:labels.savings,amount:t.savings,tone:'savings'},
+  {label:'יתרה',amount:t.remain,tone:'remaining'}
  ].filter(slice=>slice.amount>0);
  if(!slices.length)return '';
  const total=slices.reduce((sum,slice)=>sum+slice.amount,0);
@@ -130,8 +130,8 @@ function monthlyPie(t){
   const share=slice.amount/total,end=start+share*2*Math.PI,mid=(start+end)/2;
   const from=point(start,radius),to=point(end,radius),rim=point(mid,radius),elbow=point(mid,radius+5);
   const shape=share===1
-   ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="${slice.color}"/>`
-   :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="${slice.color}"/>`;
+   ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="var(--${slice.tone}-fill)"/>`
+   :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="var(--${slice.tone}-fill)"/>`;
   start=end;
   const formatted=percent.format(share);
   const value=share<0.001?'<0.1%':share<1&&formatted===percent.format(1)?'>99.9%':formatted;
@@ -148,7 +148,7 @@ function monthlyPie(t){
  return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
   <svg viewBox="-9 0 186 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
    const left=s.rim.x<center.x,x=left?31:137;
-   return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="${s.color}"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
+   return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="var(--${s.tone}-ink)"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
   }).join('')}</svg>
  </div>`;
 }
@@ -210,7 +210,7 @@ function transactionRow(t){
 function history(){
  const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);
  if(months.length<2)return '';
- const series={income:'#4d8060',expenses:'#b45f5b',savings:'#927333'};
+ const series={income:'var(--income-fill)',expenses:'var(--expenses-fill)',savings:'var(--savings-fill)'};
  const data=months.map(month=>({month,...M.totals(db,month)}));
  const positive=amount=>Math.max(0,amount);
  const max=Math.max(1,...data.map(t=>Math.max(t.income,positive(t.expenses)+positive(t.savings))));
