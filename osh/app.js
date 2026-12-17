@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.18';
-import * as V from './vault.js?v=1.14.18';
-import * as S from './sync.js?v=1.14.18';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.18';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.18';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.18';
-import {startUpdates} from './updates.js?v=1.14.18';
+import * as M from './model.js?v=1.14.19';
+import * as V from './vault.js?v=1.14.19';
+import * as S from './sync.js?v=1.14.19';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.19';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.19';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.19';
+import {startUpdates} from './updates.js?v=1.14.19';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -124,7 +124,7 @@ function transactionRow(t){
  const value=amount===null?'<span class="amount">ממתין לשער</span>':recordAmount(t.refundOf?-amount:amount,t.type);
  return `<button class="row record transaction" data-action="transaction" data-id="${t.id}">${recordContent(t.name,{value,details})}</button>`;
 }
-function history(){const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);if(months.length<2)return '';const data=months.map(m=>({month:m,...M.totals(db,m)})),max=Math.max(...data.flatMap(x=>[x.income,x.expenses,x.savings]),1);return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div><div class="legend">${[['הכנסות','#4d8060'],['הוצאות','#b45f5b'],['חסכונות','#927333']].map(([s,c])=>`<span><i class="dot" style="background:${c}"></i>${s}</span>`).join('')}</div><div class="history-chart" role="img" aria-label="השוואת הכנסות הוצאות וחסכונות בשקלים לפי חודש">${data.map(t=>`<div class="history-group"><div class="history-bars">${['income','expenses','savings'].map((k,i)=>`<i title="${labels[k]} ${money(t[k])}" style="height:${Math.max(0,t[k])/max*90}px;background:${['#4d8060','#b45f5b','#927333'][i]}"></i>`).join('')}</div><small>${t.month.slice(5)}/${t.month.slice(2,4)}</small></div>`).join('')}</div>`}
+function history(){const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);if(months.length<2)return '';const data=months.map(m=>({month:m,...M.totals(db,m)})),max=Math.max(...data.flatMap(x=>[x.income,x.expenses,x.savings]),1);return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div><div class="legend">${[['הכנסות','#4d8060'],['הוצאות','#b45f5b'],['חסכונות','#927333']].map(([s,c])=>`<span><i class="dot" style="background:${c}"></i>${s}</span>`).join('')}</div><div class="history-chart" dir="ltr" role="img" aria-label="השוואת הכנסות הוצאות וחסכונות בשקלים לפי חודש">${data.map(t=>`<div class="history-group"><div class="history-bars" dir="rtl">${['income','expenses','savings'].map((k,i)=>`<i title="${labels[k]} ${money(t[k])}" style="height:${Math.max(0,t[k])/max*90}px;background:${['#4d8060','#b45f5b','#927333'][i]}"></i>`).join('')}</div><small>${t.month.slice(5)}/${t.month.slice(2,4)}</small></div>`).join('')}</div>`}
 function balanceCards(){
  const balances=M.monthlyBalances(db,month);
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרה</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
@@ -143,7 +143,7 @@ function balanceForm(account){
  </form>`);
  bindForm(async f=>{M.setAccountBalance(db,account,date,parseAmountInput(f.get('balance'),-1e11));close();await changed('היתרה עודכנה')});
 }
-function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&M.planAwaitsConfirmation(db,p)).sort(M.comparePlannedRecords);if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>${categories()||'<p class="muted small">עדיין אין הוצאות לפי קטגוריה.</p>'}${history()}`}
+function overview(){const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)},pending=M.list(db,'planned').filter(p=>p.month===month&&M.planAwaitsConfirmation(db,p)).sort(M.comparePlannedRecords);if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section><div class="section-head section-divider"><h3>מה עוד מתוכנן?</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">הכול אושר לחודש הזה.</p>'}${history()}`}
 function plan(){
  const t={...M.totals(db,month),plannedExpenses:M.plannedExpenseTotal(db,month)};
  const upcoming=month===M.monthNow()?M.list(db,'template').flatMap(t=>{const next=M.nextRecurringMonth(t,month);return next&&!Object.values(db.entities).some(p=>p.kind==='planned'&&p.month===month&&p.template===t.id)?[{...M.templateAt(t,next),id:t.id,start:next}]:[]}):[];
