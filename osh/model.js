@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.13.2';
-export const VERSION='1.13.2';
+import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.13.3';
+export const VERSION='1.13.3';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -276,6 +276,15 @@ export function refundableAmount(db,original){
 }
 export function refund(db,id,amount,date){const original=db.entities[id];if(!(amount>0)||amount>refundableAmount(db,original))throw Error('ההחזר גדול מיתרת ההוצאה');return put(db,{kind:'transaction',type:'expenses',name:`החזר · ${original.name}`,category:original.category,place:original.place,amount,currency:original.currency,date,refundOf:id})}
 export function validate(db){if(!db||db.schema!==1||typeof db.id!=='string'||!db.entities||typeof db.entities!=='object'||Array.isArray(db.entities)||Object.keys(db.entities).length>100000)throw Error('קובץ נתונים לא תקין');for(const [id,e] of Object.entries(db.entities)){if(e.id!==id||typeof e.kind!=='string'||(e.amount!==undefined&&(!Number.isSafeInteger(e.amount)||e.amount<0)))throw Error('רשומה לא תקינה בקובץ');}return db}
-export function merge(base,local,remote){validate(remote);if(local.id!==remote.id)throw Error('זהו גיבוי של כספת אחרת. יש לשחזר אותו במקום לסנכרן');const merged=copy(local),conflicts=[];for(const id of new Set([...Object.keys(local.entities),...Object.keys(remote.entities)])){const l=local.entities[id],r=remote.entities[id],b=base?.entities?.[id];if(!l){merged.entities[id]=r;continue}if(!r)continue;if(l.rev===r.rev)continue;if(l.rev===b?.rev){merged.entities[id]=r;continue}if(r.rev===b?.rev)continue;conflicts.push({id,local:l,remote:r});}merged.rates={...remote.rates,...local.rates};return {merged,conflicts}}
+function orderedValue(value){
+ if(Array.isArray(value))return value.map(orderedValue);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,orderedValue(value[key])]));
+ return value;
+}
+function sameEntity(a,b){
+ const {rev:aRev,updatedAt:aUpdated,...fieldsA}=a,{rev:bRev,updatedAt:bUpdated,...fieldsB}=b;
+ return JSON.stringify(orderedValue(fieldsA))===JSON.stringify(orderedValue(fieldsB));
+}
+export function merge(base,local,remote){validate(remote);if(local.id!==remote.id)throw Error('זהו גיבוי של כספת אחרת. יש לשחזר אותו במקום לסנכרן');const merged=copy(local),conflicts=[];for(const id of new Set([...Object.keys(local.entities),...Object.keys(remote.entities)])){const l=local.entities[id],r=remote.entities[id],b=base?.entities?.[id];if(!l){merged.entities[id]=r;continue}if(!r)continue;if(l.rev===r.rev)continue;if(l.rev===b?.rev){merged.entities[id]=r;continue}if(r.rev===b?.rev||sameEntity(l,r))continue;conflicts.push({id,local:l,remote:r});}merged.rates={...remote.rates,...local.rates};return {merged,conflicts}}
 export function csv(db){const quote=s=>'"'+String(s??'').replaceAll('"','""')+'"';return '\ufeff'+[['תאריך','סוג','שם / מקום','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר'],...list(db,'transaction').sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'}[t.type],t.name,db.entities[t.category]?.name||'',t.amount/100,t.currency,ils(t)===null?'':ils(t)/100,t.rate||'',t.rateDate||'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא'])].map(r=>r.map(x=>quote(/^[=+\-@\t\r]/.test(String(x))?'\''+x:x)).join(',')).join('\r\n')}
 export function applyDefault(db,month){const m=ensureMonth(db,month);put(db,{...m,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0}))});for(const t of list(db,'template')){const existing=list(db,'planned').find(p=>p.month===month&&p.template===t.id);if(existing)continue;put(db,{id:'planned:'+month+':'+t.id,kind:'planned',month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:t.id,status:'pending'})}}

@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.2';
-import * as V from './vault.js?v=1.13.2';
-import * as S from './sync.js?v=1.13.2';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.2';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.2';
-import {startUpdates} from './updates.js?v=1.13.2';
+import * as M from './model.js?v=1.13.3';
+import * as V from './vault.js?v=1.13.3';
+import * as S from './sync.js?v=1.13.3';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.3';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.3';
+import {startUpdates} from './updates.js?v=1.13.3';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -255,9 +255,34 @@ function placeManager(){
   modal.querySelector('#place-search').addEventListener('input',event=>{const raw=catalogText(event.target.value),query=normalizeName(raw);modal.querySelectorAll('[data-place-group]').forEach(group=>{group.querySelectorAll('[data-place-search]').forEach(row=>row.hidden=!(query?row.dataset.placeSearch.includes(query):row.dataset.placeText.includes(raw)));group.hidden=![...group.querySelectorAll('[data-place-search]')].some(row=>!row.hidden)})});
 }
 function placeForm(id){const p=db.entities[id]||{};sheet('פרטי מקום',`<form><label>שם<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>קטגוריית ברירת מחדל<select name="category" required>${options(M.list(db,'category'),p.category)}</select></label><button class="primary wide">שמירה</button>${id?action('delete-place','מחיקת המקום',`type="button" data-id="${id}"`,'danger wide'):''}</form>`);bindForm(async f=>{const name=f.get('name').trim();if(!name)throw Error('יש להזין שם');if(M.list(db,'place').some(x=>x.id!==id&&findPlace([x],name)))throw Error('המקום כבר קיים');M.put(db,{...p,kind:'place',name,category:f.get('category')});await changed();placeManager()})}
-function syncSettings(){sheet('גיבוי וסנכרון',`<form><p class="sync-state">${syncBadge()} ${db.connection?'מחובר ל־'+esc(db.connection.repo):'הגיבוי עדיין לא מחובר'}</p><p class="note" data-sync-message ${syncMessage?'':'hidden'}>${esc(syncMessage)}</p>${db.connection?.lastSync?`<p class="small muted">גיבוי אחרון: ${new Date(db.connection.lastSync).toLocaleString('he-IL')}</p>`:''}<details class="connection-help"><summary>איך מתחברים?</summary><p>מאגר GitHub פרטי ואסימון מוגבל אליו עם הרשאת Contents: Read and write. הנתונים מגובים מוצפנים; האסימון נשמר במכשיר בלבד.</p></details><label>מאגר (owner/repository)<input dir="ltr" name="repo" required pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" value="${esc(db.connection?.repo||S.DEFAULT_REPO)}" placeholder="owner/Osh-priv"></label><label>מזהה משתמש לסנכרון<input dir="ltr" name="syncUser" pattern="[a-z0-9][a-z0-9_-]{0,63}" maxlength="64" value="${esc(db.connection?(db.connection.path?.match(/^data\/users\/([^/]+)\//)?.[1]||''):'aviraz')}" placeholder="aviraz"></label><label>אסימון GitHub<input dir="ltr" type="password" autocomplete="off" name="token" required value="${esc(db.connection?.token)}"></label><button class="primary wide">חיבור וסנכרון</button>${db.connection?`<div class="form-actions">${action('sync-now','סנכרון עכשיו','type="button"')}${action('disconnect','ניתוק','type="button"','danger')}</div>`:''}</form>`);bindForm(async f=>{const config={repo:S.canonicalRepo(f.get('repo').trim()),token:f.get('token').trim()};const user=f.get('syncUser')?.trim();if(user)config.path=S.userPath(user);await S.verify(config);const remote=await S.readRemote(config);if(remote?.connection)Object.assign(config,remote.connection);if(!remote)throw Error('לא נמצאה כספת תואמת בנתיב הסנכרון');if(remote.box.id!==db.id){if(hasUserContent(db))throw Error('במכשיר הזה כבר יש נתונים אחרים. החיבור לא בוצע כדי לא להחליף אותם');throw Error('מזהה הסנכרון שייך לכספת אחרת');}db.connection=config;await save({auto:false});close();await sync().catch(()=>{})})}
+function syncSettings(){
+ const connection=db.connection,user=connection?.path?.match(/^data\/users\/([^/]+)\//)?.[1]||'aviraz';
+ sheet('גיבוי וסנכרון',`<form>
+  <p class="sync-state">${syncBadge()}</p>
+  <p class="note" data-sync-message ${syncMessage?'':'hidden'}>${esc(syncMessage)}</p>
+  ${connection?.lastSync?`<p class="small muted">גיבוי אחרון: ${new Date(connection.lastSync).toLocaleString('he-IL')}</p>`:''}
+  <label>שם משתמש<input dir="ltr" name="syncUser" pattern="[a-z0-9][a-z0-9_-]{0,63}" maxlength="64" required value="${esc(user)}"></label>
+  <label>אסימון GitHub<input dir="ltr" type="password" autocomplete="off" name="token" required value="${esc(connection?.token)}"></label>
+  <div class="form-actions"><button class="primary" type="submit">${connection?'סנכרון':'חיבור וסנכרון'}</button>${connection?action('disconnect','ניתוק','type="button"','danger'):''}</div>
+ </form>`);
+ bindForm(async f=>{
+  if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');
+  if(!navigator.onLine)throw Error('כדי לסנכרן יש להתחבר לרשת.');
+  const config={repo:S.DEFAULT_REPO,path:S.userPath(f.get('syncUser').trim()),token:f.get('token').trim()};
+  if(!config.token)throw Error('יש להזין אסימון GitHub');
+  if(connection?.repo!==config.repo||connection.path!==config.path||connection.token!==config.token){
+   const [,remote]=await Promise.all([S.verify(config),S.readRemote(config)]);
+   if(!remote||remote.box.id!==db.id)throw Error('לא נמצא גיבוי תואם לשם המשתמש. הנתונים במכשיר נשמרו.');
+   db.connection=config;
+   await save({auto:false});
+  }
+  close();
+  try{await sync({interactive:true})}catch{/* The status below includes the sync error. */}
+  if(db&&key&&!modal.open)syncSettings();
+ });
+}
 async function resolveConflicts(conflicts,merged){for(const c of conflicts){const choice=await new Promise(resolve=>{sheet('שינויים בשני מכשירים',`<p>יש לבחור איזו גרסה לשמור עבור ״${esc(c.local.name||c.local.month||'פריט')}״.</p><div class="note">במכשיר: ${c.local.deleted?'נמחק':esc(c.local.name||'תכנית חודש')+(c.local.amount!==undefined?' · '+money(c.local.amount):'')}</div><div class="note">בגיבוי: ${c.remote.deleted?'נמחק':esc(c.remote.name||'תכנית חודש')+(c.remote.amount!==undefined?' · '+money(c.remote.amount):'')}</div><div class="form-actions">${action('choose-local','הגרסה במכשיר')}${action('choose-remote','הגרסה בגיבוי')}</div>`);modal.querySelector('[data-action=choose-local]').onclick=()=>{close();resolve('local')};modal.querySelector('[data-action=choose-remote]').onclick=()=>{close();resolve('remote')};modal.addEventListener('close',()=>setTimeout(()=>resolve(null),0),{once:true})});if(!choice)throw Error('הסנכרון בוטל. השינויים במכשיר נשמרו');M.put(merged,choice==='local'?c.local:c.remote)}return merged}
-async function sync({interactive=false}={}){if(syncing||!key||!db?.connection||!navigator.onLine||modal.open)return;syncing=true;syncMessage='';refreshSyncStatus();const epoch=uiEpoch,sessionKey=key;try{await saving;const start=M.copy(db),config={...db.connection},result=await S.prepare(config,sessionKey,safeDB(),db.syncBase);Object.assign(config,result.connection);if(modal.open)return;if(result.unchanged){syncHealth='ok';if(config.repo!==db.connection.repo||config.path!==db.connection.path){db.connection={...config,lastSync:new Date().toISOString()};await save({auto:false});render();}return;}if(result.conflicts.length&&!interactive){syncHealth='conflict';syncMessage='יש שינויים בשני מכשירים. לחצו על סנכרון עכשיו כדי לבחור אילו לשמור.';return;}let merged=await resolveConflicts(result.conflicts,result.merged);if(epoch!==uiEpoch)throw Error('הסנכרון הופסק עקב נעילה');if(JSON.stringify(db.entities)!==JSON.stringify(start.entities))throw Error('נוספו שינויים בזמן הסנכרון. נסו שוב');await S.push(config,sessionKey,merged,result.sha,result.repositoryKey);syncHealth='ok';if(epoch!==uiEpoch||modal.open)return;if(JSON.stringify(db.entities)!==JSON.stringify(start.entities)){const base=M.copy(merged);delete base.connection;delete base.syncBase;db.syncBase=base;db.connection={...config,lastSync:new Date().toISOString()};await save();render();return;}merged.connection={...config,lastSync:new Date().toISOString()};const base=M.copy(merged);delete base.connection;delete base.syncBase;merged.syncBase=base;db=merged;await save({auto:false});render()}catch(e){syncHealth='error';syncMessage=e.message;throw e}finally{syncing=false;refreshSyncStatus()}}
+async function sync({interactive=false}={}){if(syncing||!key||!db?.connection||!navigator.onLine||modal.open)return;syncing=true;syncMessage='';refreshSyncStatus();const epoch=uiEpoch,sessionKey=key;try{await saving;const start=M.copy(db),config={...db.connection},result=await S.prepare(config,sessionKey,safeDB(),db.syncBase);Object.assign(config,result.connection);if(modal.open)return;if(result.unchanged){syncHealth='ok';if(config.repo!==db.connection.repo||config.path!==db.connection.path||!db.connection.lastSync||JSON.stringify(db.syncBase?.entities)!==JSON.stringify(start.entities)){db.connection={...config,lastSync:new Date().toISOString()};db.syncBase=safeDB();await save({auto:false});render();}return;}if(result.conflicts.length&&!interactive){syncHealth='conflict';syncMessage='אותו פריט השתנה במכשיר ובגיבוי. לחצו על סנכרון כדי לבחור איזו גרסה לשמור.';return;}let merged=await resolveConflicts(result.conflicts,result.merged);if(epoch!==uiEpoch)throw Error('הסנכרון הופסק עקב נעילה');if(JSON.stringify(db.entities)!==JSON.stringify(start.entities))throw Error('נוספו שינויים בזמן הסנכרון. נסו שוב');await S.push(config,sessionKey,merged,result.sha,result.repositoryKey);syncHealth='ok';if(epoch!==uiEpoch||modal.open)return;if(JSON.stringify(db.entities)!==JSON.stringify(start.entities)){const base=M.copy(merged);delete base.connection;delete base.syncBase;db.syncBase=base;db.connection={...config,lastSync:new Date().toISOString()};await save();render();return;}merged.connection={...config,lastSync:new Date().toISOString()};const base=M.copy(merged);delete base.connection;delete base.syncBase;merged.syncBase=base;db=merged;await save({auto:false});render()}catch(e){syncHealth='error';syncMessage=e.message;throw e}finally{syncing=false;refreshSyncStatus()}}
 async function activate(session){
  syncHealth='idle';syncMessage='';M.validate(session.data);key=session.key;raw=session.raw;db=session.data;
  const before=JSON.stringify(db),epoch=++uiEpoch;M.migrateExpenseBudgets(db);seedDefaults(db);M.ensureMonth(db,month);
@@ -337,8 +362,8 @@ if(a==='delete-plan')deletePlannedForm(id);
 if(a==='settings')settings();if(a==='places')placeManager();if(a==='place')placeForm(id);
 if(a==='delete-place')ask('מחיקת מקום','המקום יוסר מרשימת ההשלמה. התנועות הקיימות יישמרו.',async()=>{M.remove(db,id);await changed()});
 if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').map(c=>`<button class="row record transaction" data-action="category" data-id="${c.id}">${recordContent(c.name,{value:icon('left'),details:[expenseGroupLabels[categoryGroup(c)]]})}</button>`).join(''))}
-if(a==='sync-settings')syncSettings();if(a==='sync-now'){close();try{await sync({interactive:true})}finally{if(db&&key&&!modal.open)syncSettings()}}
-if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
+if(a==='sync-settings')syncSettings();
+if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){download(`Osh-transactions-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');toast('הקובץ מכיל נתונים גלויים — יש לשמור אותו במקום בטוח')}
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
