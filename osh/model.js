@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.15.0';
-export const VERSION='1.15.0';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.15.1';
+export const VERSION='1.15.1';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -25,6 +25,7 @@ export function comparePlannedRecords(a,b){
 }
 export function compareActualRecords(a,b){return b.date.localeCompare(a.date)||compareRecordTypes(a,b)||compareRecordNames(a,b)}
 export function accountOf(item){
+ if(item.type==='savings')return 'bank';
  if(item.account==='bank'||item.account==='tenbis')return item.account;
  return item.type==='income'&&['תןביס','10bs','10bis','tenbis','סטנדביס'].includes(normalizeName(item.name))?'tenbis':'bank';
 }
@@ -258,6 +259,7 @@ function assertPlanMonth(p,t){
 }
 export function saveTransaction(db,values,autoMatch=true){
  const t={...values,kind:'transaction'};
+ if(t.type==='savings')t.account='bank';
  validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
  if(t.planned&&db.entities[t.planned]?.deleted&&db.entities[t.id]?.planned===t.planned){
@@ -332,6 +334,7 @@ export function confirm(db,id,changes={}){
  // An old confirmation can survive as a detached transaction in another month.
  const transactionId=occupied&&!occupied.deleted&&occupied.planned!==p.id?originalId+':'+p.rev:originalId;
  const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:transactionId,planned:p.id};
+ if(values.type==='savings')values.account='bank';
  assertPlanMonth(p,values);
  validateAccount(db,values);
  const t=put(db,values);
