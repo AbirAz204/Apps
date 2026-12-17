@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.17';
-import * as V from './vault.js?v=1.15.17';
-import * as S from './sync.js?v=1.15.17';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.17';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.17';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.17';
-import {startUpdates} from './updates.js?v=1.15.17';
+import * as M from './model.js?v=1.15.18';
+import * as V from './vault.js?v=1.15.18';
+import * as S from './sync.js?v=1.15.18';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.18';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.18';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.18';
+import {startUpdates} from './updates.js?v=1.15.18';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -145,10 +145,8 @@ function monthlyPie(t){
    nextY=s.labelY+23;
   }
  }
- const leftEdge=segments.some(s=>s.rim.x<center.x)?-9:30;
- const rightEdge=segments.some(s=>s.rim.x>=center.x)?177:138;
  return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
-  <svg viewBox="${leftEdge} 0 ${rightEdge-leftEdge} 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
+  <svg viewBox="-9 0 186 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
    const left=s.rim.x<center.x,x=left?31:137;
    return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="${s.color}"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
   }).join('')}</svg>
@@ -269,7 +267,7 @@ function plan(planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head"><span class="plan-section-icon">${icon(type)}</span><div class="plan-section-label"><h3 id="plan-title-${type}">${labels[type]}</h3><strong class="num">${money(amount)}</strong></div>${action('new-plan','הוספה',`data-type="${type}"`)}</div>${items.map(planEntry).join('')}${later.map(planEntry).join('')}${!items.length&&!later.length?'<p class="small muted plan-empty">אין פריטים מתוכננים</p>':''}</section>`;
  }).join('');
- return heading('תכנון החודש')+`<section aria-labelledby="planned-picture"><div class="section-head"><h3 id="planned-picture">התמונה המתוכננת</h3></div><div class="monthly-figures monthly-figures--plan">${monthlyPie(planned)}${summary}</div></section><div class="plan-sections">${sections}</div>`;
+ return heading('תכנון החודש')+`<section aria-label="סיכום התכנון"><div class="monthly-figures monthly-figures--plan">${monthlyPie(planned)}${summary}</div></section><div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p)).join('')}`:'';

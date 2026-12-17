@@ -478,7 +478,8 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 .overdue-section .row:last-child { border-block-end: 0; }
 
 
-.monthly-figures.monthly-figures--home {
+.monthly-figures.monthly-figures--home,
+.monthly-figures.monthly-figures--plan {
   grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
 }
 .monthly-figures > .stats:only-child { grid-column: 1 / -1; }
@@ -505,9 +506,6 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 
 .balance-neutral { color: #141414; }
 
-.monthly-figures.monthly-figures--plan {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-}
 .monthly-figures .stats--planned { grid-template-columns: minmax(0, 1fr); }
 .monthly-figures .stats--planned .stat {
   display: grid;
@@ -548,3 +546,11 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 .inline-labeled-amount { display: inline-block; margin-inline-start: 5px; }
 
 .account-balance > strong { padding-inline-start: 0; }
+
+.monthly-figures :is(.stats--comparison, .stats--planned) .stat {
+  align-items: center;
+  min-block-size: clamp(56px, 9vw, 60px);
+  padding-block: 6px;
+  line-height: 1.25;
+}
+.monthly-figures .stats--planned .stat b { font-size: clamp(13px, 3.8vw, 19px); }
