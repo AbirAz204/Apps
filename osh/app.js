@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.5';
-import * as V from './vault.js?v=1.14.5';
-import * as S from './sync.js?v=1.14.5';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.5';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.5';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.5';
-import {startUpdates} from './updates.js?v=1.14.5';
+import * as M from './model.js?v=1.14.6';
+import * as V from './vault.js?v=1.14.6';
+import * as S from './sync.js?v=1.14.6';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.6';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.6';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.6';
+import {startUpdates} from './updates.js?v=1.14.6';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -72,7 +72,14 @@ function heading(title,action=''){return `<div class="page-head"><h2>${title}</h
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
 function donut(income,expenses,savings,planned=false){const remaining=income-expenses-savings,parts=[Math.max(0,expenses),Math.max(0,savings),Math.max(0,remaining)],den=Math.max(income,parts.reduce((a,b)=>a+b,0),1);let offset=0;const colors=['#b45f5b','#927333','#5b7fa8'];let circles=parts.map((n,i)=>{const p=n/den*100,svg=`<circle cx="60" cy="60" r="49" pathLength="100" stroke="${colors[i]}" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${-offset}"/>`;offset+=p;return svg}).join('');return `<div class="donut" role="img" aria-label="${planned?'תכנון':'בפועל'}: הכנסות ${money(income)}, הוצאות ${money(expenses)}, חסכונות ${money(savings)}, יתרה ${money(remaining)}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="49" stroke="#eeeeea"/>${circles}</svg><div class="donut-center">${planned?'<small>הכנסה מתוכננת</small>':''}<strong class="num">${money(income)}</strong></div></div>`}
-function stats(t,planned=false){return `<div class="stats">${['income','expenses','savings'].map(type=>{let value=planned?t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]]:t[type],p=t[{income:'plannedIncome',expenses:'plannedExpenses',savings:'plannedSavings'}[type]];return `<div class="stat"><span>${labels[type]}</span><b class="num ${type}">${money(value)}</b>${!planned?`<small>מתוכנן ${money(p)}</small>`:''}</div>`}).join('')}</div>`}
+function stats(t,planned=false){
+ const values={income:t.plannedIncome,expenses:t.plannedExpenses,savings:t.plannedSavings};
+ return `<div class="stats${planned?'':' stats--comparison'}">${Object.keys(values).map(type=>{
+  const actual=`<span>${labels[type]}</span><b class="num ${type}">${money(planned?values[type]:t[type])}</b>`;
+  if(planned)return `<div class="stat">${actual}</div>`;
+  return `<div class="stat"><div class="stat-column">${actual}</div><div class="stat-column"><span>מתוכנן</span><b class="num">${money(values[type])}</b></div></div>`;
+ }).join('')}</div>`;
+}
 function expenseGroupSummary(){
  const amounts=M.spendingGroups(db,month);
  return `<section class="expense-groups" aria-label="הוצאות לפי קבוצה">${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><span>${label}</span><strong class="num expenses">${money(amounts[group])}</strong></div>`).join('')}</section>`;

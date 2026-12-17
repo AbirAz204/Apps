@@ -363,3 +363,23 @@ button[data-working]::before {
 .auth-guest small { color: #666661; }
 
 input[data-amount-input] { text-align: right; }
+
+.monthly-figures .stats--comparison { grid-template-columns: minmax(0, 1fr); }
+.stats--comparison .stat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: 0;
+}
+.stats--comparison .stat-column {
+  min-width: 0;
+  padding-inline: 6px;
+  text-align: center;
+}
+.stats--comparison .stat-column + .stat-column { border-inline-start: 1px solid #dcdcd4; }
+.monthly-figures .stats--comparison .stat-column > span { justify-content: center; }
+.monthly-figures .stats--comparison .stat-column > b {
+  display: block;
+  margin: 2px 0 0;
+  font-size: clamp(13px, 3.8vw, 19px);
+  white-space: nowrap;
+}
