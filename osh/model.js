@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.36';
-export const VERSION='1.14.36';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.37';
+export const VERSION='1.14.37';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -221,6 +221,10 @@ export function planAwaitsConfirmation(db,p){
 export function pendingPlansForDate(db,date){
  const month=date.slice(0,7);
  return list(db,'planned').filter(p=>p.month===month&&p.day!=null&&dateFor(month,p.day)===date&&planAwaitsConfirmation(db,p))
+  .sort(comparePlannedRecords);
+}
+export function overduePlans(db,date){
+ return list(db,'planned').filter(p=>p.day!=null&&dateFor(p.month,p.day)<date&&planAwaitsConfirmation(db,p))
   .sort(comparePlannedRecords);
 }
 export function plannedExpenseTotal(db,month){
