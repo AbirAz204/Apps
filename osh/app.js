@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.33';
-import * as V from './vault.js?v=1.14.33';
-import * as S from './sync.js?v=1.14.33';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.33';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.33';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.33';
-import {startUpdates} from './updates.js?v=1.14.33';
+import * as M from './model.js?v=1.14.34';
+import * as V from './vault.js?v=1.14.34';
+import * as S from './sync.js?v=1.14.34';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.34';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.34';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.34';
+import {startUpdates} from './updates.js?v=1.14.34';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
