@@ -74,7 +74,7 @@ dialog.quick-entry>header{flex-shrink:0;position:relative}
 dialog.quick-entry>.dialog-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:12px}
 dialog.quick-entry form{min-height:100%;display:flex;flex-direction:column}
 dialog.quick-entry form>*{flex-shrink:0}
-dialog.quick-entry form>button[type=submit]{margin-top:auto}
+dialog.quick-entry form>.edit-actions{margin-top:auto}
 /* Consistent in-field chevrons with reserved room on the RTL trailing edge. */
 select{appearance:none;-webkit-appearance:none;min-width:0;max-width:100%;padding-inline:12px 38px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%236b6b63' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center;background-size:16px 16px}
 select[dir=ltr],[dir=ltr] select{background-position:right 12px center}
@@ -382,4 +382,14 @@ input[data-amount-input] { text-align: right; }
   margin: 2px 0 0;
   font-size: clamp(13px, 3.8vw, 19px);
   white-space: nowrap;
+}
+
+.edit-actions {
+  display: grid;
+  gap: 10px;
+  padding-block-start: 10px;
+}
+.edit-actions > .form-actions {
+  gap: 10px;
+  margin-block-start: 0;
 }
