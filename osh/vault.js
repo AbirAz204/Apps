@@ -1,4 +1,4 @@
-import {validate} from './model.js?v=1.10.7';
+import {validate} from './model.js?v=1.11.0';
 const enc=new TextEncoder(),dec=new TextDecoder();
 const SLOT='osh.vault.v1',ATTEMPTS='osh.attempts.v1';
 export const b64=b=>{const bytes=new Uint8Array(b);let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text)};
@@ -24,3 +24,22 @@ export async function importDevice(source,pin){if(source?.format!=='osh-device-t
 // GitHub credentials authorize access; the existing PIN decrypts the shared vault.
 export async function accountBackup(key,data){const meta=read();return {...await backup(key,data),salt:meta.salt,pinWrap:meta.pinWrap}}
 export async function importAccount(source,pin,name){if(!source?.pinWrap||!source?.salt)throw Error('הגיבוי עדיין אינו מוגדר לכניסה עם PIN. יש לסנכרן מהמכשיר המקורי');const raw=unb64(await open(await pinKey(pin,source.salt),source.pinWrap)),key=await rawKey(raw),data=validate(await open(key,source.payload));if(data.profile?.name?.trim()!==name.trim())throw Error('השם או הקוד אינם תואמים לנתונים במאגר');return importDevice({...source,format:'osh-device-transfer-v1'},pin)}
+
+// GitHub repository readers are authorized to obtain the vault key.
+// Keep that key out of localStorage. Remembered sessions wrap it in IndexedDB.
+export async function openRepositoryVault(source,encodedKey){
+ const raw=unb64(encodedKey);
+ if(raw.length!==32)throw Error('מפתח הכספת אינו תקין');
+ const key=await rawKey(raw),data=validate(await open(key,source.payload));
+ if(data.id!==source.id)throw Error('זהות הכספת אינה תואמת לקובץ');
+ const {id,recoveryWrap,payload}=source;
+ return {raw,key,data,meta:{format:'osh-encrypted-v1',id,recoveryWrap,payload}};
+}
+export async function newRepositoryVault(data){
+ const raw=random(32),key=await rawKey(raw);
+ return {raw,key,data,meta:{format:'osh-encrypted-v1',id:data.id,payload:await seal(key,data)}};
+}
+export function storeRepositorySession(session){
+ localStorage.setItem(SLOT,JSON.stringify(session.meta));
+ localStorage.setItem(ATTEMPTS,'0');
+}
