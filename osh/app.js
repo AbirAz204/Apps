@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.23';
-import * as V from './vault.js?v=1.15.23';
-import * as S from './sync.js?v=1.15.23';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.23';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.23';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.23';
-import {startUpdates} from './updates.js?v=1.15.23';
+import * as M from './model.js?v=1.15.24';
+import * as V from './vault.js?v=1.15.24';
+import * as S from './sync.js?v=1.15.24';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.24';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.24';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.24';
+import {startUpdates} from './updates.js?v=1.15.24';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -217,7 +217,7 @@ function history(){
  const bar=(t,type)=>`<i data-series="${type}" ${t[type]<=0?'hidden':''} title="${labels[type]} ${money(t[type])}" style="height:${positive(t[type])/max*100}%;background:${series[type]}"></i>`;
  const description=data.map(t=>`${monthLabel(t.month)}: ${Object.keys(series).map(type=>labels[type]+' '+money(t[type])).join(', ')}`).join('. ');
  return `<div class="section-head section-divider"><h3>מבט על החודשים</h3></div>
-  <div class="legend history-legend" dir="ltr">${Object.entries(series).map(([type,color])=>`<span><i class="dot" style="background:${color}"></i>${labels[type]}</span>`).join('')}</div>
+  <div class="legend history-legend" dir="rtl">${Object.entries(series).reverse().map(([type,color])=>`<span><i class="dot" style="background:${color}"></i>${labels[type]}</span>`).join('')}</div>
   <div class="history-chart" dir="ltr" role="img" aria-label="${esc(description)}">${data.map(t=>`<div class="history-group" data-month="${t.month}">
    <div class="history-bars">${bar(t,'income')}<div class="history-stack">${bar(t,'savings')}${bar(t,'expenses')}</div></div>
    <small>${t.month.slice(5)}/${t.month.slice(2,4)}</small>
@@ -440,7 +440,7 @@ if(type==='expenses'&&!old)transaction.planned=null;
 M.saveTransaction(db,transaction,false);
 if(type==='expenses'&&!findPlace(places,name))M.put(db,{kind:'place',name,category});
 M.ensureMonth(db,date.slice(0,7));month=date.slice(0,7);close();await changed('התנועה נשמרה')})}
-function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר<span class="num inline-labeled-amount">${money(remaining,t.currency||'ILS')}</span>.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">שמירה</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
+function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: <span class="num">${money(remaining,t.currency||'ILS')}</span>.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">שמירה</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
 function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async()=>{try{await fn();close()}catch(e){err(e)}}}
 function syncStatus(){
   if(!db?.connection)return {tone:'',label:'לא מחובר'};
@@ -510,7 +510,7 @@ function showSyncConflict(){
 }
 function chooseSyncVersion(conflict,index,count){
  const {local,remote}=conflict;
- const describe=record=>record.deleted?'נמחק':esc(record.name||'תכנית חודש')+(record.amount!==undefined?`<span class="num inline-labeled-amount">${money(record.amount)}</span>`:'');
+ const describe=record=>record.deleted?'נמחק':esc(record.name||'תכנית חודש')+(record.amount!==undefined?` · <span class="num">${money(record.amount)}</span>`:'');
  return new Promise(resolve=>{
   sheet('שינויים בשני מכשירים',`<p>בחירה ${index} מתוך ${count} · ${esc(local.name||remote.name||local.month||'פריט')}</p>
    <div class="note">במכשיר: ${describe(local)}</div><div class="note">בגיבוי: ${describe(remote)}</div>
