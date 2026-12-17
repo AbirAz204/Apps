@@ -140,7 +140,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
   background: transparent;
 }
 
-.account-balance + .account-balance { border-inline-start: 1px solid #e7e5de; }
 .account-balance:first-child { border-start-start-radius: 11px; border-end-start-radius: 11px; }
 .account-balance:last-child { border-start-end-radius: 11px; border-end-end-radius: 11px; }
 
@@ -167,7 +166,7 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .account-balance:hover { background: #efede5; }
 
 @media (max-width: 359px) {
-  .account-balance { gap: 2px; padding-inline: 4px; }
+  .account-balance { padding-inline: 2px; }
 }
 
 .month-control{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;width:100%;border:1px solid #deded6;border-radius:12px;background:#f6f6f2}
@@ -376,7 +375,6 @@ input[data-amount-input], input[data-numeric-caret] { text-align: right; }
   padding-inline: 6px;
   text-align: center;
 }
-.stats--comparison .stat-column + .stat-column { border-inline-start: 1px solid #dcdcd4; }
 .monthly-figures .stats--comparison .stat-column > span { justify-content: center; }
 .monthly-figures .stats--comparison .stat-column > b {
   display: block;
@@ -551,36 +549,44 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
   font-weight: 600;
 }
 
-/* Separate each displayed amount from its label, along the layout's axis. */
-:root { --amount-rule: 1px solid #c5c2b8; }
-
-.stats--planned .stat > b,
-.plan-section-label > strong,
-.plan-entry-head > .amount,
-.record-value:has(> .num),
-.account-balance > strong,
-.inline-labeled-amount {
-  border-inline-start: var(--amount-rule);
-  padding-inline-start: 5px;
+/* A dash separates labels and amounts in either layout. */
+:is(.stats--planned .stat > b, .plan-section-label > strong, .plan-entry-head > .amount,
+    .record-value:has(> .num), .account-balance .balance-name, .inline-labeled-amount) {
+  position: relative;
 }
+
+:is(.stats--planned .stat > b, .plan-section-label > strong, .plan-entry-head > .amount,
+    .record-value:has(> .num), .account-balance .balance-name, .inline-labeled-amount)::before {
+  content: "-";
+  position: absolute;
+  right: -4px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: #59564d;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.account-balance .balance-name::before { right: auto; left: -4px; }
 
 .stats--comparison .stat-column > span,
 .expense-group > span,
 .summary > div > small {
   display: block;
-  border-block-start: var(--amount-rule);
-  margin-block-start: 3px;
-  padding-block-start: 3px;
 }
-
-.monthly-figures .stats--comparison .stat-column > span { margin-block-start: 3px; }
-.inline-labeled-amount { display: inline-block; margin-inline-start: 5px; }
-
-.account-balance > strong { padding-inline-start: 0; }
+:is(.stats--comparison .stat-column > span, .expense-group > span, .summary > div > small)::before {
+  content: "-";
+  display: block;
+  color: #59564d;
+  font-size: 12px;
+  line-height: 8px;
+}
+.inline-labeled-amount { display: inline-block; margin-inline-start: 9px; }
 
 .monthly-figures :is(.stats--comparison, .stats--planned) .stat {
   align-items: center;
-  min-block-size: clamp(56px, 9vw, 60px);
+  min-block-size: clamp(58px, 9vw, 62px);
   padding-block: 6px;
   line-height: 1.25;
 }
