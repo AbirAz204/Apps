@@ -116,14 +116,55 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .plan-section .expense-budget{margin:0;border:0;border-radius:0;background:#fff;padding:12px}
 .plan-empty{padding:12px;margin:0}
 
-.account-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.account-balance{min-width:0;padding:11px 9px;border:1px solid #d1dbeb;border-radius:12px;background:#ecf2fa}
-.account-balance--tenbis{border-color:#ead9b9;background:#fbf1df}
-.balance-section>h3{margin:0 0 8px;font-size:1.1rem}
-.account-balance h4{margin:0;font-size:.9rem}
-.account-balance>strong{display:block;font-size:clamp(1rem,4vw,1.35rem);overflow-wrap:anywhere;white-space:normal}
-.account-balance small{display:block}
-.account-balance small b{display:block;white-space:normal;overflow-wrap:anywhere}
+/* Keep the label, amount and action in the same positions for both accounts. */
+.account-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.balance-section > h3 { margin: 0 0 8px; font-size: 1.1rem; }
+
+.account-balance {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #deded6;
+  border-radius: 12px;
+  background: #fafaf7;
+}
+
+.account-balance > h4 {
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.25;
+}
+
+.account-balance > strong {
+  display: block;
+  min-width: 0;
+  font-size: clamp(1rem, 4.2vw, 1.35rem);
+  line-height: 1.25;
+  text-align: left;
+}
+
+.account-balance > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 4px 8px;
+  background: transparent;
+  border-color: #d7d7ce;
+  font-size: .75rem;
+}
+
+@media (max-width: 359px) {
+  .account-balances { grid-template-columns: minmax(0, 1fr); }
+}
 
 .month-control{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;width:100%;border:1px solid #deded6;border-radius:12px;background:#f6f6f2}
 .month-control>button{width:100%;min-width:0;min-height:44px;margin:0;border:0;border-radius:0;background:transparent}
@@ -151,17 +192,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .page .row:has(+ .section-divider) {
   border-block-end: 0;
-}
-
-.account-balance h4,
-.account-balance small {
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.account-balance > strong {
-  line-height: 1.25;
-  margin-block: 4px;
 }
 
 /* Keep figures and row actions beside their labels when space allows. */
@@ -266,7 +296,6 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .record-actions button { min-height: 44px; padding: 4px 8px; font-size: 12px; }
 .plan-section .record-actions button:not(.primary) { border-color: #deded6; }
-.account-balance > button { width: 100%; margin-block-start: 4px; font-size: 13px; }
 
 .summary { align-items: start; }
 .summary .num,

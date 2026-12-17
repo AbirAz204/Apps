@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.2';
-import * as V from './vault.js?v=1.14.2';
-import * as S from './sync.js?v=1.14.2';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.2';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.2';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.2';
-import {startUpdates} from './updates.js?v=1.14.2';
+import * as M from './model.js?v=1.14.3';
+import * as V from './vault.js?v=1.14.3';
+import * as S from './sync.js?v=1.14.3';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.3';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.3';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.3';
+import {startUpdates} from './updates.js?v=1.14.3';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -78,7 +78,7 @@ function expenseGroupSummary(){
  return `<section class="expense-groups" aria-label="הוצאות לפי קבוצה">${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><span>${label}</span><strong class="num expenses">${money(amounts[group])}</strong></div>`).join('')}</section>`;
 }
 function fitAmounts(){
- for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
+ for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
   element.style.fontSize='';let size=parseFloat(getComputedStyle(element).fontSize);
   while(element.clientWidth>0&&element.scrollWidth>element.clientWidth+1&&size>11){size-=.5;element.style.fontSize=size+'px'}
  }
