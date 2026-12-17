@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.16';
-import * as V from './vault.js?v=1.15.16';
-import * as S from './sync.js?v=1.15.16';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.16';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.16';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.16';
-import {startUpdates} from './updates.js?v=1.15.16';
+import * as M from './model.js?v=1.15.17';
+import * as V from './vault.js?v=1.15.17';
+import * as S from './sync.js?v=1.15.17';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.17';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.17';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.17';
+import {startUpdates} from './updates.js?v=1.15.17';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -159,8 +159,8 @@ function stats(t,values){
   const actual=`<b class="num ${type}">${money(t[type])}</b><span>${labels[type]}</span>`;
   return `<div class="stat"><div class="stat-column">${actual}</div><div class="stat-column"><b class="num">${money(values[type])}</b><span>מתוכנן</span></div></div>`;
  }).join('')}<div class="stat monthly-remainder">
-  <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>יתרה בפועל</span></div>
-  <div class="stat-column"><b class="num balance-neutral">${money(values.remain)}</b><span>יתרה מתוכננת</span></div>
+  <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>יתרה</span></div>
+  <div class="stat-column"><b class="num balance-neutral">${money(values.remain)}</b><span>מתוכנן</span></div>
  </div></div>`;
 }
 function expenseGroupSummary(){
