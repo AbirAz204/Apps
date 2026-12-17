@@ -130,44 +130,43 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 
 .account-balance {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  grid-template-areas: "label edit" "amount amount";
+  grid-template-columns: max-content minmax(0, 1fr) 14px;
   align-items: center;
-  gap: 0 4px;
+  gap: 4px;
   min-width: 0;
-  padding: 3px 8px 10px;
+  min-height: 48px;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .account-balance + .account-balance { border-inline-start: 1px solid #e7e5de; }
+.account-balance:first-child { border-start-start-radius: 11px; border-end-start-radius: 11px; }
+.account-balance:last-child { border-start-end-radius: 11px; border-end-end-radius: 11px; }
 
-.account-balance > h4 {
-  grid-area: label;
-  padding-inline-start: 4px;
-  margin: 0;
-  font-size: .875rem;
+.account-balance .balance-name {
+  font-size: .8125rem;
+  font-weight: 600;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .account-balance > strong {
-  grid-area: amount;
   display: block;
   min-width: 0;
-  font-size: clamp(1rem, 4.6vw, 1.4rem);
+  font-size: clamp(.875rem, 3.8vw, 1.25rem);
   line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
 }
 
-.account-balance > .balance-edit {
-  grid-area: edit;
-  min-height: 44px;
-  justify-self: end;
-  border-color: transparent;
-  background: transparent;
-  color: #59564d;
-}
+.account-balance > .icon { width: 14px; height: 14px; color: #59564d; }
+.account-balance:hover { background: #efede5; }
 
-.account-balance > .balance-edit:hover { background: #efede5; }
-.balance-edit .icon { width: 16px; height: 16px; }
+@media (max-width: 359px) {
+  .account-balance { gap: 2px; padding-inline: 4px; }
+}
 
 .month-control{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;width:100%;border:1px solid #deded6;border-radius:12px;background:#f6f6f2}
 .month-control>button{width:100%;min-width:0;min-height:44px;margin:0;border:0;border-radius:0;background:transparent}

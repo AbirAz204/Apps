@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.21';
-import * as V from './vault.js?v=1.14.21';
-import * as S from './sync.js?v=1.14.21';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.21';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.21';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.21';
-import {startUpdates} from './updates.js?v=1.14.21';
+import * as M from './model.js?v=1.14.22';
+import * as V from './vault.js?v=1.14.22';
+import * as S from './sync.js?v=1.14.22';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.22';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.22';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.22';
+import {startUpdates} from './updates.js?v=1.14.22';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -87,7 +87,8 @@ function expenseGroupSummary(){
 function fitAmounts(){
  for(const element of root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num,.donut-center strong')){
   element.style.fontSize='';let size=parseFloat(getComputedStyle(element).fontSize);
-  while(element.clientWidth>0&&element.scrollWidth>element.clientWidth+1&&size>11){size-=.5;element.style.fontSize=size+'px'}
+  const minimum=element.parentElement.matches('.account-balance')?9:11;
+  while(element.clientWidth>0&&element.scrollWidth>element.clientWidth+1&&size>minimum){size-=.5;element.style.fontSize=size+'px'}
  }
 }
 let amountResizeFrame;
@@ -128,11 +129,11 @@ function history(){const months=M.list(db,'month').map(x=>x.month).sort().slice(
 function balanceCards(){
  const balances=M.monthlyBalances(db,month);
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרה</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
-  <section class="account-balance account-balance--${account}">
-   <h4>${accountLabels[account]}</h4>
+  <button type="button" class="account-balance account-balance--${account}" data-action="edit-balance" data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">
+   <span class="balance-name">${accountLabels[account]}</span>
    <strong class="num ${color(b.remaining)}">${money(b.remaining)}</strong>
-   ${action('edit-balance',icon('edit'),`data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}" title="עדכון יתרת ${accountLabels[account]}"`,'iconbutton balance-edit')}
-  </section>`).join('')}</div></section>`;
+   ${icon('edit')}
+  </button>`).join('')}</div></section>`;
 }
 function balanceForm(account){
  const date=month===M.monthNow()?M.today():M.dateFor(month,31);
