@@ -463,3 +463,15 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
 
 .plan-entry-details dt { color: #666661; font-size: 12px; }
 .plan-entry-details dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+
+.overdue-section {
+  margin-block-start: 20px;
+  padding: 10px 12px 4px;
+  border: 1px solid #eac9c4;
+  border-radius: 12px;
+  background: #fff4f2;
+}
+.overdue-section .section-head { margin: 0; }
+.overdue-section h3 { color: #8f3b36; }
+.overdue-section .row { border-block-end-color: #ead0cb; }
+.overdue-section .row:last-child { border-block-end: 0; }

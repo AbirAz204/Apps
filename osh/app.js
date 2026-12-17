@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.38';
-import * as V from './vault.js?v=1.14.38';
-import * as S from './sync.js?v=1.14.38';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.38';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.38';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.38';
-import {startUpdates} from './updates.js?v=1.14.38';
+import * as M from './model.js?v=1.14.39';
+import * as V from './vault.js?v=1.14.39';
+import * as S from './sync.js?v=1.14.39';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.39';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.39';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.39';
+import {startUpdates} from './updates.js?v=1.14.39';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -173,7 +173,7 @@ function overview(){
  const currentMonth=month===homeDate.slice(0,7);
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
-if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdue.length?`<div class="section-head section-divider"><h3>באיחור</h3></div>${overdue.map(p=>plannedRow(p,{showType:true})).join('')}`:''}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+if(!M.list(db,'category').length&&!M.list(db,'template').length&&!M.list(db,'transaction').length)return heading('התמונה החודשית')+empty('מתחילים את החודש שלך','הוסיפו קטגוריות ותכנית חודשית.')+balanceCards();return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures">${donut(t.income,t.expenses,t.savings)}${stats(t)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdue.length?`<section class="overdue-section" aria-labelledby="overdue-title"><div class="section-head"><h3 id="overdue-title">באיחור</h3></div>${overdue.map(p=>plannedRow(p,{showType:true})).join('')}</section>`:''}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
