@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.13.0';
-export const VERSION='1.13.0';
+import {categoryGroup,normalizeName,isFoodCategory,isGroceryCategory} from './defaults.js?v=1.13.1';
+export const VERSION='1.13.1';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -70,6 +70,24 @@ export function ensureMonth(db,month){
  else if(month<monthNow())return m;
  for(const t of list(db,'template'))materialize(db,t,month);
  return m;
+}
+export function resetMonth(db,month){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('יש לבחור חודש תקין');
+ const allTransactions=list(db,'transaction'),monthTransactions=transactions(db,month);
+ const ids=new Set(monthTransactions.map(t=>t.id));
+ if(allTransactions.some(t=>ids.has(t.refundOf)&&!ids.has(t.id)))throw Error('יש החזר בחודש אחר שמקושר להוצאה בחודש הזה. כדי לאפס, יש לטפל תחילה בהחזר המקושר.');
+ for(const t of monthTransactions)remove(db,t.id);
+ for(const balance of list(db,'account-balance').filter(b=>b.date.slice(0,7)===month))remove(db,balance.id);
+ remove(db,'month:'+month);
+ for(const p of Object.values(db.entities).filter(p=>p.kind==='planned'&&p.month===month)){
+  const template=templateAt(db.entities[p.template],month);
+  if(template){
+   put(db,{id:p.id,kind:'planned',month,...fieldsOf(template),template:p.template,status:'pending'});
+  }else if(!p.deleted){
+   remove(db,p.id);
+  }
+ }
+ return ensureMonth(db,month);
 }
 export function nextRecurringMonth(t,month){return [t.start,...(t.changes||[]).map(c=>c.from)].filter(m=>m&&m>month&&templateAt(t,m)).sort()[0]||null}
 export function isRecurring(db,p){

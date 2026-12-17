@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.0';
-import * as V from './vault.js?v=1.13.0';
-import * as S from './sync.js?v=1.13.0';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.0';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.0';
-import {startUpdates} from './updates.js?v=1.13.0';
+import * as M from './model.js?v=1.13.1';
+import * as V from './vault.js?v=1.13.1';
+import * as S from './sync.js?v=1.13.1';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.1';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.1';
+import {startUpdates} from './updates.js?v=1.13.1';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -305,7 +305,7 @@ async function unlockBiometric(button){
 async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
-function monthPicker(){const year=Number(month.slice(0,4));sheet('בחירת חודש',`<form><div class="form-grid"><label>חודש<select name="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${Number(month.slice(5))===i+1?'selected':''}>${new Intl.DateTimeFormat('he-IL',{month:'long'}).format(new Date(2026,i,15))}</option>`).join('')}</select></label><label>שנה<input name="year" type="number" min="1900" max="2200" required value="${year}"></label></div><button class="primary wide">מעבר לחודש</button></form><div class="form-actions">${action('this-month','החודש הנוכחי')}</div>`);bindForm(async f=>{month=`${f.get('year')}-${String(f.get('month')).padStart(2,'0')}`;M.ensureMonth(db,month);close();await changed()})}
+function monthPicker(){const year=Number(month.slice(0,4));sheet('בחירת חודש',`<form><div class="form-grid"><label>חודש<select name="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${Number(month.slice(5))===i+1?'selected':''}>${new Intl.DateTimeFormat('he-IL',{month:'long'}).format(new Date(2026,i,15))}</option>`).join('')}</select></label><label>שנה<input name="year" type="number" min="1900" max="2200" required value="${year}"></label></div><button class="primary wide">מעבר לחודש</button></form><div class="form-actions">${action('this-month','לחודש הנוכחי: '+monthLabel(M.monthNow()))}${action('reset-month','איפוס '+monthLabel(month),'','danger')}</div>`);bindForm(async f=>{month=`${f.get('year')}-${String(f.get('month')).padStart(2,'0')}`;M.ensureMonth(db,month);close();await changed()})}
 async function dispatch(button){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
 if(a==='navigate'){view=button.dataset.view;render()}
 if(a==='new-transaction')await transactionForm(null,type);
@@ -344,6 +344,10 @@ if(a==='export-csv'){download(`Osh-transactions-${M.today()}.csv`,M.csv(db),'tex
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
 if(a==='lock')await lock();
 if(a==='month')monthPicker();if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
+if(a==='reset-month'){
+ const selected=month;
+ ask('איפוס '+monthLabel(selected),'התנועות, עדכוני היתרה וההתאמות המקומיות בתכנון של החודש יימחקו. פריטים חוזרים יחזרו לתכנון כשהם ממתינים לאישור. האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{M.resetMonth(db,selected);await changed('החודש אופס')});
+}
 if(a==='this-month'){month=M.monthNow();M.ensureMonth(db,month);close();await changed()}
 if(a==='releases')sheet('גרסאות ועדכונים',`<h3>Osh ${M.VERSION}</h3><p class="note">הגדרות מסודרות לפי נושאים, פחות טקסט וחיבור גיבוי מתוך ההגדרות.</p>${action('check-updates','בדיקת עדכונים')}`);
 if(a==='check-updates'){await checkUpdates();toast('בדיקת העדכונים הושלמה')}
