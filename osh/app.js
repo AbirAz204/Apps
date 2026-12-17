@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.7';
-import * as V from './vault.js?v=1.15.7';
-import * as S from './sync.js?v=1.15.7';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.7';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.7';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.7';
-import {startUpdates} from './updates.js?v=1.15.7';
+import * as M from './model.js?v=1.15.8';
+import * as V from './vault.js?v=1.15.8';
+import * as S from './sync.js?v=1.15.8';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.8';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.8';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.8';
+import {startUpdates} from './updates.js?v=1.15.8';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -127,7 +127,7 @@ function stats(t,values,planned=false){
   return `<div class="stat"><div class="stat-column">${actual}</div><div class="stat-column"><b class="num">${money(values[type])}</b><span>מתוכנן</span></div></div>`;
  }).join('')}${planned?'':`<div class="stat monthly-remainder">
   <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>יתרה בפועל</span></div>
-  <div class="stat-column"><b class="num ${color(values.remain)}">${money(values.remain)}</b><span>יתרה מתוכננת</span></div>
+  <div class="stat-column"><b class="num balance-neutral">${money(values.remain)}</b><span>יתרה מתוכננת</span></div>
  </div>`}</div>`;
 }
 function expenseGroupSummary(){
@@ -180,7 +180,7 @@ function balanceCards(){
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרות חשבון</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
   <button type="button" class="account-balance account-balance--${account}" data-action="edit-balance" data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">
    <span class="balance-name">${accountLabels[account]}</span>
-   <strong class="num ${color(b.remaining)}">${money(b.remaining)}</strong>
+   <strong class="num balance-neutral">${money(b.remaining)}</strong>
    ${icon('edit')}
   </button>`).join('')}</div></section>`;
 }

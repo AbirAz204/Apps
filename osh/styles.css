@@ -503,3 +503,5 @@ dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
 }
+
+.balance-neutral { color: #141414; }
