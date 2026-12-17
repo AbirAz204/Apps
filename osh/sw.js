@@ -1,6 +1,6 @@
 const CACHE_PREFIX='apps-osh-';
-const CACHE=CACHE_PREFIX+'1.13.5';
-const FILES=["./","./app.js","./app.js?v=1.13.5","./apple-touch-icon.png","./apple-touch-icon.png?v=1.13.5","./defaults.js","./defaults.js?v=1.13.5","./icon-192.png","./icon-192.png?v=1.13.5","./icon-512.png","./icon-512.png?v=1.13.5","./icon.svg","./icon.svg?v=1.13.5","./index.html","./logo.svg","./logo.svg?v=1.13.5","./manifest.webmanifest","./model.js","./model.js?v=1.13.5","./session.js","./session.js?v=1.13.5","./styles.css","./styles.css?v=1.13.5","./sync.js","./sync.js?v=1.13.5","./updates.js","./updates.js?v=1.13.5","./vault.js","./vault.js?v=1.13.5","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
+const CACHE=CACHE_PREFIX+'1.13.6';
+const FILES=["./","./app.js","./app.js?v=1.13.6","./apple-touch-icon.png","./apple-touch-icon.png?v=1.13.6","./defaults.js","./defaults.js?v=1.13.6","./icon-192.png","./icon-192.png?v=1.13.6","./icon-512.png","./icon-512.png?v=1.13.6","./icon.svg","./icon.svg?v=1.13.6","./index.html","./logo.svg","./logo.svg?v=1.13.6","./manifest.webmanifest","./model.js","./model.js?v=1.13.6","./session.js","./session.js?v=1.13.6","./styles.css","./styles.css?v=1.13.6","./sync.js","./sync.js?v=1.13.6","./updates.js","./updates.js?v=1.13.6","./vault.js","./vault.js?v=1.13.6","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)));
 });

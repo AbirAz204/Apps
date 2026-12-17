@@ -1,5 +1,5 @@
-import {copy,empty,merge,validate} from './model.js?v=1.13.5';
-import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.13.5';
+import {copy,empty,merge,validate} from './model.js?v=1.13.6';
+import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.13.6';
 export async function github(config,path,options={}){if(!/^[\w.-]+\/[\w.-]+$/.test(config.repo))throw Error('יש להזין מאגר בתבנית owner/repository');const url=`https://api.github.com/repos/${canonicalRepo(config.repo)}${path}`;const r=await fetch(url,{...options,headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${config.token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(20000)});if(r.status===404&&path.startsWith('/contents/'))return null;if(!r.ok)throw Error(r.status===409||r.status===422?'הגיבוי השתנה במכשיר אחר. יש לסנכרן שוב':r.status===401||r.status===403?'אין הרשאה למאגר. יש לבדוק את החיבור ל־GitHub':`GitHub: ${r.status}`);return r.status===204?null:r.json()}
 export async function verify(config){const repo=await github(config,'');if(!repo.private)throw Error('לנתונים פיננסיים נדרש מאגר פרטי');return repo}
 export const DEFAULT_REPO='amordechai-dn/Osh-priv';

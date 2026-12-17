@@ -280,3 +280,53 @@ dialog.quick-entry>.dialog-body{scroll-padding-bottom:24px}
 .update-controls button { min-height: 44px; }
 .update-settings [role="status"] { margin-block: 8px 0; }
 .update-settings [role="status"]:empty { display: none; }
+
+.nav { position: relative; isolation: isolate; }
+.nav button > .icon,
+.nav button > span { position: relative; z-index: 2; }
+.nav button.active { background: #f6f6f2; border-color: #e0e0d9; }
+.nav-pill {
+  grid-column: var(--active-column) / span 1;
+  grid-row: 1 / 2;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid #b3975c;
+  border-radius: 11px;
+  background: #eae7dd;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recurrence-switch input[role=switch]:active::after {
+    scale: 1.15 .86;
+  }
+
+  .recurrence-switch input[role=switch]::after {
+    transition: transform .18s, scale .12s;
+  }
+
+  dialog.from-trigger[open] {
+    animation: from-trigger .19s cubic-bezier(.2,.75,.25,1) both;
+  }
+
+  @keyframes from-trigger {
+    from { opacity: .55; transform: scale(.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  button[data-working]::before { animation: working-turn .8s linear infinite; }
+  @keyframes working-turn { to { transform: rotate(1turn); } }
+}
+
+button[data-working]::before {
+  content: "";
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  margin-inline-end: .5em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  vertical-align: -.04em;
+}

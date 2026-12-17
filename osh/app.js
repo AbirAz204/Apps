@@ -1,9 +1,9 @@
-import * as M from './model.js?v=1.13.5';
-import * as V from './vault.js?v=1.13.5';
-import * as S from './sync.js?v=1.13.5';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.5';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.5';
-import {startUpdates} from './updates.js?v=1.13.5';
+import * as M from './model.js?v=1.13.6';
+import * as V from './vault.js?v=1.13.6';
+import * as S from './sync.js?v=1.13.6';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.13.6';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.13.6';
+import {startUpdates} from './updates.js?v=1.13.6';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -27,11 +27,32 @@ const cents=v=>{const n=Math.round(Number(v)*100);if(!Number.isSafeInteger(n)||n
 const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh<small>v${M.VERSION}</small></div></div>`;
 function toast(text){const e=document.querySelector('#toast');e.textContent=text;setTimeout(()=>{if(e.textContent===text)e.textContent=''},3500)}
 function err(error){console.error(error);if(modal.open){let e=modal.querySelector('[role=alert]');if(!e){e=document.createElement('div');e.setAttribute('role','alert');e.className='errorbox';modal.querySelector('.dialog-body').prepend(e)}e.textContent=error.message||String(error)}else toast(error.message||String(error))}
-function sheet(title,body,variant=''){modal.classList.toggle('quick-entry',variant==='quick-entry');lastFocus=document.activeElement;if(modal.open)modal.close();modal.innerHTML=`<header><div class="dialog-title">${['קטגוריות','מקומות וקטגוריות','גיבוי וסנכרון','גרסאות ועדכונים'].includes(title)?action('settings',icon('right'),'aria-label="חזרה להגדרות"','iconbutton'):''}<h3>${esc(title)}</h3></div><button class="iconbutton" data-action="close" aria-label="סגירה">${icon('x')}</button></header><div class="dialog-body">${body}</div>`;modal.showModal();setTimeout(()=>modal.querySelector('input:not([type=hidden]),select,button')?.focus(),30)}
+function sheet(title,body,variant='',origin=null){modal.classList.toggle('from-trigger',Boolean(origin));modal.classList.toggle('quick-entry',variant==='quick-entry');lastFocus=origin||document.activeElement;if(modal.open)modal.close();modal.innerHTML=`<header><div class="dialog-title">${['קטגוריות','מקומות וקטגוריות','גיבוי וסנכרון','גרסאות ועדכונים'].includes(title)?action('settings',icon('right'),'aria-label="חזרה להגדרות"','iconbutton'):''}<h3>${esc(title)}</h3></div><button class="iconbutton" data-action="close" aria-label="סגירה">${icon('x')}</button></header><div class="dialog-body">${body}</div>`;modal.showModal();
+ if(origin){
+  const bounds=origin.getBoundingClientRect();
+  const x=bounds.left+bounds.width/2-modal.offsetLeft;
+  const y=bounds.top+bounds.height/2-modal.offsetTop;
+  modal.style.transformOrigin=`${Math.max(0,Math.min(x,modal.offsetWidth))}px ${Math.max(0,Math.min(y,modal.offsetHeight))}px`;
+ }else modal.style.removeProperty('transform-origin');
+ setTimeout(()=>modal.querySelector('input:not([type=hidden]),select,button')?.focus(),30)}
 function close(){if(modal.open)modal.close();modal.replaceChildren();lastFocus?.isConnected&&lastFocus.focus({preventScroll:true})}
 modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren()});
 modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()});
-function bindForm(fn){modal.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter;if(button)button.disabled=true;try{await fn(new FormData(e.target))}catch(error){err(error)}finally{if(button?.isConnected)button.disabled=false}})}
+function bindForm(fn){
+ modal.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=e.submitter,label=button?.dataset.progressLabel,original=label?button.textContent:'';
+  if(button)button.disabled=true;
+  if(label){button.textContent=label;button.setAttribute('data-working','');}
+  try{await fn(new FormData(e.target))}catch(error){err(error)}
+  finally{
+   if(button?.isConnected){
+    button.disabled=false;
+    if(label){button.textContent=original;button.removeAttribute('data-working');}
+   }
+  }
+ });
+}
 function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function safeDB(){const data=M.copy(db);delete data.connection;delete data.syncBase;return data}
 function save({auto=true}={}){const data=M.copy(db),sessionKey=key;setStatus('שומר במכשיר…');saving=saving.catch(()=>{}).then(()=>V.save(sessionKey,data)).then(()=>{if(key===sessionKey)setStatus('נשמר')}).catch(e=>{setStatus('השמירה במכשיר נכשלה. יש לנסות שוב לפני סגירה',true);throw e});saving.catch(err);if(auto&&db.connection){clearTimeout(autoTimer);autoTimer=setTimeout(()=>sync().catch(()=>{}),2200)}return saving}
@@ -128,7 +149,7 @@ function plan(){
  return heading('תכנון החודש')+`<div class="plan-sections">${sections}</div>`+`<div class="section-head section-divider"><h3>התמונה המתוכננת</h3></div><div class="monthly-figures">${donut(t.plannedIncome,t.plannedExpenses,t.plannedSavings,true)}${stats(t,true)}</div><div class="balance"><span>יתרה מתוכננת</span><strong class="num ${color(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}">${money(t.plannedIncome-t.plannedExpenses-t.plannedSavings)}</strong></div>`;
 }
 function activity(type){const t=M.totals(db,month),planned=type==='expenses'?M.plannedExpenseTotal(db,month):t[{income:'plannedIncome',savings:'plannedSavings'}[type]],items=M.transactions(db,month).filter(x=>x.type===type).sort((a,b)=>b.date.localeCompare(a.date)),pending=M.list(db,'planned').filter(p=>p.type===type&&p.month===month&&(M.isGroceryPlan(db,p)?p.status!=='skipped':M.planAwaitsConfirmation(db,p)));const budgets=pending.filter(p=>M.isGroceryPlan(db,p)),confirmations=pending.filter(p=>!M.isGroceryPlan(db,p));return heading(labels[type])+`<div class="summary"><div><small>בפועל החודש</small><strong class="num ${type}">${money(t[type])}</strong></div><div><small>מתוכנן</small><p class="num">${money(planned)}</p></div></div>${type==='expenses'?expenseGroupSummary():''}${budgets.length?'<div class="section-head section-divider"><h3>תקציב קניות בסופר</h3></div>'+budgets.map(plannedRow).join(''):''}${confirmations.length?'<div class="section-head section-divider"><h3>ממתין לאישור</h3></div>'+confirmations.map(plannedRow).join(''):''}<div class="section-head section-divider"><h3>תנועות החודש</h3></div>${items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.')}${type==='expenses'?'<div class="section-head section-divider"><h3>הוצאות לפי קטגוריה</h3></div>'+categories():''}`}
-function render(){if(!db||!key)return;rememberScroll();persistScroll();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action('new-transaction',icon('plus')+'הוספה','','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month))+icon('down'),'','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><div class="statusline"><span id="save-status">${navigator.onLine?'נשמר':'ללא רשת · נשמר'}</span></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview():view==='plan'?plan():activity(view)}</section></main><nav class="nav" aria-label="ניווט ראשי">${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`;const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
+function render(){if(!db||!key)return;rememberScroll();persistScroll();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action('new-transaction',icon('plus')+'הוספה','','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month))+icon('down'),'','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><div class="statusline"><span id="save-status">${navigator.onLine?'נשמר':'ללא רשת · נשמר'}</span></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview():view==='plan'?plan():activity(view)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`;const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
 function options(items,selected,placeholder='בחירה'){return `<option value="">${placeholder}</option>`+items.map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x.name)}</option>`).join('')}
 const catalogText=value=>value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase();
 function categoryForm(id){
@@ -258,9 +279,12 @@ function showUpdateStatus(status=updateStatus){
   applying:`מתקין גרסה ${status.version}…`,error:'לא ניתן להשלים את העדכון כרגע. אפשר לנסות שוב.'
  }[status.phase];
  if(output.textContent!==message)output.textContent=message;
- button.disabled=['checking','applying'].includes(status.phase);
+ const busy=['checking','applying'].includes(status.phase);
+ button.disabled=busy;
+ button.toggleAttribute('data-working',busy);
+ button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
-function settings(){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`);showUpdateStatus()}
+function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -276,7 +300,7 @@ function syncSettings(){
   ${connection?.lastSync?`<p class="small muted">גיבוי אחרון: ${new Date(connection.lastSync).toLocaleString('he-IL')}</p>`:''}
   <label>שם משתמש<input dir="ltr" name="syncUser" pattern="[a-z0-9][a-z0-9_-]{0,63}" maxlength="64" required value="${esc(user)}"></label>
   <label>אסימון GitHub<input dir="ltr" type="password" autocomplete="off" name="token" required value="${esc(connection?.token)}"></label>
-  <div class="form-actions"><button class="primary" type="submit">${connection?'סנכרון':'חיבור וסנכרון'}</button>${connection?action('disconnect','ניתוק','type="button"','danger'):''}</div>
+  <div class="form-actions"><button class="primary" type="submit" ${connection?'':'data-progress-label="מתחבר…"'}>${connection?'סנכרון':'חיבור וסנכרון'}</button>${connection?action('disconnect','ניתוק','type="button"','danger'):''}</div>
  </form>`);
  bindForm(async f=>{
   if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');
@@ -343,9 +367,19 @@ async function unlockBiometric(button){
 async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
-function monthPicker(){const year=Number(month.slice(0,4));sheet('בחירת חודש',`<form><div class="form-grid"><label>חודש<select name="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${Number(month.slice(5))===i+1?'selected':''}>${new Intl.DateTimeFormat('he-IL',{month:'long'}).format(new Date(2026,i,15))}</option>`).join('')}</select></label><label>שנה<input name="year" type="number" min="1900" max="2200" required value="${year}"></label></div><button class="primary wide">מעבר לחודש</button></form><div class="form-actions">${action('this-month','לחודש הנוכחי: '+monthLabel(M.monthNow()))}${action('reset-month','איפוס '+monthLabel(month),'','danger')}</div>`);bindForm(async f=>{month=`${f.get('year')}-${String(f.get('month')).padStart(2,'0')}`;M.ensureMonth(db,month);close();await changed()})}
-async function dispatch(button){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
-if(a==='navigate'){view=button.dataset.view;render()}
+function monthPicker(origin){const year=Number(month.slice(0,4));sheet('בחירת חודש',`<form><div class="form-grid"><label>חודש<select name="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${Number(month.slice(5))===i+1?'selected':''}>${new Intl.DateTimeFormat('he-IL',{month:'long'}).format(new Date(2026,i,15))}</option>`).join('')}</select></label><label>שנה<input name="year" type="number" min="1900" max="2200" required value="${year}"></label></div><button class="primary wide">מעבר לחודש</button></form><div class="form-actions">${action('this-month','לחודש הנוכחי: '+monthLabel(M.monthNow()))}${action('reset-month','איפוס '+monthLabel(month),'','danger')}</div>`,'',origin);bindForm(async f=>{month=`${f.get('year')}-${String(f.get('month')).padStart(2,'0')}`;M.ensureMonth(db,month);close();await changed()})}
+async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
+if(a==='navigate'){
+ if(view===button.dataset.view)return;
+ const from=root.querySelector('.nav-pill').getBoundingClientRect();
+ view=button.dataset.view;render();
+ const pill=root.querySelector('.nav-pill');
+ if(matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  const offset=from.left-pill.getBoundingClientRect().left;
+  pill.animate([{transform:`translateX(${offset}px)`},{transform:'translateX(0)'}],{duration:210,easing:'cubic-bezier(.2,.75,.25,1)'});
+ }
+ if(event.detail===0)root.querySelector('.nav [aria-current="page"]').focus({preventScroll:true});
+}
 if(a==='new-transaction')await transactionForm(null,type);
 if(a==='transaction')await transactionForm(id);
 if(a==='change-add-type'){
@@ -372,7 +406,7 @@ if(a==='delete-transaction')ask('מחיקת תנועה','למחוק את התנ�
 if(a==='refund')refundForm(id);
 if(a==='delete-category')ask('מחיקת קטגוריה','אפשר למחוק רק קטגוריה שאינה בשימוש, כדי לשמור על ההיסטוריה.',async()=>{if(Object.values(db.entities).some(x=>!x.deleted&&x.id!==id&&x.category===id))throw Error('הקטגוריה בשימוש. יש לשנות תחילה את הרשומות המקושרות');for(const m of M.list(db,'month'))M.put(db,{...m,budgets:m.budgets.filter(x=>x.category!==id)});M.remove(db,id);await changed()});
 if(a==='delete-plan')deletePlannedForm(id);
-if(a==='settings')settings();if(a==='places')placeManager();if(a==='place')placeForm(id);
+if(a==='settings')settings(button.closest('.app-header')?button:null);if(a==='places')placeManager();if(a==='place')placeForm(id);
 if(a==='delete-place')ask('מחיקת מקום','המקום יוסר מרשימת ההשלמה. התנועות הקיימות יישמרו.',async()=>{M.remove(db,id);await changed()});
 if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').map(c=>`<button class="row record transaction" data-action="category" data-id="${c.id}">${recordContent(c.name,{value:icon('left'),details:[expenseGroupLabels[categoryGroup(c)]]})}</button>`).join(''))}
 if(a==='sync-settings')syncSettings();
@@ -380,7 +414,7 @@ if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יי�
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){download(`Osh-transactions-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');toast('הקובץ מכיל נתונים גלויים — יש לשמור אותו במקום בטוח')}
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
-if(a==='month')monthPicker();if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
+if(a==='month')monthPicker(button);if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
 if(a==='reset-month'){
  const selected=month;
  ask('איפוס '+monthLabel(selected),'התנועות, עדכוני היתרה וההתאמות המקומיות בתכנון של החודש יימחקו. פריטים חוזרים יחזרו לתכנון כשהם ממתינים לאישור. האיפוס עשוי לשנות את היתרות המחושבות בחודשים הבאים.',async()=>{M.resetMonth(db,selected);await changed('החודש אופס')});
@@ -389,7 +423,7 @@ if(a==='this-month'){month=M.monthNow();M.ensureMonth(db,month);close();await ch
 if(a==='check-updates')await checkUpdates({manual:true});
 if(a==='reset-demo')ask('מחיקת כספת ההדגמה','הנתונים לדוגמה יימחקו מהמכשיר.',async()=>{localStorage.removeItem('osh.vault.v1');localStorage.removeItem('osh.attempts.v1');await lock()});
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;dispatch(b).catch(err)});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;dispatch(b,e).catch(err)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db){refreshRates();if(db.connection)sync().catch(()=>{})}});
 window.addEventListener('offline',refreshSyncStatus);
 window.addEventListener('online',()=>{refreshSyncStatus();if(db){refreshRates();sync().catch(()=>{})}});
