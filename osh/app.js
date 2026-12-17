@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.14.24';
-import * as V from './vault.js?v=1.14.24';
-import * as S from './sync.js?v=1.14.24';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.24';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.24';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.24';
-import {startUpdates} from './updates.js?v=1.14.24';
+import * as M from './model.js?v=1.14.25';
+import * as V from './vault.js?v=1.14.25';
+import * as S from './sync.js?v=1.14.25';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.14.25';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.14.25';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.14.25';
+import {startUpdates} from './updates.js?v=1.14.25';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -62,7 +62,7 @@ function bindForm(fn){
   }
  });
 }
-function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function safeDB(){const data=M.copy(db);delete data.connection;delete data.syncBase;return data}
 function save({auto=true}={}){const data=M.copy(db),sessionKey=key;saving=saving.catch(()=>{}).then(()=>V.save(sessionKey,data)).then(()=>{if(key===sessionKey)setSaveError('')}).catch(e=>{if(key===sessionKey)setSaveError('השמירה במכשיר נכשלה. יש לנסות שוב לפני סגירה');throw e});saving.catch(err);if(auto&&db.connection){clearTimeout(autoTimer);autoTimer=setTimeout(()=>sync().catch(()=>{}),2200)}return saving}
 function setSaveError(text){const e=root.querySelector('#save-status');if(e){e.textContent=text;e.hidden=!text}}
@@ -293,7 +293,7 @@ function showUpdateStatus(status=updateStatus){
  if(!output||!button)return;
  const message={
   idle:'',checking:'בודק עדכונים…',current:'Osh מעודכנת',offline:'אין חיבור לרשת',
-  waiting:`גרסה ${status.version} מוכנה ותותקן כשהשמירה תסתיים והמסך יהיה פנוי`,
+  waiting:'',
   applying:`מתקין גרסה ${status.version}…`,error:'לא ניתן להשלים את העדכון כרגע. אפשר לנסות שוב.'
  }[status.phase];
  if(output.textContent!==message)output.textContent=message;
@@ -302,7 +302,7 @@ function showUpdateStatus(status=updateStatus){
  button.toggleAttribute('data-working',busy);
  button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
-function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong><small>במכשיר הזה</small></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
+function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -579,7 +579,11 @@ if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגו
 if(a==='sync-settings')syncSettings();
 if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
-if(a==='export-csv'){download(`Osh-transactions-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');toast('הקובץ מכיל נתונים גלויים — יש לשמור אותו במקום בטוח')}
+if(a==='export-csv'){
+ if(!M.list(db,'transaction').length&&!M.list(db,'planned').length){toast('עדיין אין תנועות או תכנון לייצוא');return;}
+ download(`Osh-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');
+ toast('הקובץ הורד');
+}
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
 if(a==='month')monthPicker(button);if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
 if(a==='reset-month'){

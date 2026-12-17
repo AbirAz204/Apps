@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.24';
-export const VERSION='1.14.24';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.14.25';
+export const VERSION='1.14.25';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -299,5 +299,25 @@ function sameEntity(a,b){
  return JSON.stringify(orderedValue(fieldsA))===JSON.stringify(orderedValue(fieldsB));
 }
 export function merge(base,local,remote){validate(remote);if(local.id!==remote.id)throw Error('זהו גיבוי של כספת אחרת. יש לשחזר אותו במקום לסנכרן');const merged=copy(local),conflicts=[];for(const id of new Set([...Object.keys(local.entities),...Object.keys(remote.entities)])){const l=local.entities[id],r=remote.entities[id],b=base?.entities?.[id];if(!l){merged.entities[id]=r;continue}if(!r)continue;if(l.rev===r.rev)continue;if(l.rev===b?.rev){merged.entities[id]=r;continue}if(r.rev===b?.rev||sameEntity(l,r))continue;conflicts.push({id,local:l,remote:r});}merged.rates={...remote.rates,...local.rates};return {merged,conflicts}}
-export function csv(db){const quote=s=>'"'+String(s??'').replaceAll('"','""')+'"';return '\ufeff'+[['תאריך','סוג','שם / מקום','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר'],...list(db,'transaction').sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'}[t.type],t.name,db.entities[t.category]?.name||'',t.amount/100,t.currency,ils(t)===null?'':ils(t)/100,t.rate||'',t.rateDate||'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא'])].map(r=>r.map(x=>quote(/^[=+\-@\t\r]/.test(String(x))?'\''+x:x)).join(',')).join('\r\n')}
+export function csv(db){
+ const types={income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'};
+ const actual=list(db,'transaction').map(t=>{
+  const amount=ils(t);
+  return [t.date,types[t.type],t.name,db.entities[t.category]?.name||'',t.amount/100,t.currency,amount===null?'':amount/100,
+   t.rate??'',t.rateDate??'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא','בפועל',t.date.slice(0,7)];
+ });
+ const planned=list(db,'planned').map(p=>[
+  p.day==null?'':dateFor(p.month,p.day),types[p.type],p.name,db.entities[p.category]?.name||'',p.amount/100,'ILS',p.amount/100,
+  '','','','','תכנון',p.month
+ ]);
+ const rows=[...actual,...planned].sort((a,b)=>a[12].localeCompare(b[12])||a[0].localeCompare(b[0]));
+ const cell=value=>{
+  if(typeof value==='number'&&Number.isFinite(value))return String(value);
+  const text=String(value??'');
+  const safe=/^\s*[=+@-]|^[\t\r\n]/.test(text)?"'"+text:text;
+  return '"'+safe.replaceAll('"','""')+'"';
+ };
+ const header=['תאריך','סוג','שם / מקום','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר','מקור','חודש'];
+ return '\ufeff'+[header,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
 export function applyDefault(db,month){const m=ensureMonth(db,month);put(db,{...m,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0}))});for(const t of list(db,'template')){const existing=list(db,'planned').find(p=>p.month===month&&p.template===t.id);if(existing)continue;put(db,{id:'planned:'+month+':'+t.id,kind:'planned',month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:t.id,status:'pending'})}}
