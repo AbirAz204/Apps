@@ -11,9 +11,19 @@
   const data = read();
   const home = document.getElementById('booked-overview');
   if (home && data) {
-    home.replaceChildren();
     const nights = Math.round((Date.parse(data.inDate) - Date.parse(data.outDate)) / 86400000);
-    home.append('הוזמנו · ', isolated(`${date(data.outDate)}–${date(data.inDate)}`), ` · ${nights} לילות · לזוג `, isolated(prices(data.outPrice + data.inPrice)));
+    const set = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value; };
+    const dates = document.getElementById('home-trip-dates');
+    if (dates) dates.replaceChildren(isolated(`${date(data.outDate)}–${date(data.inDate)}`));
+    set('home-trip-nights', `${nights} לילות`);
+    set('home-out-route', data.outRoute);
+    set('home-in-route', data.inRoute);
+    set('home-out-info', `${date(data.outDate)}  |  ${data.outTime}`);
+    set('home-in-info', `${date(data.inDate)}  |  ${data.inTime}`);
+    set('home-flight-price', prices(Number(data.outPrice) + Number(data.inPrice)));
+    home.hidden = true;
+    const details = document.getElementById('home-flight-details');
+    if (details) details.hidden = false;
   }
   const panel = document.getElementById('booked-flights');
   if (!panel) return;

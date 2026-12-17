@@ -93,3 +93,42 @@ body[data-page="dashboard"] .page-fact { display:grid; gap:4px; }
 .trip-comparison td, .trip-comparison th { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .trip-comparison-note { color:var(--muted); line-height:1.6; font-size:.95rem; }
 @media (max-width:600px) { .trip-comparison table { min-width:590px; } .trip-comparison td,.trip-comparison th { padding:12px 10px !important; } }
+
+/* Home: confirmed trip first, planning and earlier comparisons below. */
+body[data-page="dashboard"] .hero { padding-block:30px 14px; }
+body[data-page="dashboard"] .hero h1 { font-size:clamp(2rem, 3vw, 2.6rem); }
+body[data-page="dashboard"] .travel-cover { height:clamp(180px, 24vw, 280px); margin-bottom:0; }
+body[data-page="dashboard"] .page-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:16px; padding:18px 22px; }
+body[data-page="dashboard"] .page-fact { min-width:0; }
+body[data-page="dashboard"] .page-fact strong { overflow-wrap:anywhere; }
+.booked-spotlight { margin-top:26px; padding:25px 28px; background:#edf4ef; border:1px solid #d5e4d9; border-radius:14px; }
+.booking-topline { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.booking-kicker { color:#527164; font-size:.92rem; font-weight:600; }
+.booking-topline h2 { margin:2px 0 0; font-size:1.5rem; color:#173f35; }
+.booking-link { color:#215845; font-weight:700; white-space:nowrap; }
+.booking-empty { margin:18px 0 0; color:var(--muted); }
+.flight-legs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-top:20px; }
+.flight-leg { display:grid; align-content:start; gap:4px; padding-top:14px; border-top:1px solid #bfd4c5; }
+.flight-leg > span { color:#527164; font-size:.95rem; }
+.flight-leg strong { color:#173f35; font-size:1.15rem; }
+.flight-leg bdi { justify-self:start; color:#405f50; font-size:1rem; }
+.flight-total { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin-top:20px; padding-top:14px; border-top:1px solid #bfd4c5; }
+.flight-total span { color:#527164; }
+.flight-total strong { font-size:1.15rem; }
+body[data-page="dashboard"] .trip-route { margin-block:32px; }
+body[data-page="dashboard"] .trip-stays li { min-height:72px; padding:16px 18px; }
+body[data-page="dashboard"] .overview { margin-block:32px; }
+body[data-page="dashboard"] .overview-row { padding-block:17px; }
+body[data-page="dashboard"] details.trip-section { margin-top:20px; padding-block:18px; border-top:1px solid var(--line); }
+body[data-page="dashboard"] details.trip-section > summary { cursor:pointer; color:var(--blue); font-weight:700; }
+@media(max-width:600px) {
+ body[data-page="dashboard"] .hero { padding-block:22px 12px; }
+ body[data-page="dashboard"] .travel-cover { height:170px; }
+ body[data-page="dashboard"] .page-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; }
+ body[data-page="dashboard"] .page-fact:nth-child(n) { border:0; padding:0; }
+ .booked-spotlight { padding:20px; }
+ .booking-topline { align-items:flex-start; }
+ .booking-topline h2 { font-size:1.3rem; }
+ .flight-legs { grid-template-columns:1fr; gap:12px; }
+ .flight-leg { padding-top:12px; }
+}
