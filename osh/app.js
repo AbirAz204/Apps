@@ -1,10 +1,10 @@
-import * as M from './model.js?v=1.15.12';
-import * as V from './vault.js?v=1.15.12';
-import * as S from './sync.js?v=1.15.12';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.12';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.12';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.12';
-import {startUpdates} from './updates.js?v=1.15.12';
+import * as M from './model.js?v=1.15.13';
+import * as V from './vault.js?v=1.15.13';
+import * as S from './sync.js?v=1.15.13';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.13';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.13';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.13';
+import {startUpdates} from './updates.js?v=1.15.13';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -89,6 +89,17 @@ function monthLabel(m){return new Intl.DateTimeFormat('he-IL',{month:'long',year
 function heading(title,action=''){return `<div class="page-head"><h2>${title}</h2>${action}</div>`}
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
+// Chrome's visible viewport can shrink independently of the layout viewport.
+function fitAppViewport(){
+ const viewport=window.visualViewport;
+ const visibleHeight=viewport&&viewport.scale===1?viewport.height:window.innerHeight;
+ document.documentElement.style.setProperty('--app-height',`${Math.floor(visibleHeight)}px`);
+}
+fitAppViewport();
+window.addEventListener('resize',fitAppViewport);
+window.addEventListener('pageshow',fitAppViewport);
+window.visualViewport?.addEventListener('resize',fitAppViewport);
+
 function monthlyPie(t){
  const slices=[
   {label:labels.expenses,amount:t.expenses,color:'#a74d49'},
@@ -104,24 +115,25 @@ function monthlyPie(t){
  const segments=slices.map(slice=>{
   const share=slice.amount/total,end=start+share*2*Math.PI,mid=(start+end)/2;
   const from=point(start,radius),to=point(end,radius),rim=point(mid,radius),elbow=point(mid,radius+5);
-  const inside=point(mid,share===1?0:29);
+  const inside=point(mid,share===1?0:31);
   const shape=share===1
    ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="${slice.color}"/>`
    :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="${slice.color}"/>`;
   start=end;
-  const value=share<0.001?'<0.1%':percent.format(share);
-  return {...slice,shape,value,inside,rim,elbow,outside:share<0.15,labelY:elbow.y};
+  const formatted=percent.format(share);
+  const value=share<0.001?'<0.1%':share<1&&formatted===percent.format(1)?'>99.9%':formatted;
+  return {...slice,shape,value,inside,rim,elbow,outside:share<0.23,labelY:elbow.y};
  });
  for(const left of [true,false]){
   const labels=segments.filter(s=>s.outside&&(s.rim.x<center.x)===left).sort((a,b)=>a.labelY-b.labelY);
   let nextY=11;
   for(const [index,s] of labels.entries()){
-   s.labelY=Math.min(Math.max(s.labelY,nextY),109-13*(labels.length-1-index));
-   nextY=s.labelY+13;
+   s.labelY=Math.min(Math.max(s.labelY,nextY),109-17*(labels.length-1-index));
+   nextY=s.labelY+17;
   }
  }
- const leftEdge=segments.some(s=>s.outside&&s.rim.x<center.x)?0:30;
- const rightEdge=segments.some(s=>s.outside&&s.rim.x>=center.x)?168:138;
+ const leftEdge=segments.some(s=>s.outside&&s.rim.x<center.x)?-9:30;
+ const rightEdge=segments.some(s=>s.outside&&s.rim.x>=center.x)?177:138;
  return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
   <svg viewBox="${leftEdge} 0 ${rightEdge-leftEdge} 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
    if(!s.outside)return `<text x="${s.inside.x}" y="${s.inside.y}">${esc(s.value)}</text>`;
