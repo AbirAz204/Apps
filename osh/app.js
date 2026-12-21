@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.16.0';
-import * as V from './vault.js?v=1.16.0';
-import * as S from './sync.js?v=1.16.0';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.16.0';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.16.0';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.16.0';
-import {startUpdates} from './updates.js?v=1.16.0';
-import * as P from './push.js?v=1.16.0';
+import * as M from './model.js?v=1.16.1';
+import * as V from './vault.js?v=1.16.1';
+import * as S from './sync.js?v=1.16.1';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.16.1';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.16.1';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.16.1';
+import {startUpdates} from './updates.js?v=1.16.1';
+import * as P from './push.js?v=1.16.1';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -594,7 +594,7 @@ async function activate(session){
  if(epoch!==uiEpoch)return;
  if(!session.remembered){try{await rememberSession({...session,data:db})}catch{toast('לא ניתן לשמור את הכניסה בדפדפן הזה')}}
  if(epoch!==uiEpoch)return;
- render();refreshRates();if(db.connection)sync().catch(()=>{});
+ render();refreshRates();if(db.connection)sync().catch(()=>{});setTimeout(offerNotifications,2000);
 }
 async function boot(){
  const epoch=uiEpoch;
@@ -706,6 +706,16 @@ function monthPicker(origin){
  });
  refresh();
 }
+// Asks once per week, on a connected device whose permission is still undecided.
+const NOTIFY_LATER='osh.notify.later';
+async function offerNotifications(){
+ if(!db||!P.available(db.connection)||modal.open)return;
+ const later=Number(localStorage.getItem(NOTIFY_LATER)||0);
+ if(Date.now()-later<7*86400000)return;
+ const state=await P.status(db.connection).catch(()=>null);
+ if(!state?.supported||state.enabled||state.permission!=='default'||modal.open||!db)return;
+ sheet('הפעלת התראות',`<p class="note">Osh יכול להזכיר לך בבוקר על פריטים שמתוכננים להיום ועל פריטים באיחור, ולאפשר לאשר או לדלג ישירות מההתראה, גם כשהאפליקציה סגורה.</p><div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}${action('notification-later','אחר כך','type="button"')}</div>`);
+}
 async function notificationSettings(){
  const state=await P.status(db.connection),hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
  const blocked=state.permission==='denied';
@@ -755,6 +765,7 @@ if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגו
 if(a==='sync-settings')syncSettings();
 if(a==='notification-settings'){await notificationSettings();return}
 if(a==='notification-on'){button.disabled=true;try{await P.enable(db.connection,8);await notificationSettings()}catch(error){err(error);button.disabled=false}return}
+if(a==='notification-later'){localStorage.setItem(NOTIFY_LATER,String(Date.now()));close();return}
 if(a==='notification-off'){await P.disable(db.connection);await notificationSettings();return}
 if(a==='notification-test'){try{await P.sendTest(db.connection);toast('נשלחה בקשה. ההתראה תגיע בעוד כדקה.')}catch(error){err(error)}return}
 if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);P.disable(db.connection).catch(()=>{});delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
