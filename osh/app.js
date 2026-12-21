@@ -1,10 +1,11 @@
-import * as M from './model.js?v=1.15.26';
-import * as V from './vault.js?v=1.15.26';
-import * as S from './sync.js?v=1.15.26';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.15.26';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.15.26';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.15.26';
-import {startUpdates} from './updates.js?v=1.15.26';
+import * as M from './model.js?v=1.16.0';
+import * as V from './vault.js?v=1.16.0';
+import * as S from './sync.js?v=1.16.0';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.16.0';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.16.0';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.16.0';
+import {startUpdates} from './updates.js?v=1.16.0';
+import * as P from './push.js?v=1.16.0';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -470,7 +471,7 @@ function showUpdateStatus(status=updateStatus){
  button.toggleAttribute('data-working',busy);
  button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
-function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
+function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${P.available(db.connection)?settingButton('notification-settings','התראות','settings'):''}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -496,7 +497,7 @@ function syncSettings(){
   if(connection?.repo!==config.repo||connection.path!==config.path||connection.token!==config.token){
    const [,remote]=await Promise.all([S.verify(config),S.readRemote(config)]);
    if(!remote||remote.box.id!==db.id)throw Error('לא נמצא גיבוי תואם לשם המשתמש. הנתונים במכשיר נשמרו.');
-   db.connection=config;
+   db.connection=config;P.refreshToken(config).catch(()=>{});
    await save({auto:false});
   }
   close();
@@ -663,7 +664,7 @@ async function unlockBiometric(button){
     if(alert){alert.className='errorbox';alert.textContent=error.name==='NotAllowedError'?'הפתיחה בוטלה או לא הושלמה. אפשר לנסות שוב או להיכנס עם PIN.':error.message||'לא ניתן לפתוח באמצעות המכשיר. אפשר להיכנס עם PIN.'}
   }finally{controls.forEach(control=>{if(control.isConnected)control.disabled=V.attempts()>=5})}
 }
-async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
+async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
 function monthPicker(origin){
@@ -704,6 +705,12 @@ function monthPicker(origin){
   yearControl.value=String(Number(yearControl.value)+Number(arrow.dataset.yearStep));refresh();
  });
  refresh();
+}
+async function notificationSettings(){
+ const state=await P.status(db.connection),hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
+ const blocked=state.permission==='denied';
+ sheet('התראות',`<form><p class="note">Osh שולח תזכורת יומית לפריטים שמתוכננים להיום ולפריטים באיחור. אפשר לאשר או לדלג ישירות מההתראה. התראות מגיעות גם כשהאפליקציה סגורה, בדרך כלל בתוך כמה דקות מהשעה שנבחרה.</p>${blocked?'<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>':''}${state.enabled?`<label>שעת התזכורת<select name="hour">${hours}</select></label><div class="form-actions"><button class="primary" type="submit">שמירה</button></div><div class="list-actions">${action('notification-test','שליחת התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`:(blocked?'':`<div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}</div>`)}</form>`);
+ bindForm(async f=>{await P.setHour(db.connection,Number(f.get('hour')));toast('נשמר');close()});
 }
 async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
 if(a==='navigate'){
@@ -746,7 +753,11 @@ if(a==='settings')settings(button.closest('.app-header')?button:null);if(a==='pl
 if(a==='delete-place')ask('מחיקת מקום','המקום יוסר מרשימת ההשלמה. התנועות הקיימות יישמרו.',async()=>{M.remove(db,id);await changed()});
 if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').sort(M.compareRecordNames).map(c=>`<button class="row record transaction" data-action="category" data-id="${c.id}">${recordContent(c.name,{value:icon('left'),details:[expenseGroupLabels[categoryGroup(c)]]})}</button>`).join(''))}
 if(a==='sync-settings')syncSettings();
-if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
+if(a==='notification-settings'){await notificationSettings();return}
+if(a==='notification-on'){button.disabled=true;try{await P.enable(db.connection,8);await notificationSettings()}catch(error){err(error);button.disabled=false}return}
+if(a==='notification-off'){await P.disable(db.connection);await notificationSettings();return}
+if(a==='notification-test'){try{await P.sendTest(db.connection);toast('נשלחה בקשה. ההתראה תגיע בעוד כדקה.')}catch(error){err(error)}return}
+if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);P.disable(db.connection).catch(()=>{});delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){
  if(!M.list(db,'transaction').length&&!M.list(db,'planned').length){toast('עדיין אין תנועות או תכנון לייצוא');return;}
