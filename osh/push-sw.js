@@ -57,22 +57,67 @@
   const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const b64 = text => { const bytes = new TextEncoder().encode(text); let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
 
-  // Writes a small intent file with the device-sealed GitHub token. The repository workflow applies it to the vault.
-  async function putIntent(saved, action, planId, fetchFn) {
+  async function tokenOf(saved) {
     if (!saved || !saved.deviceKey || !saved.tokenBox) throw Error('not configured');
-    const token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.tokenBox.iv) }, saved.deviceKey, unb64(saved.tokenBox.body)));
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.tokenBox.iv) }, saved.deviceKey, unb64(saved.tokenBox.body)));
+  }
+  const contents = (saved, path) => `https://api.github.com/repos/${saved.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const headers = token => ({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' });
+
+  // Fast path: read the encrypted vault with the account token, apply the tap with the app's own model code,
+  // and write it back with a SHA check. Takes a second or two instead of waiting for a repository workflow.
+  async function directApply(saved, action, planId, fetchFn, now) {
+    const core = root.OshCore;
+    if (!core) throw Error('core missing');
+    now = now || new Date();
+    const token = await tokenOf(saved), h = headers(token), base = `data/users/${saved.user}/`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const read = await fetchFn(contents(saved, base + 'osh-vault.json'), { headers: h });
+      if (!read.ok) throw Error('GitHub ' + read.status);
+      const file = await read.json();
+      if (!file.content) throw Error('vault too large');
+      const box = JSON.parse(new TextDecoder().decode(core.unb64(file.content.replace(/\s/g, ''))));
+      let encoded = box.repositoryKey;
+      if (!encoded) {
+        const keyFile = await fetchFn(contents(saved, base + 'osh-key.json'), { headers: h });
+        if (keyFile.ok) { const record = JSON.parse(new TextDecoder().decode(core.unb64((await keyFile.json()).content.replace(/\s/g, '')))); if (record.id === box.id) encoded = record.key; }
+      }
+      if (!encoded) throw Error('no key');
+      const session = await core.openRepositoryVault(box, encoded);
+      const result = core.applyIntent(session.data, { action, planId }, core.localParts(now).date);
+      if (result.status !== 'confirmed' && result.status !== 'skipped') return result;
+      const next = { ...box, payload: await core.seal(session.key, session.data), exportedAt: now.toISOString() };
+      const write = await fetchFn(contents(saved, base + 'osh-vault.json'), {
+        method: 'PUT', headers: h,
+        body: JSON.stringify({ message: 'Osh notification action', content: core.b64(new TextEncoder().encode(JSON.stringify(next))), sha: file.sha })
+      });
+      if (write.ok) return result;
+      if (write.status !== 409 && write.status !== 422) throw Error('GitHub ' + write.status);
+    }
+    throw Error('conflict');
+  }
+
+  // Slow path: write a small intent file; the repository workflow applies it to the vault.
+  async function putIntent(saved, action, planId, fetchFn) {
+    const token = await tokenOf(saved);
     const name = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.json`;
     const path = `data/users/${saved.user}/intents/${name}`;
-    const response = await fetchFn(`https://api.github.com/repos/${saved.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    const response = await fetchFn(contents(saved, path), {
       method: 'PUT',
-      headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
+      headers: headers(token),
       body: JSON.stringify({ message: 'Osh notification action', content: b64(JSON.stringify({ action, planId, requestedAt: new Date().toISOString() })) })
     });
     if (!response.ok) throw Error('GitHub ' + response.status);
   }
+  const realFetch = (url, init) => fetch(url, init);
   async function sendIntent(action, planId) {
-    return putIntent(await idb('readonly', store => store.get(KEY)), action, planId, (url, init) => fetch(url, init));
+    return putIntent(await idb('readonly', store => store.get(KEY)), action, planId, realFetch);
   }
+  async function actWith(saved, action, planId, fetchFn) {
+    try { return { result: await directApply(saved, action, planId, fetchFn) }; }
+    catch (error) { await putIntent(saved, action, planId, fetchFn); return { queued: true }; }
+  }
+  const act = async (action, planId) => actWith(await idb('readonly', store => store.get(KEY)), action, planId, realFetch);
 
   async function onPush(event) {
     let payload = null;
@@ -86,8 +131,12 @@
     if ((event.action === 'confirm' || event.action === 'skip') && data.planId) {
       const done = event.action === 'confirm' ? 'שולח אישור…' : 'שולח דילוג…';
       await root.registration.showNotification(done, { ...base, tag, silent: true, body: notification.body, data });
-      try { await sendIntent(event.action, data.planId); }
-      catch (e) {
+      try {
+        const outcome = await act(event.action, data.planId);
+        if (outcome.result) {
+          for (const spec of render({ kind: 'result', ...outcome.result, planId: data.planId })) await root.registration.showNotification(spec.title, { ...spec.options, tag: spec.tag });
+        }
+      } catch (e) {
         await root.registration.showNotification('לא נשלח. יש לפתוח את Osh', { ...base, tag, body: notification.body, data: { url: data.url } });
       }
       return;
@@ -98,7 +147,7 @@
     return root.clients.openWindow(url);
   }
 
-  root.OshPush = { render, sendIntent, putIntent };
+  root.OshPush = { render, sendIntent, putIntent, directApply, actWith, act };
   if (typeof root.addEventListener === 'function' && root.registration) {
     root.addEventListener('push', event => event.waitUntil(onPush(event)));
     root.addEventListener('notificationclick', event => event.waitUntil(onClick(event)));

@@ -623,3 +623,5 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
   --brand-fill: oklch(85% 0.084 83);
   --brand-hover: oklch(81% 0.084 83);
 }
+
+.form-actions + .form-actions { margin-top: 9px; }

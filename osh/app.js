@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.16.2';
-import * as V from './vault.js?v=1.16.2';
-import * as S from './sync.js?v=1.16.2';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.16.2';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.16.2';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.16.2';
-import {startUpdates} from './updates.js?v=1.16.2';
-import * as P from './push.js?v=1.16.2';
+import * as M from './model.js?v=1.17.0';
+import * as V from './vault.js?v=1.17.0';
+import * as S from './sync.js?v=1.17.0';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.0';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.0';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.0';
+import {startUpdates} from './updates.js?v=1.17.0';
+import * as P from './push.js?v=1.17.0';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -715,11 +715,13 @@ async function offerNotifications(){
  const state=await P.status(db.connection).catch(()=>null);
  if(!state?.supported||state.enabled||state.permission!=='default'||modal.open||!db)return;
  sheet('הפעלת התראות',`<p class="note">Osh יכול להזכיר לך בבוקר על פריטים שמתוכננים להיום ועל פריטים באיחור, ולאפשר לאשר או לדלג ישירות מההתראה, גם כשהאפליקציה סגורה.</p><div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}${action('notification-later','אחר כך','type="button"')}</div>`);
+ // The prompt opens by itself, so keep the automatic focus ring off the close button.
+ setTimeout(()=>{if(modal.open&&modal.contains(document.activeElement))document.activeElement.blur()},80);
 }
 async function notificationSettings(){
  const state=await P.status(db.connection),hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
  const blocked=state.permission==='denied';
- sheet('התראות',`<form><p class="note">Osh שולח תזכורת יומית לפריטים שמתוכננים להיום ולפריטים באיחור. אפשר לאשר או לדלג ישירות מההתראה. התראות מגיעות גם כשהאפליקציה סגורה, בדרך כלל בתוך כמה דקות מהשעה שנבחרה.</p>${blocked?'<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>':''}${state.enabled?`<label>שעת התזכורת<select name="hour">${hours}</select></label><div class="form-actions"><button class="primary" type="submit">שמירה</button></div><div class="list-actions">${action('notification-test','שליחת התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`:(blocked?'':`<div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}</div>`)}</form>`);
+ sheet('התראות',`<form><p class="note">Osh שולח תזכורת יומית לפריטים שמתוכננים להיום ולפריטים באיחור. אפשר לאשר או לדלג ישירות מההתראה. התראות מגיעות גם כשהאפליקציה סגורה, בדרך כלל בתוך כמה דקות מהשעה שנבחרה.</p>${blocked?'<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>':''}${state.enabled?`<label>שעת התזכורת<select name="hour">${hours}</select></label><div class="form-actions"><button class="primary" type="submit">שמירה</button></div><div class="form-actions">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`:(blocked?'':`<div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}</div>`)}</form>`);
  bindForm(async f=>{await P.setHour(db.connection,Number(f.get('hour')));toast('נשמר');close()});
 }
 async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
