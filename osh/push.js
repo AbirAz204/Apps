@@ -1,9 +1,9 @@
 // Device-side push setup. Inert until VAPID_PUBLIC is set and the user turns notifications on.
-import {github} from './sync.js?v=1.16.1';
-import {b64,unb64} from './vault.js?v=1.16.1';
+import {github} from './sync.js?v=1.16.2';
+import {b64,unb64} from './vault.js?v=1.16.2';
 
 // Public application server key. Empty keeps the whole feature hidden.
-export const VAPID_PUBLIC='';
+export const VAPID_PUBLIC='BP983-RdOHW6FfZnzKtsLqfiHHDJP0J4owkd1187rhMqFua5j0TWqHoY9_g8GDckE0mXdNu26bSuWx0BMdMK66E';
 const DB='osh-push',STORE='config',KEY='current';
 const userOf=connection=>connection?.path?.match(/^data\/users\/([^/]+)\//)?.[1]||'';
 export const supported=()=>typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof PushManager!=='undefined'&&typeof Notification!=='undefined';
