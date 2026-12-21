@@ -4117,7 +4117,7 @@
       'aria-label':'מפתח חיבור אישי',placeholder:'github_pat_…'});
     var error=h('p',{class:'editor-error',role:'alert'});
     var unsub=function(){};
-    function close(){if(busy)return;unsub();token.value='';overlay.remove();}
+    function close(){if(busy)return;unsub();token.value='';overlay.remove();maybePromptExpiryNotifications();}
     var closeButton=h('button',{class:'sheet-close',type:'button','aria-label':'סגירה',onclick:close},'✕');
     var connect=h('button',{class:'btn save',type:'button',onclick:function(){
       if(busy||!githubSync)return;
@@ -4167,9 +4167,44 @@
     document.body.appendChild(overlay);closeButton.focus();
   }
 
+  var expiryPromptShown=false;
+  function supportsExpiryNotifications(){
+    return !!(window.Notification&&'serviceWorker' in navigator&&window.PushManager);
+  }
+
+  function maybePromptExpiryNotifications(){
+    if(expiryPromptShown||!window.matchMedia('(max-width:1023px), (pointer:coarse)').matches||
+      !supportsExpiryNotifications()||Notification.permission!=='default'||
+      !githubSync||!githubSync.status().connected||document.querySelector('.overlay'))return;
+
+    expiryPromptShown=true;
+    var previousFocus=document.activeElement;
+    function close(){
+      overlay.remove();
+      if(previousFocus&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});
+    }
+    var later=h('button',{class:'btn cancel',type:'button',text:'אחר כך',onclick:close});
+    var enable=h('button',{class:'btn save',type:'button',text:'הפעלת התראות',onclick:function(){
+      close();
+      enableExpiryNotifications();
+    }});
+    var overlay=h('div',{class:'overlay center delete-confirm-overlay'},
+      h('section',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'התראות תפוגה'},
+        h('h2',{text:'התראות תפוגה'}),
+        h('p',{text:'לקבל התראה בטלפון ביום שבו תוקף מוצר מסתיים?'}),
+        h('div',{class:'actions'},later,enable)));
+    overlay.addEventListener('click',function(event){if(event.target===overlay)close();});
+    overlay.addEventListener('keydown',function(event){
+      if(event.key==='Escape'){event.stopPropagation();close();}
+      if(event.key==='Tab'){event.preventDefault();(document.activeElement===later?enable:later).focus();}
+    });
+    document.body.appendChild(overlay);
+    later.focus();
+  }
+
   async function enableExpiryNotifications(){
     if(!githubSync||!githubSync.status().connected){showToast('חברו תחילה את המכשיר לסנכרון כדי לקבל התראות גם כשהאפליקציה סגורה.');return;}
-    if(!window.Notification||!('serviceWorker' in navigator)||!window.PushManager){showToast('הדפדפן הזה אינו תומך בהתראות רקע.');return;}
+    if(!supportsExpiryNotifications()){showToast('הדפדפן הזה אינו תומך בהתראות רקע.');return;}
     try{
       var permission=await Notification.requestPermission();if(permission!=='granted'){showToast('לא ניתנה הרשאה להתראות.');return;}
       var reg=await navigator.serviceWorker.ready,key=window.CurrentUser.id()==='sigal'?window.HOMESTOCK_CONFIG.PUSH_PUBLIC_KEY_SIGAL:window.HOMESTOCK_CONFIG.PUSH_PUBLIC_KEY;
@@ -4297,6 +4332,7 @@
         } else {
           syncBoot(); // dormant unless already linked
         }
+        maybePromptExpiryNotifications();
       });
   }
 
