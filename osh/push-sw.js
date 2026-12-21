@@ -38,7 +38,8 @@
         data: { planId: item.id, url: SCOPE_URL() }
       }
     }));
-    specs.push({ title: 'Osh · ' + parts.join(' · '), tag: 'osh-summary', options: { ...base, body: lines.join('\n'), data: { url: SCOPE_URL() } } });
+    // With three items or fewer every item already has its own notification; a summary would just repeat them.
+    if (total > specs.length) specs.push({ title: 'Osh · ' + parts.join(' · '), tag: 'osh-summary', options: { ...base, body: lines.join('\n'), data: { url: SCOPE_URL() } } });
     return specs;
   }
 
