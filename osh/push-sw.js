@@ -5,7 +5,7 @@
   const SCOPE_URL = () => (root.registration && root.registration.scope) || './';
   const amount = minor => new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format((Number(minor) || 0) / 100);
   const line = item => `${item.overdue ? 'באיחור · ' : ''}${TYPES[item.type] || ''} · ${item.name} · ${amount(item.amount)}`;
-  const base = { lang: 'he', dir: 'rtl', icon: './icon-192.png', badge: './icon-192.png' };
+  const base = { lang: 'he', dir: 'rtl', icon: './icon-192.png', badge: './badge-96.png' };
 
   // Pure: turns a push payload into notification specs. Always returns at least one.
   function render(payload) {
