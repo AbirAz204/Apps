@@ -1,7 +1,7 @@
-importScripts('./push-core.js?v=1.17.5','./push-sw.js?v=1.17.5');
+importScripts('./push-core.js?v=1.17.6','./push-sw.js?v=1.17.6');
 const CACHE_PREFIX='apps-osh-';
-const CACHE=CACHE_PREFIX+'1.17.5';
-const FILES=["./","./amounts.js","./amounts.js?v=1.17.5","./app.js","./app.js?v=1.17.5","./apple-touch-icon.png","./apple-touch-icon.png?v=1.17.5","./badge-96.png","./badge-96.png?v=1.17.5","./defaults.js","./defaults.js?v=1.17.5","./icon-192.png","./icon-192.png?v=1.17.5","./icon-512.png","./icon-512.png?v=1.17.5","./icon.svg","./icon.svg?v=1.17.5","./index.html","./logo.svg","./logo.svg?v=1.17.5","./manifest.webmanifest","./model.js","./model.js?v=1.17.5","./push-core.js","./push-core.js?v=1.17.5","./push-sw.js","./push-sw.js?v=1.17.5","./push.js","./push.js?v=1.17.5","./session.js","./session.js?v=1.17.5","./styles.css","./styles.css?v=1.17.5","./sync.js","./sync.js?v=1.17.5","./updates.js","./updates.js?v=1.17.5","./vault.js","./vault.js?v=1.17.5","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
+const CACHE=CACHE_PREFIX+'1.17.6';
+const FILES=["./","./amounts.js","./amounts.js?v=1.17.6","./app.js","./app.js?v=1.17.6","./apple-touch-icon.png","./apple-touch-icon.png?v=1.17.6","./badge-96.png","./badge-96.png?v=1.17.6","./defaults.js","./defaults.js?v=1.17.6","./icon-192.png","./icon-192.png?v=1.17.6","./icon-512.png","./icon-512.png?v=1.17.6","./icon.svg","./icon.svg?v=1.17.6","./index.html","./logo.svg","./logo.svg?v=1.17.6","./manifest.webmanifest","./model.js","./model.js?v=1.17.6","./push-core.js","./push-core.js?v=1.17.6","./push-sw.js","./push-sw.js?v=1.17.6","./push.js","./push.js?v=1.17.6","./session.js","./session.js?v=1.17.6","./styles.css","./styles.css?v=1.17.6","./sync.js","./sync.js?v=1.17.6","./updates.js","./updates.js?v=1.17.6","./vault.js","./vault.js?v=1.17.6","./fonts/OFL.txt","./fonts/heebo-medium.ttf","./fonts/heebo.ttf"];
 self.addEventListener('install',event=>{
  // Take over right away so push handlers are never left on an old worker waiting for the app to apply the update.
  self.skipWaiting();
