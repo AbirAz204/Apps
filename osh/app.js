@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.6';
-import * as V from './vault.js?v=1.17.6';
-import * as S from './sync.js?v=1.17.6';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.6';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.6';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.6';
-import {startUpdates} from './updates.js?v=1.17.6';
-import * as P from './push.js?v=1.17.6';
+import * as M from './model.js?v=1.17.7';
+import * as V from './vault.js?v=1.17.7';
+import * as S from './sync.js?v=1.17.7';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.7';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.7';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.7';
+import {startUpdates} from './updates.js?v=1.17.7';
+import * as P from './push.js?v=1.17.7';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -252,7 +252,7 @@ function overview(t,planned){
  const currentMonth=month===homeDate.slice(0,7);
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--home">${monthlyPie(t)}${stats(t,planned)}</div>${balanceCards()}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div><div class="home-grid">${stats(t,planned)}${balanceCards()}</div>${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
