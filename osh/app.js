@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.7';
-import * as V from './vault.js?v=1.17.7';
-import * as S from './sync.js?v=1.17.7';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.7';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.7';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.7';
-import {startUpdates} from './updates.js?v=1.17.7';
-import * as P from './push.js?v=1.17.7';
+import * as M from './model.js?v=1.17.8';
+import * as V from './vault.js?v=1.17.8';
+import * as S from './sync.js?v=1.17.8';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.8';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.8';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.8';
+import {startUpdates} from './updates.js?v=1.17.8';
+import * as P from './push.js?v=1.17.8';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -156,7 +156,7 @@ function monthlyPie(t){
 function stats(t,values){
  return `<div class="stats stats--comparison">${['income','expenses','savings'].map(type=>{
   return `<div class="stat"><strong class="stat-title" data-type="${type}">${labels[type]}</strong><div class="stat-column is-planned"><b class="num">${money(values[type])}</b></div><div class="stat-column is-actual"><b class="num ${type}">${money(t[type])}</b></div></div>`;
- }).join('')}<div class="stat monthly-remainder"><strong class="stat-title">יתרה</strong>
+ }).join('')}<div class="stat monthly-remainder"><strong class="stat-title">יתרה חודשית</strong>
   
   <div class="stat-column is-planned"><b class="num balance-neutral">${money(values.remain)}</b></div>
   <div class="stat-column is-actual"><b class="num ${color(t.remain)}">${money(t.remain)}</b></div>
