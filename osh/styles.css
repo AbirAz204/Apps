@@ -382,6 +382,7 @@ input[data-amount-input], input[data-numeric-caret] { text-align: right; }
   text-align: center;
 }
 .monthly-figures .stats--comparison .stat-column > span { justify-content: center; }
+.stats--comparison .stat-pair { grid-column: 1 / -1; display: block; text-align: center; color: var(--muted-text); font-size: var(--type-meta); margin-bottom: 3px; }
 .stats--comparison .stat-title { grid-column: 1 / -1; font-size: var(--type-meta); font-weight: 500; color: var(--muted-text); text-align: center; margin-bottom: 3px; }
 .stats--comparison .stat-title[data-type="income"] { color: var(--income-ink); }
 .stats--comparison .stat-title[data-type="expenses"] { color: var(--expenses-ink); }
@@ -566,8 +567,9 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
   content: "-";
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: calc(50% + 9px);
-  transform: translate(50%, -50%);
+  inset-block-start: auto;
+  inset-block-end: 9px;
+  transform: translate(50%, 0);
   color: var(--muted-ink);
   font: 500 13px/1 var(--app-font);
   pointer-events: none;
