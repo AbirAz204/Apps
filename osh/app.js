@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.3';
-import * as V from './vault.js?v=1.17.3';
-import * as S from './sync.js?v=1.17.3';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.3';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.3';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.3';
-import {startUpdates} from './updates.js?v=1.17.3';
-import * as P from './push.js?v=1.17.3';
+import * as M from './model.js?v=1.17.4';
+import * as V from './vault.js?v=1.17.4';
+import * as S from './sync.js?v=1.17.4';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.4';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.4';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.4';
+import {startUpdates} from './updates.js?v=1.17.4';
+import * as P from './push.js?v=1.17.4';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -155,10 +155,9 @@ function monthlyPie(t){
 }
 function stats(t,values){
  return `<div class="stats stats--comparison">${['income','expenses','savings'].map(type=>{
-  const actual=`<b class="num ${type}">${money(t[type])}</b><span>${labels[type]}</span>`;
-  return `<div class="stat"><div class="stat-column">${actual}</div><div class="stat-column"><b class="num">${money(values[type])}</b><span>מתוכנן</span></div></div>`;
- }).join('')}<div class="stat monthly-remainder">
-  <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>יתרה</span></div>
+  return `<div class="stat"><strong class="stat-title" data-type="${type}">${labels[type]}</strong><div class="stat-column"><b class="num ${type}">${money(t[type])}</b><span>בפועל</span></div><div class="stat-column"><b class="num">${money(values[type])}</b><span>מתוכנן</span></div></div>`;
+ }).join('')}<div class="stat monthly-remainder"><strong class="stat-title">יתרה</strong>
+  <div class="stat-column"><b class="num ${color(t.remain)}">${money(t.remain)}</b><span>בפועל</span></div>
   <div class="stat-column"><b class="num balance-neutral">${money(values.remain)}</b><span>מתוכנן</span></div>
  </div></div>`;
 }
