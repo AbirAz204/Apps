@@ -517,3 +517,22 @@ body :is(.sheet-close,.editor-delete,.stock-delete,.shopping-remove,.expense-rem
  .home-overview .home-mobile-brand{display:flex;margin-block-end:4px}
  .home-mobile-brand .brand-mark{inline-size:32px;block-size:32px}
 }
+
+/* Connection screen follows Osh's centered, simple sign-in layout. */
+#root:has(>.hs-login){min-height:100dvh;display:grid;place-items:center;padding:32px 24px;background:#f7f7f3}
+.hs-login{box-sizing:border-box;width:min(100%,460px);padding:40px;background:#fff;border:1px solid #e0e0d7;border-radius:24px;display:flex;flex-direction:column;gap:22px;color:#303030}
+.hs-login-brand{display:flex;justify-content:center;align-items:center;gap:9px;font-size:31px;line-height:1;letter-spacing:-1px}
+.hs-login-brand img{width:42px;height:42px}
+.hs-login h1{text-align:center;font-size:24px;margin:0}
+.hs-login form{width:100%;min-width:0}
+.hs-login form>label:not(.hs-login-confirm){display:flex;flex-direction:column;gap:7px;margin:13px 0}
+.hs-login input:not([type=checkbox]){box-sizing:border-box;width:100%;min-height:46px;border:1px solid #d5d5cc;border-radius:10px;padding:10px 12px;background:#fff;font-size:16px}
+.hs-login .hs-login-confirm{display:flex;align-items:flex-start;gap:8px;margin:16px 0;font-size:14px;line-height:1.5}
+.hs-login-confirm input{flex:none;width:20px;height:20px;accent-color:#303030}
+.hs-login button{width:100%;min-height:44px;padding:8px 13px;border:1px solid #d8d8d2;border-radius:11px;background:#fff;color:#303030;cursor:pointer}
+.hs-login button.hs-login-primary{background:#303030;color:#fff;border-color:#303030}
+.hs-login button:disabled{opacity:.5}
+.hs-login-guest{display:grid;gap:5px;margin-top:14px;text-align:center}
+.hs-login-guest small{color:#666;line-height:1.5}
+.hs-login-error:not(:empty){color:#9a302d;background:#fff0ef;padding:10px 12px;border-radius:9px;margin:10px 0}
+@media(max-width:520px){#root:has(>.hs-login){padding:24px 20px;background:#fff}.hs-login{border:0;border-radius:0;padding:20px 4px;gap:20px}}

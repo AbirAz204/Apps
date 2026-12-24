@@ -4276,6 +4276,44 @@
     page.appendChild(content);prepareWorkspace();mountWorkspace(page);
   }
 
+  // The household remains fixed; the name is a guard against connecting a
+  // different household, not a separate account or a security boundary.
+  var showingConnectionLogin=false;
+  function showConnectionLogin(continueToApp) {
+    showingConnectionLogin=true;
+    var root=document.getElementById('root');
+    var user=h('input',{name:'username',dir:'ltr',autocomplete:'username',required:true});
+    var token=h('input',{name:'token',type:'password',dir:'ltr',autocomplete:'off',spellcheck:'false',required:true});
+    var confirm=h('input',{type:'checkbox',required:true});
+    var error=h('p',{class:'hs-login-error',role:'alert'});
+    var submit=h('button',{class:'hs-login-primary',type:'submit'},'כניסה');
+    var guest=h('button',{type:'button'},'המשך במכשיר בלבד');
+    var form=h('form',{},
+      h('label',{},'שם משתמש',user),
+      h('label',{},'אסימון GitHub (API key)',token),
+      h('label',{class:'hs-login-confirm'},confirm,' חיבור למלאי של אבירז. הנתונים מהגרסה הישנה לא יועלו.'),
+      error,submit,
+      h('div',{class:'hs-login-guest'},guest,h('small',{},'אפשר להמשיך עם הנתונים השמורים במכשיר ולחבר סנכרון בהמשך.')));
+    var card=h('main',{class:'hs-login'},
+      h('div',{class:'hs-login-brand',dir:'ltr'},h('img',{src:'./icons/icon-192.png',alt:''}),h('span',{},'HomeStock')),
+      h('h1',{},'כניסה ל־HomeStock'),form);
+    root.replaceChildren(card);
+    function proceed(){showingConnectionLogin=false;token.value='';continueToApp();}
+    guest.addEventListener('click',proceed);
+    form.addEventListener('submit',function(event){
+      event.preventDefault();
+      if(submit.disabled)return;
+      if(user.value.trim().toLowerCase()!=='aviraz'){
+        error.textContent='שם המשתמש למלאי הזה הוא aviraz.';return;
+      }
+      error.textContent='';submit.disabled=true;guest.disabled=true;submit.textContent='מתחבר ל־GitHub…';
+      githubSync.connect(token.value,confirm.checked,true).then(proceed).catch(function(e){
+        error.textContent=e.message==='token-format'?'הדביקו מפתח אישי מוגבל שמתחיל ב־github_pat_.':e.message==='public'?'מאגר הנתונים חייב להיות פרטי.':'החיבור לא הושלם. בדקו את המפתח ואת הרשאות הגישה למאגר.';
+        submit.disabled=false;guest.disabled=false;submit.textContent='כניסה';
+      });
+    });
+  }
+
   // ---- Auth / boot ----
   function enterApp() {
     var uid = window.CurrentUser.id();
@@ -4301,6 +4339,7 @@
       })
       .then(function () { return startGitHubSync(); })
       .then(function () {
+        function finishEntering() {
         recomputeShortfall();
         currentView=routeView();
         try{history.replaceState({view:currentView,scrollY:0},'','#/'+currentView);}catch(error){}
@@ -4319,6 +4358,9 @@
           syncBoot(); // dormant unless already linked
         }
         maybePromptExpiryNotifications();
+        }
+        if(githubSync && !githubSyncError && !githubSync.status().connected) showConnectionLogin(finishEntering);
+        else finishEntering();
       });
   }
 
@@ -4330,7 +4372,7 @@
     if (typeof window.matchMedia !== 'function') return;
     mqWide = window.matchMedia('(min-width: ' + BREAKPOINT + 'px)');
     var onChange = function () {
-      if (window.CurrentUser && window.CurrentUser.id()) renderCurrentView();
+      if (!showingConnectionLogin && window.CurrentUser && window.CurrentUser.id()) renderCurrentView();
     };
     if (mqWide.addEventListener) mqWide.addEventListener('change', onChange);
     else if (mqWide.addListener) mqWide.addListener(onChange); // older Safari

@@ -5,7 +5,7 @@
 
   // Fallback shown before the SW reports its authoritative VERSION.
   // Keep in sync with sw.js on deploy; the SW value overrides this at runtime.
-  var FALLBACK_VERSION = 'v4.5.74';
+  var FALLBACK_VERSION = 'v4.5.75';
   window.APP_VERSION = FALLBACK_VERSION;
 
   function setVersion(v) {
