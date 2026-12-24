@@ -1,13 +1,14 @@
-import * as M from './model.js?v=1.17.10';
-import * as V from './vault.js?v=1.17.10';
-import * as S from './sync.js?v=1.17.10';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.10';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.10';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.10';
-import {startUpdates} from './updates.js?v=1.17.10';
-import * as P from './push.js?v=1.17.10';
+import * as M from './model.js?v=1.17.11';
+import * as V from './vault.js?v=1.17.11';
+import * as S from './sync.js?v=1.17.11';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.11';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.11';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.11';
+import {startUpdates} from './updates.js?v=1.17.11';
+import * as P from './push.js?v=1.17.11';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
+let expenseOrder='date';
 // Scroll belongs to the page and month that are currently rendered, not the
 // destination selected by a navigation click. Keep only offsets in this tab.
 const scrollPositions=new Map();let scrollWriteTimer;
@@ -302,6 +303,20 @@ function upcomingActivityPlans(type,cutoff){
  }
  return later;
 }
+function expenseTransactions(items){
+ const controls=`<div class="tabs expense-order" role="group" aria-label="הצגת תנועות הוצאות">${[['date','לפי תאריך'],['category','לפי קטגוריה']].map(([order,label])=>action('expense-order',label,`type="button" data-order="${order}" aria-pressed="${expenseOrder===order}"`,expenseOrder===order?'selected':'')).join('')}</div>`;
+ if(!items.length)return controls+empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.');
+ if(expenseOrder==='date')return controls+items.map(transactionRow).join('');
+ const groups=new Map();
+ for(const item of items){
+  const category=db.entities[item.category];
+  const name=category?.kind==='category'&&category.name?category.name:'ללא קטגוריה';
+  const id=category?.kind==='category'?category.id:'';
+  if(!groups.has(id))groups.set(id,{name,items:[]});
+  groups.get(id).items.push(item);
+ }
+ return controls+[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'he')).map(group=>`<section class="expense-category"><h4>${esc(group.name)}</h4>${group.items.map(transactionRow).join('')}</section>`).join('');
+}
 function activity(type,t,planned){
  const items=M.transactions(db,month).filter(x=>x.type===type).sort(M.compareActualRecords);
  const plans=M.list(db,'planned').filter(p=>p.type===type&&p.month===month).sort(M.comparePlannedRecords);
@@ -317,7 +332,7 @@ function activity(type,t,planned){
  return heading(labels[type])+`<div class="summary"><div><strong class="num ${type}">${money(t[type])}</strong><small>בפועל החודש</small></div><div><p class="num">${money(planned[type])}</p><small>מתוכנן</small></div></div>`+
   (type==='expenses'?expenseGroupSummary():'')+
   '<div class="section-head section-divider"><h3>תנועות החודש</h3></div>'+
-  (items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
+  (type==='expenses'?expenseTransactions(items):items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
   overdueSection(dates.overdue,'activity-overdue','באיחור')+
   activitySection('היום',dates.today)+
   activitySection('עתידי',[...dates.future,...upcomingActivityPlans(type,month>today.slice(0,7)?month:today.slice(0,7))].sort(M.comparePlannedRecords))+
@@ -736,6 +751,7 @@ if(a==='navigate'){
  if(event.detail===0)root.querySelector('.nav [aria-current="page"]').focus({preventScroll:true});
 }
 if(a==='new-transaction')await transactionForm(null,type);
+if(a==='expense-order'&&['date','category'].includes(button.dataset.order)){expenseOrder=button.dataset.order;render();root.querySelector(`[data-action="expense-order"][data-order="${expenseOrder}"]`)?.focus({preventScroll:true})}
 if(a==='transaction')await transactionForm(id);
 if(a==='change-add-type'){
  const form=button.form,state=quickDrafts.get(form);
