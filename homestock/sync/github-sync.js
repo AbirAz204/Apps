@@ -104,7 +104,15 @@
       if(root.navigator && root.navigator.locks)return root.navigator.locks.request('homestock-github:'+namespace,fn);
       return fn();
     });chain=p.catch(function(){});return p;}
-    async function readMeta(){meta=await store.get(key)||{doc:empty(),observed:{items:[],shopping:[],monthly:{}}};}
+    async function readMeta(){
+      meta=await store.get(key);
+      // The previous build on this origin may have queued edits while offline.
+      // Read only the matching profile's local revisions, never its credentials.
+      if(!meta && household && owner==='AbirAz204' && repo==='HomeStock-priv'){
+        meta=await store.get('state:consolidated-v1:amordechai-dn/HomeStock-priv:'+household+':'+uid);
+      }
+      if(!meta)meta={doc:empty(),observed:{items:[],shopping:[],monthly:{}}};
+    }
     async function snapshot(){var data=await Promise.all([db.getAll(),db.getAllShopping(),db.getAllBarcodes()]);return {items:data[0],shopping:data[1],barcodes:data[2],profile:options.getProfile?[Object.assign({id:"household"},options.getProfile())]:[],monthly:db.getMonthlyLog()};}
     async function captureNow(){capture(meta,await snapshot(),device);await store.set(key,meta);}
     async function api(path,token,method,body,raw){
