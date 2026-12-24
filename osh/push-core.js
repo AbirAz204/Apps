@@ -94,7 +94,7 @@ function isFoodCategory(category){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.11';
+const VERSION='1.17.12';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
