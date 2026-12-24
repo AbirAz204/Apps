@@ -1,7 +1,8 @@
-import {bindInputUpdates} from './input-updates.js?v=1.28.7';
-import {mountPortfolio} from './portfolio.js?v=1.28.7';
-import {getFieldHelp,getResultHelp,getHelpSource} from './help-content.js?v=1.28.7';
-import {money,invest,freedom,loan,mortgage,goalPlan} from './finance.js?v=1.28.7';
+import {createBackup,parseBackup,restoreBackup} from './backup.js?v=1.28.8';
+import {bindInputUpdates} from './input-updates.js?v=1.28.8';
+import {mountPortfolio} from './portfolio.js?v=1.28.8';
+import {getFieldHelp,getResultHelp,getHelpSource} from './help-content.js?v=1.28.8';
+import {money,invest,freedom,loan,mortgage,goalPlan} from './finance.js?v=1.28.8';
 const icons={compound:'↗',freedom:'☀',goal:'⚑',property:'⌂',loan:'⇄',portfolio:'<svg class="portfolio-page-mark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 5a18 18 0 1 0 18 18H22Z"/><path d="M28 4v13h13A17 17 0 0 0 28 4Z" fill="currentColor" fill-opacity=".16"/><path d="m10 32 7-7 5 5 9-5"/></svg>'};
 const tools={portfolio:{title:'תיק השקעות',short:'תיק השקעות',desc:'בונים תיק, מבינים את החלוקה והעלויות.'},compound:{title:'ריבית דריבית',short:'ריבית דריבית',desc:'צמיחת חיסכון לאורך זמן.',initial:0,monthly:2000,years:10,rate:8,assetFee:.7,depositFee:0,feesEnabled:false,tax:25},freedom:{title:'חופש כלכלי',short:'חופש כלכלי',desc:'הון נדרש להכנסה חודשית.',age:22,targetAge:55,initial:0,monthly:0,income:10000,withdrawal:3.5,rate:8,assetFee:.7,depositFee:0,feesEnabled:false,tax:25},goal:{title:'יעד כספי',short:'יעד כספי',desc:'כמה צריך לחסוך בכל חודש כדי להגיע ליעד?',target:100000,years:3,initial:0,rate:4,inflation:1.6,tax:25,taxEnabled:true,goalModel:'cash-v2'},property:{title:'נדל״ן ומשכנתא',short:'נדל״ן ומשכנתא',desc:'הון עצמי, תשלומים ומשכנתא.',price:2000000,buyer:'single',equity:500000,costs:0,upfront:20,delivery:3,linkShare:0,buildIndex:2,years:25,mix:'thirds',fixedShare:34,indexShare:33,fixed:4.89,indexed:3.54,prime:4.75,spread:0,inflation:2,income:20000,obligations:0,bridge:0,bridgeRate:6,subsidy:0,saving:2000,savingRate:8,assetFee:.7,depositFee:0,feesEnabled:false,tax:25,stress:0},loan:{title:'מחשבון הלוואות',short:'החזר הלוואה',desc:'החזר חודשי ועלות הריבית.',amount:50000,years:3,rate:8,rateType:'nominal',method:'spitzer',variable:'no',reset:12,change:0,setup:0,monthlyFee:0}};
 const toolOrder=['compound','freedom','portfolio','goal','property','loan'];
@@ -385,6 +386,26 @@ function closeSavedDialog(){
  return dialogClosing;
 }
 
+function downloadBackup(){
+ try{
+  const data=JSON.stringify(createBackup(localStorage,runningVersion),null,2);
+  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='MMP-backup.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(error){toast(error.message);}
+}
+async function importBackup(file){
+ if(!file)return;
+ try{
+  if(file.size>5*1024*1024)throw Error('הקובץ גדול מדי.');
+  const backup=parseBackup(await file.text());
+  const data=backup.data;
+  const summary=`נמצאו ${data['monpeak-saved']?.length||0} תרחישים, טיוטת תיק: ${data['monpeak-portfolio-draft']?'כן':'לא'}, חלופת תיק: ${data['monpeak-portfolio-comparison']?'כן':'לא'}. הקובץ אינו מוצפן. השחזור יחליף את הנתונים במכשיר זה. מומלץ לייצא תחילה גיבוי של המצב הנוכחי. להמשיך?`;
+  if(!confirm(summary))return;
+  restoreBackup(localStorage,backup);
+  location.reload();
+ }catch(error){toast(error.message);}
+}
 function showSaved(){$('#savedList').innerHTML=saved.length?saved.map(s=>`<article class="saved-item"><div><strong>${esc(s.tool==='portfolio'?(s.name||'תיק השקעות'):(tools[s.tool]?.short||'תרחיש'))}</strong><small>${esc(s.date)}</small></div><button class="quiet" data-load="${s.id}">פתיחה</button><button class="quiet" data-compare="${s.id}" ${s.tool!==active?'disabled':''}>השוואה</button><button class="text-button" data-delete="${s.id}">מחיקה</button></article>`).join(''):'<p>אין תרחישים שמורים.</p>';document.querySelectorAll('[data-load]').forEach(b=>b.onclick=async()=>{const s=saved.find(s=>s.id===Number(b.dataset.load));states[s.tool]={...s.data};await closeSavedDialog();if(location.hash===`#${s.tool}`)navigate({scroll:false});else location.hash=s.tool;});document.querySelectorAll('[data-compare]').forEach(b=>b.onclick=async()=>{const candidate=saved.find(s=>s.id===Number(b.dataset.compare));await closeSavedDialog();if(candidate.tool==='portfolio'){portfolioController?.compareWith(candidate.data);return;}comparison=candidate;calculate();});document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{saved=saved.filter(s=>s.id!==Number(b.dataset.delete));persist();showSaved();});openSavedDialog();}
 
 // Reload a published release only after its HTML is available; keep in-progress work per tab.
@@ -481,4 +502,6 @@ function startAutoUpdates(){
  check();
 }
 
+$('#backupExport').onclick=downloadBackup;
+$('#backupImport').onchange=event=>{const input=event.currentTarget;importBackup(input.files[0]);input.value='';};
 $('.skip').onclick=e=>{e.preventDefault();$('#main').focus();$('#main').scrollIntoView();};$('#savedToggle').onclick=showSaved;$('#closeSaved').onclick=closeSavedDialog;$('#savedDialog').addEventListener('cancel',e=>{e.preventDefault();closeSavedDialog();});$('#savedDialog').addEventListener('click',e=>{const rect=e.currentTarget.getBoundingClientRect();if(e.target===e.currentTarget&&(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom))closeSavedDialog();});$('#saveCount').textContent=saved.length;window.addEventListener('hashchange',()=>navigate());render();startAutoUpdates();
