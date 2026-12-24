@@ -231,13 +231,13 @@
   function seed() {
     var pinned = null;
     try { pinned = localStorage.getItem('homestock.singleUser'); } catch (e) {}
-    var rec = UserRepository.getById(ActiveUserManager.get()) ||
-      (pinned && UserRepository.getById(pinned)) ||
-      UserRepository.getById('aviraz') || UserRepository.all()[0];
+    // Keep the original household's storage ID. Never adopt the secondary
+    // profile or an arbitrary sibling, even if it was active on last launch.
+    var rec = (pinned && pinned !== 'sigal' && UserRepository.getById(pinned)) ||
+      UserRepository.getById('aviraz');
     if (!rec) rec = UserRepository.create({
       id: 'aviraz', username: 'aviraz', displayName: 'הבית שלי', lang: 'he'
     });
-    if(!UserRepository.getById('sigal'))UserRepository.create({id:'sigal',username:'sigal',displayName:'סיגל',lang:'he'});
     rec = UserRepository.update(rec.id, { lang: 'he' });
     try { if(rec.id!=='sigal')localStorage.setItem('homestock.singleUser', rec.id); } catch (e) {}
     ActiveUserManager.set(rec.id);
@@ -254,7 +254,6 @@
       });
     },
 
-    rememberSelection:function(id){if(!UserRepository.getById(id))return false;ActiveUserManager.set(id);try{localStorage.setItem('homestock.profileChosen','1');}catch(e){}return true;},
 
     listUsers: function () {
       return UserRepository.all().map(sanitize);
@@ -267,6 +266,7 @@
     // Enter a profile immediately (no password). Returns the sanitized user or
     // null if the id no longer exists.
     selectUser: function (id) {
+      if (id === 'sigal') return null;
       var rec = UserRepository.getById(id);
       if (!rec) return null;
       ActiveUserManager.set(rec.id);
@@ -319,7 +319,7 @@
     // stored profile no longer exists, falls back to the picker.
     restore: function () {
       var id = ActiveUserManager.get();
-      if (!id) return 'none';
+      if (!id || id === 'sigal') return 'none';
       var rec = UserRepository.getById(id);
       if (!rec) {
         ActiveUserManager.clear();

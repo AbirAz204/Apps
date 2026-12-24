@@ -4233,20 +4233,6 @@
     }catch(error){showToast('לא ניתן לבטל את הרישום כרגע. אפשר לחסום התראות בהרשאות הדפדפן.');}
   }
 
-  function openProfilePicker(){
-    var page=h('main',{class:'profile-picker'},h('h1',{text:'מי משתמש באפליקציה?'}));
-    var all=window.Auth.listUsers(),primary;
-    try{primary=window.Auth.getUser(localStorage.getItem('homestock.singleUser'));}catch(error){}
-    primary=primary&&primary.id!=='sigal'?primary:window.Auth.getUser('aviraz')||all.find(function(user){return user.id!=='sigal';});
-    [[primary&&primary.id,'אבירז'],['sigal','סיגל']].forEach(function(choice){if(!choice[0])return;
-      page.appendChild(h('button',{type:'button',class:'profile-pick',text:choice[1],onclick:function(){
-        if(githubSync)githubSync.stop();
-        window.Auth.rememberSelection(choice[0]);window.location.reload();
-      }}));
-    });
-    if(!root)root=document.getElementById('root');root.replaceChildren(page);
-  }
-
   function openSettings() {
     currentView='settings';pageAddress('settings');
     var cu=window.CurrentUser;
@@ -4256,7 +4242,7 @@
     var profile=h('section',{class:'settings-section settings-profile-section','aria-label':'הפרופיל שלי'},
       h('h2',{class:'sr-only',text:'המשתמש שלי'}));
     profile.appendChild(h('div',{class:'settings-profile-line'},avatarEl('lg'),
-      h('strong',{dir:'auto',text:cu?cu.displayName():''}),h('button',{type:'button',class:'btn ghost settings-switch-user',text:'החלפת משתמש',onclick:openProfilePicker})));
+      h('strong',{dir:'auto',text:cu?cu.displayName():''})));
     var devices=h('section',{class:'settings-section settings-devices-section','aria-label':'המכשירים שלי'},
       h('h2',{text:'סנכרון'}),
       h('button',{type:'button',class:'btn ghost',text:'ניהול',onclick:openGitHubConnection}));
@@ -4365,7 +4351,7 @@
   }
   function start() {
     watchPageTransitions();
-    window.I18N.init(); // shared language for the picker
+    window.I18N.init();
     watchBreakpoint();
     document.addEventListener('keydown',function(e){
       if(e.key!=='/'||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('.overlay'))return;
@@ -4381,8 +4367,6 @@
         return consolidatedHousehold()||window.CurrentUser.id()==='sigal'?Promise.resolve(false):window.PantryDB.migrateLegacyInto(window.CurrentUser.id());
       })
       .then(function () {
-        var chosen=false;try{chosen=localStorage.getItem('homestock.profileChosen')==='1';}catch(error){}
-        if(!chosen){openProfilePicker();return;}
         return enterApp();
       })
       .catch(function (err) {
