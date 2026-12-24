@@ -28,41 +28,14 @@
   <section class="trip-section trip-route page-summary" aria-labelledby="route-heading">
     <div class="section-heading"><h2 id="route-heading">המסלול שבחרנו</h2></div>
     <ol id="trip-stays" class="trip-stays">
-      <li><strong>מילאנו</strong><span id="stay-milan">טרם נקבעו לילות</span></li>
-      <li><strong>אגם קומו</strong><span id="stay-como">טרם נקבעו לילות</span></li>
-      <li><strong>רומא</strong><span id="stay-rome">טרם נקבעו לילות</span></li>
+      <li><strong>מילאנו</strong><span id="stay-milan">4 לילות</span></li>
+      <li><strong>אגם קומו</strong><span id="stay-como">2 לילות</span></li>
+      <li><strong>רומא</strong><span id="stay-rome">4 לילות</span></li>
     </ol>
-    <details class="stay-editor"><summary>עריכת חלוקת הלילות</summary>
-      <form id="stay-form">
-        <label>מילאנו <input type="number" name="milan" min="0" max="30" required></label>
-        <label>אגם קומו <input type="number" name="como" min="0" max="30" required></label>
-        <label>רומא <input type="number" name="rome" min="0" max="30" required></label>
-        <button type="submit">שמירת החלוקה</button>
-        <p id="stay-message" role="status"></p>
-      </form>
-    </details>
   </section>
   <section class="trip-section booked-spotlight" aria-labelledby="home-flight-heading">
     <div class="booking-topline"><div><h2 id="home-flight-heading">טיסות</h2></div><a class="booking-link" href="flights/">לפרטי הטיסות</a></div>
-    <p id="booked-overview" class="booking-empty">טרם הוזנו טיסות שהוזמנו</p>
-    <div id="home-flight-details" hidden>
-      <div class="flight-legs">
-        <div class="flight-leg"><span>הלוך</span><strong id="home-out-route"></strong><bdi id="home-out-info" dir="ltr"></bdi></div>
-        <div class="flight-leg"><span>חזור</span><strong id="home-in-route"></strong><bdi id="home-in-info" dir="ltr"></bdi></div>
-      </div>
-      <div class="flight-total"><span>מחיר לזוג</span><strong><bdi id="home-flight-price" dir="ltr"></bdi></strong></div>
-    </div>
-  </section>
-  <section class="trip-section trip-budget" aria-labelledby="budget-heading">
-    <div class="section-heading"><h2 id="budget-heading">השוואת עבר: טיסות ומלונות לזוג</h2></div>
-    <p class="budget-intro">המסלול שנבדק בעבר: מילאנו, אגם קומו וונציה, בין 1 ל־8 ביוני 2027. זהו מסלול שונה מהתכנון הנוכחי לרומא.</p>
-    <dl class="budget-details" id="budget-details" aria-live="polite">
-      <div><dt>המלונות הזולים שנבדקו</dt><dd id="budget-hotels">—</dd></div>
-      <div><dt>טיסות אל על עם מזוודה</dt><dd id="budget-flight">—</dd></div>
-      <div class="budget-total"><dt>סך הכול לזוג בבדיקה</dt><dd id="budget-total">—</dd></div>
-    </dl>
-    <p class="budget-note" id="budget-note">טוען את נתוני ההשוואה ההיסטורית…</p>
-    <p><a href="hotels/">לבדיקות המלונות</a> · <a href="flights/">לבדיקות הטיסות</a></p>
+    <p class="booking-empty">פרטי הטיסות יעודכנו בהמשך.</p>
   </section>
   <section class="trip-section overview" aria-label="מלונות ואטרקציות">
     <div class="overview-list">
@@ -73,8 +46,5 @@
 
 </main>
 
-<script src="trip-booking.js?v=3" defer></script>
-<script src="trip-cost.js?v=1" defer></script>
-<script src="home-history.js?v=1" defer></script>
 </body>
 </html>

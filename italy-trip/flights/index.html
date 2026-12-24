@@ -32,21 +32,7 @@
   </section>
   <section class="trip-section" id="booked-flights" aria-labelledby="booked-heading">
     <div class="section-heading"><h2 id="booked-heading">הטיסות שהוזמנו</h2></div>
-    <div data-booking-summary></div>
-    <details><summary>עריכת פרטי הטיסות</summary>
-      <p class="comparison-note">הפרטים נשמרים בדפדפן הזה בלבד.</p>
-      <form class="booking-form">
-        <label>תאריך הלוך <input name="outDate" type="date" required></label>
-        <label>מסלול הלוך <input name="outRoute" type="text" required></label>
-        <label>שעות הלוך <input name="outTime" type="text" dir="ltr" required></label>
-        <label>מחיר הלוך לזוג באירו <input name="outPrice" type="number" min="0" step="0.01" required></label>
-        <label>תאריך חזור <input name="inDate" type="date" required></label>
-        <label>מסלול חזור <input name="inRoute" type="text" required></label>
-        <label>שעות חזור <input name="inTime" type="text" dir="ltr" required></label>
-        <label>מחיר חזור לזוג באירו <input name="inPrice" type="number" min="0" step="0.01" required></label>
-        <button type="submit">שמירת הטיסות</button>
-      </form>
-    </details>
+    <p>פרטי הטיסות יעודכנו בהמשך.</p>
   </section>
   <section class="trip-section current-options" id="current-options" aria-labelledby="current-options-heading">
     <div class="section-heading"><h2 id="current-options-heading">אפשרויות שנבדקו בעבר</h2></div>
@@ -107,6 +93,5 @@
   </details>
 </main>
 <script src="../trip-flight.js?v=8" defer></script>
-<script src="../trip-booking.js?v=1" defer></script>
 </body>
 </html>
