@@ -1,6 +1,6 @@
 # Shared Apps repository
 
-This is the PUBLIC repository `amordechai-dn/Apps`. Every committed file is public, including files not deployed by Pages. Never commit personal records, credentials, recovery keys, household sync documents or encrypted user vaults here.
+This is the PUBLIC repository `AbirAz204/Apps`. Every committed file is public, including files not deployed by Pages. Never commit personal records, credentials, recovery keys, household sync documents or encrypted user vaults here.
 
 ## Ownership
 

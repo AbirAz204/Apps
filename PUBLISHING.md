@@ -1,7 +1,7 @@
 # Publishing one app
 
-Public repo: `https://github.com/amordechai-dn/Apps`
-Shared site: `https://amordechai-dn.github.io/Apps/`
+Public repo: `https://github.com/AbirAz204/Apps`
+Shared site: `https://abiraz204.github.io/Apps/`
 
 Reserved paths: `osh/`, `mmp/`, `homestock/`, `italy-trip/`. MMP uses **mmp**, not mpp.
 
@@ -26,7 +26,7 @@ The target is one private repository named `<appname>-priv` per app for its sour
 Use a separate ignored `.apps-publish/` checkout within each app's development workspace, or another isolated checkout. Do not share one mutable checkout between app agents.
 
 ```sh
-git clone https://github.com/amordechai-dn/Apps.git .apps-publish
+git clone https://github.com/AbirAz204/Apps.git .apps-publish
 cd .apps-publish
 git pull --ff-only origin main
 node tools/publish-app.mjs --app mmp --assets-dir /absolute/path/to/build --allowlist /absolute/path/to/public-assets.json --version 1.28.3
