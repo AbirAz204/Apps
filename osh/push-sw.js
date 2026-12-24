@@ -62,7 +62,7 @@
     if (!saved || !saved.deviceKey || !saved.tokenBox) throw Error('not configured');
     return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.tokenBox.iv) }, saved.deviceKey, unb64(saved.tokenBox.body)));
   }
-  const contents = (saved, path) => `https://api.github.com/repos/${saved.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const contents = (saved, path) => `https://api.github.com/repos/${root.OshCore.canonicalRepo(saved.repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
   const headers = token => ({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' });
 
   // Fast path: read the encrypted vault with the account token, apply the tap with the app's own model code,
