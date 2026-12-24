@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.12';
-import * as V from './vault.js?v=1.17.12';
-import * as S from './sync.js?v=1.17.12';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.12';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.12';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.12';
-import {startUpdates} from './updates.js?v=1.17.12';
-import * as P from './push.js?v=1.17.12';
+import * as M from './model.js?v=1.17.13';
+import * as V from './vault.js?v=1.17.13';
+import * as S from './sync.js?v=1.17.13';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.13';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.13';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.13';
+import {startUpdates} from './updates.js?v=1.17.13';
+import * as P from './push.js?v=1.17.13';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -155,13 +155,10 @@ function monthlyPie(t){
   }).join('')}</svg><div class="pie-legend" aria-hidden="true">${segments.map(s=>`<span><i style="background:var(--${s.tone}-fill)"></i>${esc(s.label)}</span>`).join('')}</div>
  </div>`;
 }
-function stats(t,values,balances){
- return `<div class="stats stats--comparison"><div class="comparison-key" aria-label="העמודה הימנית מתוכננת והשמאלית בפועל"><span>מתוכנן</span><span>בפועל</span></div>${['income','expenses','savings'].map(type=>{
-  return `<div class="stat"><strong class="stat-title" data-type="${type}">${labels[type]}</strong><div class="stat-column is-planned"><b class="num">${money(values[type])}</b></div><div class="stat-column is-actual"><b class="num ${type}">${money(t[type])}</b></div></div>`;
- }).join('')}${Object.entries(balances).map(([account,b])=>`<div class="stat monthly-remainder monthly-remainder--${account}"><strong class="stat-title">יתרת ${accountLabels[account]} חודשית</strong>
-  <div class="stat-column is-planned"><b class="num balance-neutral">${money(b.plannedMonthlyRemaining)}</b></div>
-  <div class="stat-column is-actual"><b class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</b></div>
- </div>`).join('')}</div>`;
+function overviewTables(t,values,balances){
+ const movements=['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num">${money(values[type])}</td><td class="num ${type}">${money(t[type])}</td></tr>`).join('');
+ const accounts=Object.entries(balances).map(([account,b])=>`<tr><th scope="row">${accountLabels[account]}</th><td class="num">${money(b.plannedMonthlyRemaining)}</td><td class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</td><td><button type="button" class="balance-table-edit num" data-action="edit-balance" data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">${money(b.remaining)}${icon('edit')}</button></td></tr>`).join('');
+ return `<section class="financial-table-section" aria-labelledby="home-movement-title"><h3 id="home-movement-title">תנועות החודש</h3><div class="table-scroll"><table class="financial-table movement-table"><thead><tr><th scope="col">תנועה</th><th scope="col">מתוכנן</th><th scope="col">בפועל</th></tr></thead><tbody>${movements}</tbody></table></div></section><section class="financial-table-section" aria-labelledby="home-balance-title"><h3 id="home-balance-title">יתרות</h3><div class="table-scroll"><table class="financial-table balance-table"><thead><tr><th scope="col">יתרה</th><th scope="col">מתוכנן<br>חודשי</th><th scope="col">בפועל<br>חודשי</th><th scope="col">כללי</th></tr></thead><tbody>${accounts}</tbody></table></div></section>`;
 }
 function expenseGroupSummary(){
  const amounts=M.spendingGroups(db,month);
@@ -225,14 +222,6 @@ function history(){
    <small>${t.month.slice(5)}/${t.month.slice(2,4)}</small>
   </div>`).join('')}</div>`;
 }
-function balanceCards(balances){
- return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרות חשבון</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
-  <button type="button" class="account-balance account-balance--${account}" data-action="edit-balance" data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">
-   <span class="balance-name">יתרת ${accountLabels[account]} אמיתית</span>
-   <strong class="num balance-neutral">${money(b.remaining)}</strong>
-   ${icon('edit')}
-  </button>`).join('')}</div></section>`;
-}
 function balanceForm(account){
  const date=month===M.monthNow()?M.today():M.dateFor(month,31);
  sheet('עדכון יתרת '+accountLabels[account],`<form>
@@ -253,22 +242,30 @@ function overview(t,planned){
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
  const balances=M.monthlyBalances(db,month);
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div><div class="home-grid">${stats(t,planned,balances)}${balanceCards(balances)}</div>${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div>${overviewTables(t,planned,balances)}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
+
+function planFrequency(p){
+ const target=p.month??p.start;
+ const template=p.kind==='template'?db.entities[p.id]:db.entities[p.template];
+ if(!M.templateAt(template,target))return 'החודש בלבד';
+ const changes=[...(template.changes||[])].sort((a,b)=>a.from.localeCompare(b.from));
+ let start=template.start,active=true;
+ for(const change of changes.filter(c=>c.from<=target)){
+  if(change.active===false)active=false;
+  else if(!active){start=change.from;active=true}
+ }
+ const stop=changes.find(c=>c.from>target&&c.active===false);
+ const parts=['כל חודש'];
+ if(start)parts.push('מ'+monthLabel(start));
+ if(stop)parts.push('עד '+monthLabel(M.nextMonth(stop.from,-1)));
+ return parts.join(' · ');
+}
 function planEntry(p){
- const targetMonth=p.month??p.start;
- const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');
- const duration=M.planDuration(db,p);
- const frequency=duration.kind==='monthly'?'חוזר בכל חודש':duration.kind==='limited'?`${duration.count} חודשים`:'רק החודש';
- const details=[date,accountLabels[M.accountOf(p)],p.type==='expenses'?(db.entities[p.category]?.name||'ללא קטגוריה'):'',frequency];
- if(!p.month)details.unshift('החל מ'+monthLabel(targetMonth));
- return `<article class="row planned plan-entry">
-  <div class="plan-entry-head">
-   <b title="${esc(p.name)}">${esc(p.name)}</b>
-   ${recordAmount(p.amount,p.type)}
-   ${action('edit-plan','עריכה',`data-id="${p.id}" aria-label="עריכת התכנון"`,'plan-edit')}
-  </div>
-  <small class="plan-entry-meta">${details.filter(Boolean).map(esc).join(' · ')}</small>
- </article>`;
+ const target=p.month??p.start;
+ const date=p.day==null?'—':new Date(M.dateFor(target,p.day)+'T12:00:00').toLocaleDateString('he-IL');
+ const category=db.entities[p.category];
+ const kind=category?.kind==='category'&&category.name?category.name:'—';
+ return `<tr class="plan-entry"><td>${esc(date)}</td><td>${esc(kind)}</td><td><button type="button" class="plan-place" data-action="edit-plan" data-id="${esc(p.id)}" aria-label="עריכת ${esc(p.name)}">${esc(p.name)}</button></td><td class="num ${p.type}">${money(p.amount)}</td><td>${esc(planFrequency(p))}</td></tr>`;
 }
 function planStatus(p,today){
  if(!p.month)return 'future';
@@ -278,8 +275,7 @@ function planStatus(p,today){
  return 'pending';
 }
 function plan(planned){
- const summaryRows=[...['income','expenses','savings'].map(type=>[labels[type],planned[type],type]),['יתרה מתוכננת',planned.remain,color(planned.remain)]];
- const summary=`<div class="stats stats--planned">${summaryRows.map(([label,amount,tone])=>`<div class="stat"><span>${label}</span><b class="num ${tone}">${money(amount)}</b></div>`).join('')}</div>`;
+ const summary=`<section class="financial-table-section" aria-label="סיכום התכנון"><div class="table-scroll"><table class="financial-table plan-summary"><thead><tr><th scope="col">תנועה</th><th scope="col">תכנון</th></tr></thead><tbody>${['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num ${type}">${money(planned[type])}</td></tr>`).join('')}</tbody></table></div></section>`;
  const upcoming=month===M.monthNow()?M.list(db,'template').flatMap(t=>{const next=M.nextRecurringMonth(t,month);return next&&!Object.values(db.entities).some(p=>p.kind==='planned'&&p.month===month&&p.template===t.id)?[{...M.templateAt(t,next),id:t.id,start:next}]:[]}):[];
  const sections=['income','expenses','savings'].map(type=>{
   const items=M.list(db,'planned').filter(p=>p.type===type&&p.month===month).sort(M.comparePlannedRecords);
@@ -287,12 +283,12 @@ function plan(planned){
   const amount=planned[type],collapsed=collapsedPlanSections.has(type),today=M.today();
   const groups=[['pending','ממתינים לאישור'],['future','עתידיים'],['completed','בוצעו'],['skipped','דולגו']].map(([status,title])=>{
    const entries=[...items,...later].filter(p=>planStatus(p,today)===status);
-   return entries.length?`<div class="plan-status" data-plan-status="${status}"><h4>${title} <span>${entries.length}</span></h4>${entries.map(planEntry).join('')}</div>`:'';
+   return entries.length?`<tbody class="plan-status" data-plan-status="${status}"><tr class="plan-status-heading"><th scope="rowgroup" colspan="5">${title} · ${entries.length}</th></tr>${entries.map(planEntry).join('')}</tbody>`:'';
   }).join('');
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
-   <div class="section-head plan-section-head"><button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${money(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button>${action('new-plan','הוספה',`data-type="${type}"`)}</div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${groups||'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}</div></section>`;
+   <div class="section-head plan-section-head"><button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${money(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button>${action('new-plan','הוספה',`data-type="${type}"`)}</div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${groups?`<p class="table-hint">אפשר לגלול לצדדים וללחוץ על מקום לעריכה</p><div class="table-scroll" tabindex="0" role="region" aria-label="טבלת תכנון ${labels[type]}"><table class="financial-table plan-items-table"><thead><tr><th scope="col">תאריך</th><th scope="col">סוג</th><th scope="col">מקום</th><th scope="col">עלות</th><th scope="col">תדירות</th></tr></thead>${groups}</table></div>`:'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}</div></section>`;
  }).join('');
- return heading('תכנון החודש')+`<section aria-label="סיכום התכנון"><div class="monthly-figures monthly-figures--plan">${monthlyPie(planned)}${summary}</div></section><div class="plan-sections">${sections}</div>`;
+ return heading('תכנון חודשי')+`<div class="monthly-figures monthly-figures--top">${monthlyPie(planned)}</div>${summary}<div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p,{laterMonth:p.month>month})).join('')}`:'';
