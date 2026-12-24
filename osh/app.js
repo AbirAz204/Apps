@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.9';
-import * as V from './vault.js?v=1.17.9';
-import * as S from './sync.js?v=1.17.9';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.9';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.9';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.9';
-import {startUpdates} from './updates.js?v=1.17.9';
-import * as P from './push.js?v=1.17.9';
+import * as M from './model.js?v=1.17.10';
+import * as V from './vault.js?v=1.17.10';
+import * as S from './sync.js?v=1.17.10';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.10';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory} from './defaults.js?v=1.17.10';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.10';
+import {startUpdates} from './updates.js?v=1.17.10';
+import * as P from './push.js?v=1.17.10';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 // Scroll belongs to the page and month that are currently rendered, not the
@@ -153,14 +153,13 @@ function monthlyPie(t){
   }).join('')}</svg>
  </div>`;
 }
-function stats(t,values){
+function stats(t,values,balances){
  return `<div class="stats stats--comparison">${['income','expenses','savings'].map(type=>{
   return `<div class="stat"><strong class="stat-title" data-type="${type}">${labels[type]}</strong><div class="stat-column is-planned"><b class="num">${money(values[type])}</b></div><div class="stat-column is-actual"><b class="num ${type}">${money(t[type])}</b></div></div>`;
- }).join('')}<div class="stat monthly-remainder"><strong class="stat-title">יתרה חודשית</strong>
-  
-  <div class="stat-column is-planned"><b class="num balance-neutral">${money(values.remain)}</b></div>
-  <div class="stat-column is-actual"><b class="num ${color(t.remain)}">${money(t.remain)}</b></div>
- </div></div>`;
+ }).join('')}${Object.entries(balances).map(([account,b])=>`<div class="stat monthly-remainder monthly-remainder--${account}"><strong class="stat-title">יתרת ${accountLabels[account]} חודשית</strong>
+  <div class="stat-column is-planned"><b class="num balance-neutral">${money(b.plannedMonthlyRemaining)}</b></div>
+  <div class="stat-column is-actual"><b class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</b></div>
+ </div>`).join('')}</div>`;
 }
 function expenseGroupSummary(){
  const amounts=M.spendingGroups(db,month);
@@ -224,11 +223,10 @@ function history(){
    <small>${t.month.slice(5)}/${t.month.slice(2,4)}</small>
   </div>`).join('')}</div>`;
 }
-function balanceCards(){
- const balances=M.monthlyBalances(db,month);
+function balanceCards(balances){
  return `<section class="balance-section" aria-labelledby="balance-title"><h3 id="balance-title">יתרות חשבון</h3><div class="account-balances">${Object.entries(balances).map(([account,b])=>`
   <button type="button" class="account-balance account-balance--${account}" data-action="edit-balance" data-id="${account}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">
-   <span class="balance-name">${accountLabels[account]}</span>
+   <span class="balance-name">יתרת ${accountLabels[account]} אמיתית</span>
    <strong class="num balance-neutral">${money(b.remaining)}</strong>
    ${icon('edit')}
   </button>`).join('')}</div></section>`;
@@ -252,7 +250,8 @@ function overview(t,planned){
  const currentMonth=month===homeDate.slice(0,7);
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div><div class="home-grid">${stats(t,planned)}${balanceCards()}</div>${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
+ const balances=M.monthlyBalances(db,month);
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div><div class="home-grid">${stats(t,planned,balances)}${balanceCards(balances)}</div>${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${history()}`}
 function planEntry(p){
  const targetMonth=p.month??p.start;
  const date=p.day==null?'ללא תאריך':new Date(M.dateFor(targetMonth,p.day)+'T12:00:00').toLocaleDateString('he-IL');

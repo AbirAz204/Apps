@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.9';
-export const VERSION='1.17.9';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.10';
+export const VERSION='1.17.10';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -303,8 +303,8 @@ function carriedBalance(db,account,month){
   .reduce((sum,t)=>sum+balanceMovement(t),anchor?anchor.balance-anchor.recorded:0);
 }
 export function monthlyBalances(db,month){
- const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
- const tenbis={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0};
+ const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0,plannedExpenses:0,plannedSavings:0};
+ const tenbis={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0,plannedExpenses:0,plannedSavings:0};
  const accounts={bank,tenbis};
  for(const t of transactions(db,month)){
   const amount=ils(t);if(amount===null)continue;
@@ -316,12 +316,14 @@ export function monthlyBalances(db,month){
  for(const p of list(db,'planned').filter(p=>p.month===month&&p.status!=='skipped')){
   const bucket=accounts[accountOf(p)];
   if(p.type==='income')bucket.plannedIncome+=p.amount;
-  if(p.type==='expenses')bucket.commitments+=expenseCommitment(db,p);
-  if(p.type==='savings'&&p.status==='pending')bucket.commitments+=p.amount;
+  if(p.type==='expenses'){bucket.plannedExpenses+=p.amount;bucket.commitments+=expenseCommitment(db,p)}
+  if(p.type==='savings'){bucket.plannedSavings+=p.amount;if(p.status==='pending')bucket.commitments+=p.amount}
  }
  for(const [account,bucket] of Object.entries(accounts)){
   bucket.remaining=carriedBalance(db,account,month);
   bucket.available=bucket.remaining-bucket.commitments;
+  bucket.monthlyRemaining=bucket.income-bucket.expenses-bucket.savings;
+  bucket.plannedMonthlyRemaining=bucket.plannedIncome-bucket.plannedExpenses-bucket.plannedSavings;
  }
  return accounts;
 }
