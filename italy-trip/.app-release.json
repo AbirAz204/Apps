@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "app": "italy-trip",
-  "version": "1.0.16",
-  "sourceCommit": "d5df53b21845143a639ff649c68ad653d7956e17",
+  "version": "1.0.17",
+  "sourceCommit": "11d40fb6641147894beeb9bd42b0d7fb2325aef5",
   "files": {
-    "index.html": "6273b3b1c4321a3254f8ea2152c0c4bc5cacd1158a18ee9d029152f4a6510157",
-    "flights/index.html": "01148f1cf1aae9e122704ea3d82658f196615ffa2719680eeebbf9a08f74fe4e",
-    "hotels/index.html": "35d54fc37bcf3464cfe3dcd31c006dfc1c7320df98f35aeed15490447340f39e",
-    "attractions/index.html": "bcc551087e309922bb038f7a520fa88436112f2affb007d96d9372a4759c5be5",
-    "flights.html": "3289f58ab9f3d5fb0b8156e799854fde56a60a99e50093f6d37d724ec1678db6",
-    "dashboard.html": "ba14385535e26f82f2b861f9ea57cfdd3dbaea774a2564ca49add86c934e0b9f",
-    "may-june.html": "970573a48a9a79515c2d078be34ac98fa27d9c1ec36f70e034b672250f6fc918",
+    "index.html": "3518d901779a0dce835afa54aba12e80f21b6edcd86aa5414e3994adddf34b80",
+    "flights/index.html": "1fb89a113663d7b5aea478af86253d377b36f9e15a620750e43851735cfdaf30",
+    "hotels/index.html": "27b85a4bd1ba49812f96caa760f17261e5fed8951bdb01abe8e8151ad14c8fd6",
+    "attractions/index.html": "3894944c7f5713eaa1e70b0b6c2eed1a7fa2cd429f56ebff0705b765f8e2e6aa",
+    "flights.html": "cfa723069f5b768e6fef6ac47a6eb466c01f166c561aec17afe4e896c18e2db1",
+    "dashboard.html": "d32ce06398e173540b87666fc2c0218b5628b5cd6b61cf291e3876356e5f96fc",
+    "may-june.html": "7f530be5debaa1f5d5bb502a31324fe502d18ff6ae26839d004967aa93c2f52a",
     "site.css": "400454b9ff9dd44b5198d45316db39d729842be949315bf4ebbb17c37de54aaa",
     "dashboard.css": "992a825693cd81c2bd4b4be30db796cd360b598676648099f0713e4d0ed0cba0",
     "flights.css": "9901cf00cc4ef19d36ff014d0b91a2ca31fe2552e13289c40be06a277a28b105",
@@ -28,6 +28,6 @@
     "assets/como-cover.jpg": "d01b68d86099c9789496b5fafa4e3e5cfdcc8c25f7658909e4f3c47a7a8a22ba",
     "data/flights.json": "a3875c0598d95c0a3100f4c22b374cdad6ad58da222def4a344d914797dfd13d",
     "data/hotels.json": "99d48296e108d0b20bdaae7a4e28eef28e554df55ed9b02d726216a12cc08ce4",
-    "version.txt": "6bc6c3f3e2b967a33a29e5b5cf0d38518c6a49853476f15487aa05ef2e5c5495"
+    "version.txt": "756d851515c7701e6c7b8c2636beeddc60bd1e4e398098cf6d69981f4708d01d"
   }
 }
