@@ -15,3 +15,29 @@ test('Pages upload preserves public release manifests while build output exclude
  buildSite(f.root);assert.equal(fs.existsSync(path.join(f.root,'.site','.nojekyll')),true);assert.equal(fs.existsSync(path.join(f.root,'.site','mmp','.app-release.json')),true);
  assert.equal(fs.existsSync(path.join(f.root,'.site','mmp','.dev')),false);assert.equal(fs.existsSync(path.join(f.root,'.site','.github')),false);
 });
+
+test('launcher installs separately and links to sibling apps', t => {
+ const f=fixture(t);
+ prepareApp(f);
+ buildSite(f.root);
+ const out=path.join(f.root,'.site');
+ const entry=fs.readFileSync(path.join(out,'index.html'),'utf8');
+ assert.match(entry,/location\.replace\('\.\/portal\//);
+ const dir=path.join(out,'portal');
+ const html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
+ assert.ok(html.includes('href="../mmp/"'));
+ assert.ok(html.includes('rel="manifest" href="./manifest.webmanifest"'));
+ assert.ok(!fs.existsSync(path.join(out,'sw.js')));
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.webmanifest')));
+ const base=new URL('https://example.org/Apps/portal/');
+ assert.equal(new URL(manifest.scope,base).href,base.href);
+ assert.equal(new URL(manifest.start_url,base).href,base.href);
+ assert.equal(manifest.id,base.pathname);
+ assert.equal(manifest.display,'standalone');
+ for(const size of [192,512]){
+  const icon=manifest.icons.find(i=>i.sizes===size+'x'+size);
+  const bytes=fs.readFileSync(path.join(dir,icon.src));
+  assert.equal(bytes.readUInt32BE(16),size);
+  assert.equal(bytes.readUInt32BE(20),size);
+ }
+});
