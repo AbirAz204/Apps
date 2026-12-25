@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.18';
-export const VERSION='1.17.18';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.19';
+export const VERSION='1.17.19';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -148,8 +148,9 @@ export function planPeriod(db,p){
  const changes=[...(template.changes||[])].sort((a,b)=>a.from.localeCompare(b.from));
  const stop=changes.find(c=>c.from>target&&c.active===false);
  if(!stop)return {kind:'monthly'};
- const active=changes.filter(c=>c.from<=target&&c.active!==false).at(-1);
- const start=active?.from||template.start||target;
+ const previousStop=changes.filter(c=>c.from<=target&&c.active===false).at(-1);
+ const active=changes.find(c=>c.from<=target&&c.active!==false&&(!previousStop||c.from>previousStop.from));
+ const start=previousStop?(active?.from||target):(template.start||active?.from||target);
  const index=m=>Number(m.slice(0,4))*12+Number(m.slice(5));
  const count=index(stop.from)-index(start);
  return count<=1?{kind:'month'}:{kind:'limited',count,end:nextMonth(stop.from,-1)};
@@ -194,6 +195,69 @@ export function savePlan(db,month,input){
  else if(!recurring&&t&&wasRecurring)changeSchedule(db,t,nextMonth(month),values,false);
  for(const m of list(db,'month').filter(m=>m.month>=month))if(t)materialize(db,db.entities[t.id],m.month);
  return db.entities[saved.id];
+}
+// Schedule editing is atomic: invalid input never partially changes the live database.
+export function savePlanSchedule(db,month,input){
+ const validMonth=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+ const index=m=>Number(m.slice(0,4))*12+Number(m.slice(5));
+ const {frequency,start,end,editScope='future',scheduleChanged=true}=input;
+ if(!validMonth(month)||!['month','single','limited','monthly'].includes(frequency)||!['month','future'].includes(editScope))throw Error('יש לבחור תדירות תקינה');
+ const first=frequency==='month'?month:start;
+ if(!validMonth(first)||first<month||(frequency==='single'&&first<=month))throw Error('יש לבחור חודש התחלה תקין');
+ if(frequency==='limited'&&(!validMonth(end)||end<=first||index(end)-index(first)>1199))throw Error('יש לבחור חודש סיום אחרי חודש ההתחלה');
+ const values=fieldsOf(input);
+ if(!['income','expenses','savings'].includes(values.type)||!values.name.trim()||!Number.isSafeInteger(values.amount)||values.amount<=0||(values.day!==null&&(!Number.isInteger(values.day)||values.day<1||values.day>31)))throw Error('יש לבדוק את פרטי התכנון');
+ validateAccount(db,values);
+ const work=copy(db),original=work.entities[input.id],template=original?.kind==='template'?original:work.entities[original?.template];
+ let occurrence=original?.kind==='template'?Object.values(work.entities).find(p=>p.kind==='planned'&&p.template===original.id&&p.month===month&&!p.deleted):original;
+ if(input.id&&!original)throw Error('פריט התכנון לא נמצא');
+ if(occurrence?.status==='paid'&&occurrence.type!==values.type)throw Error('כדי לשנות סוג, יש לבטל תחילה את האישור');
+ if(!original){
+  const scope=frequency==='limited'?'limited':frequency==='monthly'?'future':'month';
+  const saved=savePlan(work,first,{...values,scope,recurring:scope!=='month',monthCount:frequency==='limited'?index(end)-index(first)+1:undefined});
+  ensureMonth(work,first);Object.assign(db,work);return saved;
+ }
+ if(!scheduleChanged){
+  if(!occurrence&&template&&templateAt(template,month)){const item=materialize(work,template,month);if(item&&!item.deleted)occurrence=item}
+  if(occurrence)put(work,{...occurrence,...values,monthlyOverride:Boolean(template)&&editScope==='month'});
+  if(editScope==='future'&&template&&!template.deleted){
+   const before=copy(template),effective=templateAt(template,month);
+   if(!effective)throw Error('התכנון אינו פעיל בחודש הזה');
+   const changes=(template.changes||[]).filter(c=>c.from!==month).map(c=>c.from>month&&c.active!==false?{...c,...values}:c);
+   changes.push({from:month,...values,active:true});changes.sort((a,b)=>a.from.localeCompare(b.from));
+   const saved=put(work,{...template,changes});
+   for(const p of list(work,'planned').filter(p=>p.template===saved.id&&p.month>month&&['pending','skipped'].includes(p.status))){
+    const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
+    if(!prior||!after||p.monthlyOverride||planFields.some(k=>fieldsOf(p)[k]!==fieldsOf(prior)[k]))continue;
+    put(work,{...p,...fieldsOf(after)});
+   }
+  }else if(!occurrence)throw Error('יש לפתוח את החודש שבו התכנון מתחיל');
+  Object.assign(db,work);return occurrence?work.entities[occurrence.id]:work.entities[original.id];
+ }
+ const futureValues=editScope==='month'&&occurrence?fieldsOf(occurrence):values;
+ let series=template&&!template.deleted?template:null;
+ if(!series){
+  const base=occurrence||original;
+  series=put(work,{id:'template:'+base.id,kind:'template',start:month,...futureValues});
+  if(occurrence)put(work,{...occurrence,template:series.id});
+ }
+ const before=copy(series),changes=(series.changes||[]).filter(c=>c.from<month);
+ if(first>month)changes.push({from:month,active:false});
+ changes.push({from:first,...futureValues,active:true});
+ const last=frequency==='month'?month:frequency==='single'?first:frequency==='limited'?end:null;
+ if(last)changes.push({from:nextMonth(last),active:false});
+ const saved=put(work,{...series,start:series.start&&series.start<month?series.start:month,changes});
+ for(const p of list(work,'planned').filter(p=>p.template===saved.id&&p.month>=month)){
+  if(p.status==='paid')continue;
+  const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
+  if(p.id!==occurrence?.id&&(p.monthlyOverride||(prior&&planFields.some(k=>fieldsOf(p)[k]!==fieldsOf(prior)[k]))))continue;
+  if(after)put(work,{...p,...fieldsOf(after)});else put(work,{...p,deleted:true,recurrenceStopped:true});
+ }
+ for(const m of list(work,'month').filter(x=>x.month>=month))materialize(work,saved,m.month);
+ ensureMonth(work,first);
+ const current=occurrence&&work.entities[occurrence.id];
+ if(current&&!current.deleted&&current.month===month)put(work,{...current,...values,monthlyOverride:editScope==='month'});
+ Object.assign(db,work);return work.entities[saved.id];
 }
 export function movePlanToFutureMonth(db,source,target,input){
  const old=db.entities[input.id];
