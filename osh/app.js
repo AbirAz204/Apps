@@ -1,11 +1,12 @@
-import * as M from './model.js?v=1.17.17';
-import * as V from './vault.js?v=1.17.17';
-import * as S from './sync.js?v=1.17.17';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.17';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.17';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.17';
-import {startUpdates} from './updates.js?v=1.17.17';
-import * as P from './push.js?v=1.17.17';
+import * as M from './model.js?v=1.17.18';
+import {xlsx} from './xlsx.js?v=1.17.18';
+import * as V from './vault.js?v=1.17.18';
+import * as S from './sync.js?v=1.17.18';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.18';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.18';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.18';
+import {startUpdates} from './updates.js?v=1.17.18';
+import * as P from './push.js?v=1.17.18';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -98,6 +99,30 @@ function bindForm(fn){
  });
 }
 function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+function printReport(data){
+ const report=window.open('','_blank');
+ if(!report)throw Error('לא ניתן לפתוח את חלון ההדפסה. יש לאפשר חלונות קופצים ולנסות שוב.');
+ const doc=report.document,{header,rows}=M.reportRows(data);
+ doc.documentElement.lang='he';doc.documentElement.dir='rtl';doc.title='Osh — דוח תנועות ותכנון';
+ const style=doc.createElement('style');
+ const font=new URL('./fonts/heebo.ttf',location.href).href;
+ style.textContent=`@font-face{font-family:Heebo;src:url("${font}")}body{font:14px Heebo,Arial,sans-serif;color:#222;margin:24px}h1{font-size:24px}article{border:1px solid #ddd;border-radius:8px;padding:12px;margin:10px 0;break-inside:avoid}h2{font-size:16px;margin:0 0 8px}dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 15px;margin:0}dl>div{min-width:0}dt{color:#666;font-size:11px}dd{margin:0;overflow-wrap:anywhere}button{padding:10px 14px}@media print{body{margin:0}button,.print-hint{display:none}}@page{size:A4;margin:14mm}`;
+ doc.head.append(style);
+ const title=doc.createElement('h1');title.textContent='דוח תנועות ותכנון';doc.body.append(title);
+ const hint=doc.createElement('p');hint.className='print-hint';hint.textContent='בחלון ההדפסה אפשר לבחור שמירה כ־PDF.';doc.body.append(hint);
+ const button=doc.createElement('button');button.type='button';button.textContent='הדפסה / שמירה כ־PDF';button.addEventListener('click',()=>report.print());doc.body.append(button);
+ for(const row of rows){
+  const article=doc.createElement('article'),heading=doc.createElement('h2'),details=doc.createElement('dl');
+  heading.textContent=String(row[2]||'ללא שם');article.append(heading);
+  for(const index of [11,0,1,13,3,4,5,6,7,8,9,10,12]){
+   if(row[index]===''||row[index]==null)continue;
+   const item=doc.createElement('div'),term=doc.createElement('dt'),value=doc.createElement('dd');
+   term.textContent=header[index];value.textContent=String(row[index]);item.append(term,value);details.append(item);
+  }
+  article.append(details);doc.body.append(article);
+ }
+ Promise.race([doc.fonts?.ready||Promise.resolve(),new Promise(resolve=>setTimeout(resolve,3000))]).then(()=>{if(!report.closed){report.focus();report.print()}}).catch(()=>{});
+}
 function safeDB(){const data=M.copy(db);delete data.connection;delete data.syncBase;return data}
 function save({auto=true}={}){const data=M.copy(db),sessionKey=key;saving=saving.catch(()=>{}).then(()=>V.save(sessionKey,data)).then(()=>{if(key===sessionKey)setSaveError('')}).catch(e=>{if(key===sessionKey)setSaveError('השמירה במכשיר נכשלה. יש לנסות שוב לפני סגירה');throw e});saving.catch(err);if(auto&&db.connection){clearTimeout(autoTimer);autoTimer=setTimeout(()=>sync().catch(()=>{}),2200)}return saving}
 function setSaveError(text){const e=root.querySelector('#save-status');if(e){e.textContent=text;e.hidden=!text}}
@@ -382,7 +407,7 @@ function plannedForm(id,type='expenses'){
  const firstFuture=M.nextMonth(month);
  type=p.type||type;
  if(type==='expenses'&&!categories.length&&!id){categoryForm();return}
- sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="קניות סופר, משכורת או ביטוח"></label><label>מקום (לא חובה)<input name="place" maxlength="120" value="${esc(p.place)}" list="plan-places" placeholder="למשל, שופרסל"></label><datalist id="plan-places">${M.list(db,'place').map(place=>`<option value="${esc(place.name)}">`).join('')}</datalist><div class="form-grid"><label>מחיר בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="text" inputmode="numeric" dir="ltr" pattern="[0-9]+" data-numeric-caret value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}${id?`<p class="small muted">תדירות קיימת: ${esc(planFrequency(p))}</p>`:''}<fieldset class="scope-options" data-plan-duration><legend>תדירות</legend>
+ sheet(id?'עריכת התכנון':'הוספה לתכנון',`<form><label>סוג<select name="type">${['income','expenses','savings'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${labels[t]}</option>`).join('')}</select></label><label>שם<input name="name" required maxlength="120" value="${esc(p.name)}" placeholder="קניות סופר, משכורת או ביטוח"></label><label>מקום<input name="place" required maxlength="120" value="${esc(p.place)}" list="plan-places" placeholder="למשל, שופרסל"></label><datalist id="plan-places">${M.list(db,'place').map(place=>`<option value="${esc(place.name)}">`).join('')}</datalist><div class="form-grid"><label>מחיר בשקלים${numberInput('amount',p.amount?p.amount/100:'')}</label><label>יום מתוכנן בחודש<input name="day" type="text" inputmode="numeric" dir="ltr" pattern="[0-9]+" data-numeric-caret value="${p.day??''}" placeholder="ללא תאריך"></label></div><div data-expense-fields ${type==='expenses'?'':'hidden'}><label>קטגוריה<select name="category">${options(categories,p.category,'בחירת קטגוריה')}</select></label></div>${accountField(type,{...p,type})}${id?`<p class="small muted">תדירות קיימת: ${esc(planFrequency(p))}</p>`:''}<fieldset class="scope-options" data-plan-duration><legend>תדירות</legend>
  <label class="scope-option"><input type="radio" name="duration" value="month" ${initial==='month'?'checked':''}>רק החודש</label>
  <label class="scope-option"><input type="radio" name="duration" value="scheduled">חודש עתידי</label>
  <label class="scope-option"><input type="radio" name="duration" value="future" ${initial==='future'?'checked':''}>כל חודש</label>
@@ -419,6 +444,7 @@ function plannedForm(id,type='expenses'){
   if(type==='expenses'&&!category)throw Error('יש לבחור קטגוריה להוצאה');
   const scope=f.get('duration');
   const values={id,type,account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),recurring:scope==='future'||scope==='limited',scope,monthCount:Number(f.get('monthCount'))};
+  if(!values.name||!values.place)throw Error('יש להזין שם ומקום');
   const target=f.get('targetMonth');
   if(scope==='scheduled'){
    if(target<firstFuture)throw Error('יש לבחור חודש עתידי תקין');
@@ -446,7 +472,7 @@ function reviewConfirmation(p){
   close();await changed('אושר ונרשם');
  });
 }
-async function transactionForm(id,type,draft={}){const old=id?db.entities[id]:null;type=old?.type||type||(['income','expenses','savings'].includes(view)?view:'expenses');const categories=M.list(db,'category'),places=M.list(db,'place');if(type==='expenses'&&!categories.length){categoryForm();return}const confirmed=old?.planned?db.entities[old.planned]:null,canUndo=!confirmed?.deleted&&confirmed?.status==='paid'&&confirmed.transaction===old?.id;const t=old||{},date=old?.date||(month===M.monthNow()?M.today():M.dateFor(month,Math.min(new Date().getDate(),28)));sheet(old?'עריכת תנועה':'הוספה מהירה',`<form>${!old?`<div class="tabs">${['income','expenses','savings'].map(tp=>action('change-add-type',labels[tp],`type="button" data-type="${tp}"`,type===tp?'selected':'')).join('')}</div>`:''}<label>שם<input id="entry-name" name="name" required maxlength="120" value="${esc(t.name)}" placeholder="${type==='expenses'?'למשל, קניות סופר':type==='income'?'למשל, משכורת':'למשל, חיסכון חודשי'}"></label><label>מקום (לא חובה)<input name="place" maxlength="120" value="${esc(t.place)}" list="entry-places" placeholder="למשל, שופרסל"></label><datalist id="entry-places">${places.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><div class="form-grid"><label>סכום${numberInput('amount',t.amount?t.amount/100:'')}</label><label>מטבע<select name="currency"><option value="ILS">₪ שקל</option><option value="USD" ${t.currency==='USD'?'selected':''}>$ דולר</option></select></label></div>${type==='expenses'?`<label>קטגוריה<select name="category" required>${options(categories,t.category)}</select></label>`:''}${!old?.refundOf?accountField(type,{...t,type}):''}<label>תאריך<input name="date" type="date" required value="${date}" max="9999-12-31"></label>${old?.currency==='USD'?`<p class="note">${old.rate?`שער: ${old.rate} · מתאריך ${esc(old.rateDate)}${old.estimated?' · הערכה':''}`:'ממתין לשער דולר'}</p>`:''}<div class="edit-actions"><button class="primary wide" type="submit">שמירה</button>${old?`${M.refundableAmount(db,old)>0?action('refund','החזר',`type="button" data-id="${old.id}"`):''}${canUndo?action('undo','ביטול אישור',`type="button" data-id="${confirmed.id}"`,'danger'):action('delete-transaction','מחיקה',`type="button" data-id="${old.id}"`,'danger')}`:''}</div></form>`,!old?'quick-entry':'');
+async function transactionForm(id,type,draft={}){const old=id?db.entities[id]:null;type=old?.type||type||(['income','expenses','savings'].includes(view)?view:'expenses');const categories=M.list(db,'category'),places=M.list(db,'place');if(type==='expenses'&&!categories.length){categoryForm();return}const confirmed=old?.planned?db.entities[old.planned]:null,canUndo=!confirmed?.deleted&&confirmed?.status==='paid'&&confirmed.transaction===old?.id;const t=old||{},date=old?.date||(month===M.monthNow()?M.today():M.dateFor(month,Math.min(new Date().getDate(),28)));sheet(old?'עריכת תנועה':'הוספה מהירה',`<form>${!old?`<div class="tabs">${['income','expenses','savings'].map(tp=>action('change-add-type',labels[tp],`type="button" data-type="${tp}"`,type===tp?'selected':'')).join('')}</div>`:''}<label>שם<input id="entry-name" name="name" required maxlength="120" value="${esc(t.name)}" placeholder="${type==='expenses'?'למשל, קניות סופר':type==='income'?'למשל, משכורת':'למשל, חיסכון חודשי'}"></label><label>מקום<input name="place" required maxlength="120" value="${esc(t.place)}" list="entry-places" placeholder="למשל, שופרסל"></label><datalist id="entry-places">${places.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><div class="form-grid"><label>סכום${numberInput('amount',t.amount?t.amount/100:'')}</label><label>מטבע<select name="currency"><option value="ILS">₪ שקל</option><option value="USD" ${t.currency==='USD'?'selected':''}>$ דולר</option></select></label></div>${type==='expenses'?`<label>קטגוריה<select name="category" required>${options(categories,t.category)}</select></label>`:''}${!old?.refundOf?accountField(type,{...t,type}):''}<label>תאריך<input name="date" type="date" required value="${date}" max="9999-12-31"></label>${old?.currency==='USD'?`<p class="note">${old.rate?`שער: ${old.rate} · מתאריך ${esc(old.rateDate)}${old.estimated?' · הערכה':''}`:'ממתין לשער דולר'}</p>`:''}<div class="edit-actions"><button class="primary wide" type="submit">שמירה</button>${old?`${M.refundableAmount(db,old)>0?action('refund','החזר',`type="button" data-id="${old.id}"`):''}${canUndo?action('undo','ביטול אישור',`type="button" data-id="${confirmed.id}"`,'danger'):action('delete-transaction','מחיקה',`type="button" data-id="${old.id}"`,'danger')}`:''}</div></form>`,!old?'quick-entry':'');
 const entryForm=modal.querySelector('form');
 if(!old){
  const fields=entryForm.elements,saved=draft[type];
@@ -456,7 +482,7 @@ if(!old){
 }
 bindAccount(entryForm,()=>type,Boolean(old||draft[type]?.account));
 if(type==='expenses')bindPlaceCategory(entryForm,()=>type,Boolean(old||draft[type]?.category));
-bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
+bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD')Object.assign(transaction,await S.rateFor(db,date));else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
 if(type==='expenses'&&!old)transaction.planned=null;
@@ -475,7 +501,7 @@ function syncStatus(){
   return {tone:'',label:'ממתין לסנכרון'};
 }
 function syncBadge(){const state=syncStatus();return `<span data-sync-status class="sync-badge ${state.tone}">${state.label}</span>`}
-function refreshSyncStatus(){const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage})}
+function refreshSyncStatus(){const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage});document.querySelectorAll('[data-sync-retry]').forEach(el=>{el.hidden=!['conflict','error'].includes(syncHealth)})}
 function settingButton(name,label,glyph,extra='',meta=''){return `<button class="setting-button" data-action="${name}" ${extra}><span class="setting-icon">${icon(glyph)}</span><span class="setting-label">${label}</span>${meta?`<span class="setting-meta">${meta}</span>`:''}${icon('left')}</button>`}
 let updateStatus={phase:'idle',version:M.VERSION};
 function showUpdateStatus(status=updateStatus){
@@ -493,7 +519,25 @@ function showUpdateStatus(status=updateStatus){
  button.toggleAttribute('data-working',busy);
  button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
-function settings(origin){sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc((db.profile?.name||'O').slice(0,1))}</span><div><strong>${esc(db.profile?.name||'הכספת שלי')}</strong></div></div><section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="נתונים"><h4>נתונים</h4>${db.profile?.guest?'':settingButton('sync-settings','גיבוי וסנכרון','settings','',syncBadge())}${P.available(db.connection)?settingButton('notification-settings','התראות','settings'):''}${settingButton('export-csv','ייצוא לגיליון','chart')}</section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-controls"><span>גרסה <bdi>${M.VERSION}</bdi></span>${action('check-updates','בדיקת עדכונים')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);showUpdateStatus()}
+function settings(origin){
+ const user=db.connection?.path?.match(/^data\/users\/([^/]+)\//)?.[1]||db.profile?.name||'אורח';
+ const connected=Boolean(db.connection&&!db.profile?.guest);
+ sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc(user.slice(0,1))}</span><div class="settings-profile-info"><small>משתמש</small><strong dir="auto">${esc(user)}</strong>${connected?syncBadge():''}</div>${connected?action('sign-out','יציאה','type="button"','settings-logout'):''}</div>${connected?`<button type="button" class="sync-retry" data-action="sync-now" data-sync-retry ${['conflict','error'].includes(syncHealth)?'':'hidden'}>פתרון בעיית סנכרון</button>`:''}<section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="התראות"><h4>התראות</h4><div data-notification-controls><p class="small muted">${connected?'טוען הגדרות…':'התראות זמינות לחשבון מחובר.'}</p></div></section><section class="settings-group" aria-label="ייצוא"><h4>ייצוא נתונים</h4><div class="settings-export">${action('export-xlsx','Excel','type="button"')}${action('export-pdf','PDF / הדפסה','type="button"')}</div></section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-card"><div><small>גרסה נוכחית</small><strong dir="ltr">${M.VERSION}</strong></div>${action('check-updates','בדיקת עדכונים','type="button"')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);
+ showUpdateStatus();if(connected)refreshNotificationControls().catch(err);
+}
+async function refreshNotificationControls(){
+ const container=modal.querySelector('[data-notification-controls]'),connection=db?.connection;
+ if(!container||!connection)return;
+ if(!P.available(connection)){container.innerHTML='<p class="small muted">התראות אינן זמינות בדפדפן או במכשיר הזה.</p>';return}
+ const state=await P.status(connection);
+ if(!container.isConnected||!modal.open||!db||db.connection!==connection)return;
+ if(!state.supported){container.innerHTML='<p class="small muted">התראות אינן זמינות בדפדפן או במכשיר הזה.</p>';return}
+ if(state.permission==='denied'){container.innerHTML='<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>';return}
+ if(!state.enabled){container.innerHTML=`<p class="small muted">תזכורת יומית לפריטים להיום ובאיחור.</p>${action('notification-on','הפעלת התראות','type="button"','notification-enable')}`;return}
+ const hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
+ container.innerHTML=`<p class="small muted">התראות פעילות במכשיר הזה.</p><div class="notification-hour"><label for="notification-hour">שעת תזכורת</label><select id="notification-hour" data-notification-hour>${hours}</select>${action('notification-save','שמירה','type="button"')}</div><div class="settings-export">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`;
+}
+
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -617,7 +661,7 @@ async function activate(session){
  if(epoch!==uiEpoch)return;
  if(!session.remembered){try{await rememberSession({...session,data:db})}catch{toast('לא ניתן לשמור את הכניסה בדפדפן הזה')}}
  if(epoch!==uiEpoch)return;
- render();refreshRates();if(db.connection)sync().catch(()=>{});setTimeout(offerNotifications,2000);
+ render();refreshRates();if(db.connection)sync().catch(()=>{});
 }
 async function boot(){
  const epoch=uiEpoch;
@@ -729,24 +773,6 @@ function monthPicker(origin){
  });
  refresh();
 }
-// Asks once per week, on a connected device whose permission is still undecided.
-const NOTIFY_LATER='osh.notify.later';
-async function offerNotifications(){
- if(!db||!P.available(db.connection)||modal.open)return;
- const later=Number(localStorage.getItem(NOTIFY_LATER)||0);
- if(Date.now()-later<7*86400000)return;
- const state=await P.status(db.connection).catch(()=>null);
- if(!state?.supported||state.enabled||state.permission!=='default'||modal.open||!db)return;
- sheet('הפעלת התראות',`<p class="note">Osh יכול להזכיר לך בבוקר על פריטים שמתוכננים להיום ועל פריטים באיחור, ולאפשר לאשר או לדלג ישירות מההתראה, גם כשהאפליקציה סגורה.</p><div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}${action('notification-later','אחר כך','type="button"')}</div>`);
- // The prompt opens by itself, so keep the automatic focus ring off the close button.
- setTimeout(()=>{if(modal.open&&modal.contains(document.activeElement))document.activeElement.blur()},80);
-}
-async function notificationSettings(){
- const state=await P.status(db.connection),hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
- const blocked=state.permission==='denied';
- sheet('התראות',`<form><p class="note">Osh שולח תזכורת יומית לפריטים שמתוכננים להיום ולפריטים באיחור. אפשר לאשר או לדלג ישירות מההתראה. התראות מגיעות גם כשהאפליקציה סגורה, בדרך כלל בתוך כמה דקות מהשעה שנבחרה.</p>${blocked?'<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>':''}${state.enabled?`<label>שעת התזכורת<select name="hour">${hours}</select></label><div class="form-actions"><button class="primary" type="submit">שמירה</button></div><div class="form-actions">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`:(blocked?'':`<div class="form-actions">${action('notification-on','הפעלת התראות','type="button"','primary')}</div>`)}</form>`);
- bindForm(async f=>{await P.setHour(db.connection,Number(f.get('hour')));toast('נשמר');close()});
-}
 async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='close'||a==='cancel'){close();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
 if(a==='navigate'){
  if(view===button.dataset.view)return;
@@ -790,17 +816,26 @@ if(a==='settings')settings(button.closest('.app-header')?button:null);if(a==='pl
 if(a==='delete-place')ask('מחיקת מקום','המקום יוסר מרשימת ההשלמה. התנועות הקיימות יישמרו.',async()=>{M.remove(db,id);await changed()});
 if(a==='manage-categories'){sheet('קטגוריות',action('category','קטגוריה חדשה','','gold')+M.list(db,'category').sort(M.compareRecordNames).map(c=>`<button class="row record transaction" data-action="category" data-id="${c.id}">${recordContent(c.name,{value:icon('left'),details:[expenseGroupLabels[categoryGroup(c)]]})}</button>`).join(''))}
 if(a==='sync-settings')syncSettings();
-if(a==='notification-settings'){await notificationSettings();return}
-if(a==='notification-on'){button.disabled=true;try{await P.enable(db.connection,8);await notificationSettings()}catch(error){err(error);button.disabled=false}return}
-if(a==='notification-later'){localStorage.setItem(NOTIFY_LATER,String(Date.now()));close();return}
-if(a==='notification-off'){await P.disable(db.connection);await notificationSettings();return}
+if(a==='notification-on'){button.disabled=true;try{await P.enable(db.connection,8);await refreshNotificationControls()}catch(error){err(error);button.disabled=false}return}
+if(a==='notification-off'){button.disabled=true;try{await P.disable(db.connection);await refreshNotificationControls()}catch(error){err(error);button.disabled=false}return}
+if(a==='notification-save'){button.disabled=true;try{await P.setHour(db.connection,Number(modal.querySelector('[data-notification-hour]').value));toast('שעת ההתראה נשמרה')}finally{button.disabled=false}return}
 if(a==='notification-test'){try{await P.sendTest(db.connection);toast('נשלחה בקשה. ההתראה תגיע בעוד כדקה.')}catch(error){err(error)}return}
+if(a==='sync-now'){close();try{await sync({interactive:true})}finally{if(db&&key&&!modal.open)settings()}return}
+if(a==='sign-out'){if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');await saving;close();if(db.connection&&navigator.onLine)await sync({interactive:true});if(syncHealth==='conflict'||modal.open)return;await lock();return}
 if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);P.disable(db.connection).catch(()=>{});delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){
  if(!M.list(db,'transaction').length&&!M.list(db,'planned').length){toast('עדיין אין תנועות או תכנון לייצוא');return;}
  download(`Osh-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');
  toast('הקובץ הורד');
+}
+if(a==='export-xlsx'){
+ const {header,rows}=M.reportRows(db);if(!rows.length){toast('עדיין אין תנועות או תכנון לייצוא');return}
+ download(`Osh-${M.today()}.xlsx`,xlsx(header,rows),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');toast('קובץ Excel הורד');
+}
+if(a==='export-pdf'){
+ if(!M.reportRows(db).rows.length){toast('עדיין אין תנועות או תכנון לייצוא');return}
+ printReport(db);
 }
 if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
 if(a==='month')monthPicker(button);if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}

@@ -204,7 +204,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.17';
+const VERSION='1.17.18';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -588,7 +588,7 @@ function sameEntity(a,b){
  return JSON.stringify(orderedValue(fieldsA))===JSON.stringify(orderedValue(fieldsB));
 }
 function merge(base,local,remote){validate(remote);if(local.id!==remote.id)throw Error('זהו גיבוי של כספת אחרת. יש לשחזר אותו במקום לסנכרן');const merged=copy(local),conflicts=[];for(const id of new Set([...Object.keys(local.entities),...Object.keys(remote.entities)])){const l=local.entities[id],r=remote.entities[id],b=base?.entities?.[id];if(!l){merged.entities[id]=r;continue}if(!r)continue;if(l.rev===r.rev)continue;if(l.rev===b?.rev){merged.entities[id]=r;continue}if(r.rev===b?.rev||sameEntity(l,r))continue;conflicts.push({id,local:l,remote:r});}merged.rates={...remote.rates,...local.rates};return {merged,conflicts}}
-function csv(db){
+function reportRows(db){
  const types={income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'};
  const actual=list(db,'transaction').map(t=>{
   const amount=ils(t);
@@ -600,18 +600,22 @@ function csv(db){
   '','','','','תכנון',p.month,p.place||''
  ]);
  const rows=[...actual,...planned].sort((a,b)=>a[12].localeCompare(b[12])||a[0].localeCompare(b[0]));
+ const header=['תאריך','סוג','שם','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר','מקור','חודש','מקום'];
+ return {header,rows};
+}
+function csv(db){
+ const {header,rows}=reportRows(db);
  const cell=value=>{
   if(typeof value==='number'&&Number.isFinite(value))return String(value);
   const text=String(value??'');
   const safe=/^\s*[=+@-]|^[\t\r\n]/.test(text)?"'"+text:text;
   return '"'+safe.replaceAll('"','""')+'"';
  };
- const header=['תאריך','סוג','שם','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר','מקור','חודש','מקום'];
  return '\ufeff'+[header,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 function applyDefault(db,month){const m=ensureMonth(db,month);put(db,{...m,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0}))});for(const t of list(db,'template')){const existing=list(db,'planned').find(p=>p.month===month&&p.template===t.id);if(existing)continue;put(db,{id:'planned:'+month+':'+t.id,kind:'planned',month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:t.id,status:'pending'})}}
 
-return {VERSION,uid,today,monthNow,copy,empty,put,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,csv,applyDefault};})();
+return {VERSION,uid,today,monthNow,copy,empty,put,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();

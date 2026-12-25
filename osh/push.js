@@ -1,6 +1,6 @@
 // Device-side push setup. Inert until VAPID_PUBLIC is set and the user turns notifications on.
-import {github} from './sync.js?v=1.17.17';
-import {b64,unb64} from './vault.js?v=1.17.17';
+import {github} from './sync.js?v=1.17.18';
+import {b64,unb64} from './vault.js?v=1.17.18';
 
 // Public application server key. Empty keeps the whole feature hidden.
 export const VAPID_PUBLIC='BP983-RdOHW6FfZnzKtsLqfiHHDJP0J4owkd1187rhMqFua5j0TWqHoY9_g8GDckE0mXdNu26bSuWx0BMdMK66E';
@@ -67,7 +67,9 @@ export async function disable(connection){
  if(endpoint&&connection?.token)await updateSettings(connection,current=>({...current,subscriptions:current.subscriptions.filter(s=>s.endpoint!==endpoint)})).catch(()=>{});
 }
 export async function setHour(connection,hour){
- await updateSettings(connection,current=>({...current,hour:Math.min(23,Math.max(0,Number(hour)||8))}));
+ const value=Number(hour);
+ if(!Number.isInteger(value)||value<0||value>23)throw Error('יש לבחור שעת התראה תקינה');
+ await updateSettings(connection,current=>({...current,hour:value}));
 }
 // Keeps the sealed token in step with the app's connection after it changes.
 export async function refreshToken(connection){
