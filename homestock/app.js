@@ -1670,7 +1670,7 @@
     var nav = h('nav', { class: 'kitchen-nav', 'aria-label': 'ניווט ראשי' });
     nav.appendChild(h('a', {class:'brand', href:'./', 'aria-label':'HomeStock — בית'},
       h('span',{class:'brand-mark','aria-hidden':'true',html:window.HomeStockBrand.svg()}),
-      h('span',{class:'brand-word',dir:'ltr',text:'HomeStock'})));
+      h('span',{class:'brand-word',dir:'ltr',text:'HomeStock'}),h('small',{class:'brand-version','data-app-version':'',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')})));
     nav.appendChild(h('a',{class:'skip-link',href:'#main-content',text:'דילוג לתוכן'}));
     var links = h('div', {class:'nav-links'});
     links.appendChild(actionButton('בית','house','nav-link' + (currentView === 'inventory' ? ' active':''),function(){
@@ -1682,7 +1682,6 @@
     links.appendChild(actionButton('הגדרות','settings','nav-link nav-settings'+(currentView==='settings'?' active':''),openSettings));
     nav.appendChild(links);
     nav.appendChild(h('span',{class:'save-status','data-save-status':'',role:'status',text:githubStatusText()}));
-    links.querySelector('.nav-settings').appendChild(h('span',{class:'nav-app-version','data-app-version':'','aria-hidden':'true',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')}));
     var current=links.querySelector('.active');if(current)current.setAttribute('aria-current','page');
     return nav;
   }
@@ -1809,11 +1808,22 @@
     pageAddress('inventory');currentView='inventory';shoppingListEl=null;shoppingListMode=null;
     inventoryFilterButtons=[];inventoryTitle=null;cardRefs={};prepareWorkspace();
     var page=h('main',{class:'kitchen-workspace home-overview',id:'main-content',tabindex:'-1'});
-    page.appendChild(h('div',{class:'home-mobile-brand brand'},
-      h('span',{class:'brand-mark','aria-hidden':'true',html:window.HomeStockBrand.svg()}),
-      h('span',{class:'brand-word',dir:'ltr',text:'HomeStock'})));
-    page.appendChild(h('header',{class:'kitchen-header stock-header'},h('h1',{text:'בית'}),
-      actionButton('הוספת מוצר','plus','kitchen-button primary header-add',openProductEntry)));
+    page.appendChild(h('header',{class:'kitchen-header stock-header home-topbar'},
+      actionButton('הוספת מוצר','plus','kitchen-button primary header-add',openProductEntry),
+      h('div',{class:'home-mobile-brand brand',dir:'ltr'},
+        h('span',{class:'brand-mark','aria-hidden':'true',html:window.HomeStockBrand.svg()}),
+        h('span',{class:'brand-word',text:'HomeStock'}),
+        h('small',{class:'brand-version','data-app-version':'',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')}))));
+    page.appendChild(h('h1',{class:'home-page-title',text:'בית'}));
+    var overview=h('section',{class:'home-location-overview','aria-label':'מוצרים לפי מקום'},h('h2',{text:'מוצרים לפי מקום'}));
+    var places=h('div',{class:'home-location-grid'});
+    LOCATIONS.forEach(function(place){
+      var count=items.filter(function(item){return item.location===place.id;}).length;
+      places.appendChild(h('button',{type:'button',class:'home-location-card',onclick:function(){
+        stockLocation=place.id;stockQuery='';try{localStorage.setItem(stockLocationKey(),place.id);}catch(e){}renderStockTable();window.scrollTo({top:0,behavior:'auto'});
+      }},h('span',{text:place.id==='House'?'כללי':t('locations.'+place.id)}),h('strong',{text:String(count)}),h('small',{text:'מוצרים'})));
+    });
+    overview.appendChild(places);page.appendChild(overview);
     var expiring=items.filter(function(item){var due=Home.expiry(item);return item.quantity>0&&due&&due.urgent;});
     function section(title,rows,describe,empty){
       rows.sort(function(a,b){return compareProducts(a,b);});
@@ -4223,9 +4233,21 @@
     }catch(error){showToast('לא ניתן להפעיל התראות כרגע. בדקו הרשאות וחיבור.');}
   }
 
+  function subscriptionBelongsToHousehold(subscription){
+    if(!subscription)return false;
+    var key=(window.HOMESTOCK_CONFIG||{}).PUSH_PUBLIC_KEY;
+    var actual=subscription.options&&subscription.options.applicationServerKey;
+    if(key&&actual){
+      var expected=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),function(c){return c.charCodeAt(0);});
+      var bytes=new Uint8Array(actual);
+      return bytes.length===expected.length&&bytes.every(function(byte,index){return byte===expected[index];});
+    }
+    try{return localStorage.getItem('homestock.push.consolidated-v1')===consolidatedHousehold();}catch(e){return false;}
+  }
+
   async function disableExpiryNotifications(){
     try{var reg=await navigator.serviceWorker.ready,subscription=await reg.pushManager.getSubscription();
-      if(consolidatedHousehold()&&localStorage.getItem('homestock.push.consolidated-v1')!==consolidatedHousehold())return;
+      if(consolidatedHousehold()&&subscription&&!subscriptionBelongsToHousehold(subscription))return;
       if(subscription)await subscription.unsubscribe();
       if(githubSync&&githubSync.status().connected)await githubSync.registerPush(null);
       if(consolidatedHousehold())localStorage.removeItem('homestock.push.consolidated-v1');
@@ -4243,33 +4265,53 @@
       h('h2',{class:'sr-only',text:'המשתמש שלי'}));
     profile.appendChild(h('div',{class:'settings-profile-line'},avatarEl('lg'),
       h('strong',{dir:'auto',text:cu?cu.displayName():''})));
-    var devices=h('section',{class:'settings-section settings-devices-section','aria-label':'המכשירים שלי'},
-      h('h2',{text:'סנכרון'}),
-      h('button',{type:'button',class:'btn ghost',text:'ניהול',onclick:openGitHubConnection}));
-    var exportButton=h('button',{type:'button',class:'btn ghost',text:'הורדת גיבוי',onclick:function(){
-      exportButton.disabled=true;
-      Promise.all([window.PantryDB.getAll(),window.PantryDB.getAllShopping(),window.PantryDB.getAllBarcodes()]).then(function(data){
-        var backup={version:1,exportedAt:new Date().toISOString(),items:data[0],shopping:data[1],barcodes:data[2],monthly:window.PantryDB.getMonthlyLog(),profile:{displayName:cu.displayName(),avatar:cu.avatar()}};
-        var url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
-        var link=h('a',{href:url,download:'HomeStock-'+ym()+'.json'});document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
-      }).catch(function(){showToast('לא ניתן לייצא כרגע. נסו שוב.');}).then(function(){exportButton.disabled=false;});
-    }});
-    content.appendChild(profile);content.appendChild(devices);
-    var notificationsOn=false;
-    var notificationToggle=h('button',{type:'button',class:'btn ghost',text:'הפעלת התראות',onclick:async function(){
+    content.appendChild(profile);
+    var notificationsOn=false,notificationCheckFailed=false;
+    var notificationStatus=h('span',{class:'settings-help',role:'status',text:'בודק את מצב ההתראות…'});
+    var notificationToggle=h('button',{type:'button',class:'btn settings-action',text:'בודק…',disabled:true,onclick:async function(){
       notificationToggle.disabled=true;
-      if(notificationsOn)await disableExpiryNotifications();else await enableExpiryNotifications();
+      if(!notificationCheckFailed){if(notificationsOn)await disableExpiryNotifications();else await enableExpiryNotifications();}
       await updateNotificationToggle();
     }});
     async function updateNotificationToggle(){
-      try{var reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();notificationsOn=!!(reg&&reg.pushManager&&await reg.pushManager.getSubscription())&&(!consolidatedHousehold()||localStorage.getItem('homestock.push.consolidated-v1')===consolidatedHousehold());}catch(error){notificationsOn=false;}
-      notificationToggle.textContent=notificationsOn?'ביטול התראות':'הפעלת התראות';notificationToggle.setAttribute('aria-pressed',String(notificationsOn));notificationToggle.disabled=false;
+      try{
+        notificationCheckFailed=false;
+        var reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(new URL('./',location.href).href);
+        var subscription=reg&&reg.pushManager&&await reg.pushManager.getSubscription();
+        notificationsOn=!!subscription&&(!consolidatedHousehold()||subscriptionBelongsToHousehold(subscription))&&window.Notification&&Notification.permission==='granted';
+        notificationStatus.textContent=notificationsOn?'ההתראות פעילות במכשיר הזה.':(window.Notification&&Notification.permission==='denied'?'ההתראות חסומות בהגדרות הדפדפן.':'קבלת התראות על מוצרים שתוקפם מסתיים.');
+        notificationToggle.textContent=notificationsOn?'ביטול התראות':'הפעלת התראות';
+        notificationToggle.setAttribute('aria-pressed',String(!!notificationsOn));notificationToggle.disabled=false;
+      }catch(error){notificationCheckFailed=true;notificationStatus.textContent='לא ניתן לבדוק את מצב ההתראות כרגע.';notificationToggle.textContent='בדיקה מחדש';notificationToggle.disabled=false;}
     }
     updateNotificationToggle();
     content.appendChild(h('section',{class:'settings-section settings-notifications-section','aria-label':'התראות תפוגה'},
-      h('h2',{text:'התראות תפוגה'}),notificationToggle));
-    content.appendChild(h('section',{class:'settings-section settings-data-section','aria-label':'ניהול הנתונים'},
-      h('h2',{text:'גיבוי'}),exportButton));
+      h('h2',{text:'התראות תפוגה'}),h('div',{class:'settings-action-row'},notificationToggle,notificationStatus)));
+    function exportData(format,button){
+      button.disabled=true;
+      Promise.all([window.PantryDB.getAll(),window.PantryDB.getAllShopping()]).then(function(data){
+        var rows=[['סוג','שם','מיקום','כמות','יחידה','תוקף','חודש','סכום בש״ח']];
+        data[0].forEach(function(item){rows.push(['מלאי',itemName(item),item.location?t('locations.'+item.location):'',item.quantity,item.unit||'',item.expiryDate||'','','']);});
+        data[1].forEach(function(item){rows.push(['קניות',itemName(item),'',item.quantity,item.unit||'','','','']);});
+        var log=window.PantryDB.getMonthlyLog();Object.keys(log).sort().forEach(function(month){(log[month].expenses||[]).forEach(function(entry){rows.push(['הוצאה',entry.name||'',entry.location?t('locations.'+entry.location):'',entry.quantity||'',entry.unit||'','',month,Number.isSafeInteger(entry.amountAgorot)?entry.amountAgorot/100:'']);});});
+        if(format==='excel'){
+          var csv=rows.map(function(row){return row.map(function(value){var text=String(value==null?'':value);if(/^[\s]*[=+@\-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
+          var url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+          var link=h('a',{href:url,download:'HomeStock-'+ym()+'.csv'});document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+        }else{
+          var frame=document.createElement('iframe');frame.className='settings-print-frame';frame.title='ייצוא ל־PDF';document.body.appendChild(frame);
+          var doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>HomeStock</title><style>body{font-family:Arial,sans-serif;direction:rtl;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:6px;text-align:right;font-size:11px}h1{font-size:20px}@page{size:auto;margin:12mm}</style></head><body><h1>HomeStock — מלאי, קניות והוצאות</h1><table></table></body></html>');doc.close();
+          var table=doc.querySelector('table');rows.forEach(function(row,i){var tr=doc.createElement('tr');row.forEach(function(value){var cell=doc.createElement(i?'td':'th');cell.textContent=String(value==null?'':value);tr.appendChild(cell);});table.appendChild(tr);});
+          frame.contentWindow.focus();frame.contentWindow.print();setTimeout(function(){frame.remove();},60000);
+        }
+      }).catch(function(){showToast('לא ניתן לייצא כרגע. נסו שוב.');}).then(function(){button.disabled=false;});
+    }
+    var excel=h('button',{type:'button',class:'btn settings-action',text:'ייצוא לאקסל',onclick:function(){exportData('excel',excel);}});
+    var pdf=h('button',{type:'button',class:'btn settings-action',text:'ייצוא ל־PDF',onclick:function(){exportData('pdf',pdf);}});
+    content.appendChild(h('section',{class:'settings-section settings-data-section','aria-label':'ייצוא לקובץ'},
+      h('h2',{text:'ייצוא לקובץ'}),h('div',{class:'settings-action-list'},
+        h('div',{class:'settings-action-row'},excel,h('span',{class:'settings-help',text:'קובץ CSV הנפתח באקסל.'})),
+        h('div',{class:'settings-action-row'},pdf,h('span',{class:'settings-help',text:'בחרו שמירה כ־PDF בחלון ההדפסה.'})))));
     content.appendChild(h('section',{class:'settings-section settings-inventory-section','aria-label':'ניהול המלאי'},h('h2',{text:'מלאי'}),
       h('button',{type:'button',class:'btn settings-delete-link',onclick:openClearInventory},uiIcon('trash'),h('span',{text:'מחיקת המלאי'}))));
     content.appendChild(h('p',{class:'settings-version',id:'version',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')}));
