@@ -170,7 +170,7 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
 .trip-section a { text-underline-offset:4px; }
 .all-flights-disclosure > summary { box-shadow:var(--shadow); }
 .select-trigger { background:var(--panel); box-shadow:none; }
-.select-menu { box-shadow:0 14px 36px rgba(24,55,39,.16); }
+.select-menu { box-shadow:0 14px 36px rgba(24,55,85,.16); }
 @media (max-width:620px) { .flight-details div { padding-inline:4px; } }
 
 /* Flight information and archive follow the same open, readable page layout. */
@@ -239,8 +239,8 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
 .trip-section:has(#rome-options-heading) th { min-width: 0; }
 .trip-section:has(#rome-options-heading) caption { text-align: start; font-weight: 700; padding: .7rem 0; }
 
-.preferred-choice { background: #e8f3eb; }
-.preferred-badge { display: inline-block; margin-inline-start: .35rem; padding: .15rem .45rem; border-radius: 1rem; background: #1c5942; color: #fff; font-size: .75rem; white-space: nowrap; }
+.preferred-choice { background: #e8f3fb; }
+.preferred-badge { display: inline-block; margin-inline-start: .35rem; padding: .15rem .45rem; border-radius: 1rem; background: #174b78; color: #fff; font-size: .75rem; white-space: nowrap; }
 
 .current-options-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-block:18px; }
 .current-choice { min-width:0; padding:20px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
@@ -253,5 +253,5 @@ tbody tr:hover { background:color-mix(in srgb,var(--blue-soft) 72%,transparent);
 
 .booking-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
 .booking-form label { display: grid; gap: .35rem; }
-.booking-form input { padding: .6rem; border: 1px solid #b5c7bc; border-radius: .5rem; font: inherit; max-width: 100%; }
+.booking-form input { padding: .6rem; border: 1px solid #b5cbdd; border-radius: .5rem; font: inherit; max-width: 100%; }
 .booking-form button { padding: .7rem 1rem; align-self: end; font: inherit; cursor: pointer; }

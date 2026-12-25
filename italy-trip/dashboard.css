@@ -9,8 +9,8 @@ body[data-page="dashboard"] .page-fact strong { font-size:var(--type-md); }
 .trip-section .section-heading { margin:0 0 18px; padding:0; }
 .trip-section .section-heading h2 { font-size:var(--type-xl); }
 .trip-stays { list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; padding:0; margin:0; }
-.trip-stays li { display:flex; flex-direction:column; gap:6px; padding-top:14px; border-top:4px solid #47926a; }
-.trip-stays li:nth-child(2) { border-color:#a8c7a4; }
+.trip-stays li { display:flex; flex-direction:column; gap:6px; padding-top:14px; border-top:4px solid #3284b9; }
+.trip-stays li:nth-child(2) { border-color:#86b8d6; }
 .trip-stays li:nth-child(3) { border-color:#ba5b4e; }
 .trip-stays li strong { font-size:1.375rem; }
 .trip-stays li span { color:var(--muted); }
@@ -58,17 +58,17 @@ body[data-page="dashboard"] .page-fact strong { font-size:var(--type-md); }
 /* A single panoramic cover anchors the travel journal. */
 body[data-page="dashboard"] .hero { padding-block:38px 20px; }
 .travel-cover { position:relative; width:min(100%,var(--content-max-width)); height:clamp(220px,31vw,380px); margin:0 auto 28px; overflow:hidden; border-radius:18px; background:#7eaaa8 url('assets/como-cover.jpg') center 54% / cover no-repeat; }
-.travel-cover::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg,rgba(13,50,43,.48),transparent 58%); }
+.travel-cover::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg,rgba(13,38,67,.48),transparent 58%); }
 .travel-cover span { position:absolute; z-index:1; bottom:20px; inset-inline-end:24px; color:#fff; direction:ltr; font:600 .9rem/1.2 Georgia,serif; letter-spacing:.15em; }
-body[data-page="dashboard"] .page-summary { padding:20px 22px; border:1px solid var(--line); border-radius:14px; background:#fffefa; gap:16px 34px; }
+body[data-page="dashboard"] .page-summary { padding:20px 22px; border:1px solid var(--line); border-radius:14px; background:#ffffff; gap:16px 34px; }
 body[data-page="dashboard"] .page-fact { display:grid; gap:4px; }
 .trip-route { margin-block:48px 36px; }
 .trip-stays { gap:14px; counter-reset:stays; }
-.trip-stays li { position:relative; min-height:140px; padding:22px; border:1px solid var(--line); border-top:4px solid #205941; border-radius:12px; background:#fffefa; }
-.trip-stays li:nth-child(2) { border-top-color:#4c8792; }
+.trip-stays li { position:relative; min-height:140px; padding:22px; border:1px solid var(--line); border-top:4px solid #205f91; border-radius:12px; background:#ffffff; }
+.trip-stays li:nth-child(2) { border-top-color:#4b98c3; }
 .trip-stays li:nth-child(3) { border-top-color:#b36551; }
 .trip-stays li span { font-size:.98rem; }
-.trip-budget { padding:24px 26px; border-radius:14px; background:#eaf1ed; }
+.trip-budget { padding:24px 26px; border-radius:14px; background:#edf4fb; }
 .overview-list { border-top:1px solid var(--line); }
 .overview-row { padding-block:20px; }
 @media(max-width:600px) {
@@ -101,19 +101,14 @@ body[data-page="dashboard"] .travel-cover { height:clamp(180px, 24vw, 280px); ma
 body[data-page="dashboard"] .page-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:16px; padding:18px 22px; }
 body[data-page="dashboard"] .page-fact { min-width:0; }
 body[data-page="dashboard"] .page-fact strong { overflow-wrap:anywhere; }
-.booked-spotlight { margin-top:26px; padding:25px 28px; background:#edf4ef; border:1px solid #d5e4d9; border-radius:14px; }
+.booked-spotlight { margin-top:26px; padding:25px 28px; background:#edf5fc; border:1px solid #d2e3f1; border-radius:14px; }
 .booking-topline { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.booking-kicker { color:#527164; font-size:.92rem; font-weight:600; }
-.booking-topline h2 { margin:2px 0 0; font-size:1.5rem; color:#173f35; }
-.booking-link { color:#215845; font-weight:700; white-space:nowrap; }
+.booking-kicker { color:#526d85; font-size:.92rem; font-weight:600; }
+.booking-topline h2 { margin:2px 0 0; font-size:1.5rem; color:#173f64; }
+.booking-link { color:#1d5b8e; font-weight:700; white-space:nowrap; }
 .booking-empty { margin:18px 0 0; color:var(--muted); }
-.flight-legs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-top:20px; }
-.flight-leg { display:grid; align-content:start; gap:4px; padding-top:14px; border-top:1px solid #bfd4c5; }
-.flight-leg > span { color:#527164; font-size:.95rem; }
-.flight-leg strong { color:#173f35; font-size:1.15rem; }
-.flight-leg bdi { justify-self:start; color:#405f50; font-size:1rem; }
-.flight-total { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin-top:20px; padding-top:14px; border-top:1px solid #bfd4c5; }
-.flight-total span { color:#527164; }
+.flight-total { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin-top:20px; padding-top:14px; border-top:1px solid #c4d9e9; }
+.flight-total span { color:#526d85; }
 .flight-total strong { font-size:1.15rem; }
 body[data-page="dashboard"] .trip-route { margin-block:32px; }
 body[data-page="dashboard"] .trip-stays li { min-height:72px; padding:16px 18px; }
@@ -129,8 +124,6 @@ body[data-page="dashboard"] details.trip-section > summary { cursor:pointer; col
  .booked-spotlight { padding:20px; }
  .booking-topline { align-items:flex-start; }
  .booking-topline h2 { font-size:1.3rem; }
- .flight-legs { grid-template-columns:1fr; gap:12px; }
- .flight-leg { padding-top:12px; }
 }
 
 /* Route sits directly after the cover; all trip-specific choices stay local. */
@@ -140,7 +133,7 @@ body[data-page="dashboard"] .trip-route .section-heading { margin-bottom:16px; }
 .stay-editor summary { cursor:pointer; font-weight:600; }
 .stay-editor form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-top:14px; }
 .stay-editor label { display:grid; gap:4px; }
-.stay-editor input { width:92px; padding:8px; border:1px solid #b5c7bc; border-radius:7px; background:#fff; }
-.stay-editor button { padding:8px 12px; border:1px solid #215845; border-radius:7px; background:#215845; color:#fff; cursor:pointer; }
+.stay-editor input { width:92px; padding:8px; border:1px solid #b5cbdd; border-radius:7px; background:#fff; }
+.stay-editor button { padding:8px 12px; border:1px solid #1d5b8e; border-radius:7px; background:#1d5b8e; color:#fff; cursor:pointer; }
 .stay-editor p { width:100%; margin:0; color:var(--muted); }
 body[data-page="dashboard"] .booked-spotlight { margin-top:30px; }

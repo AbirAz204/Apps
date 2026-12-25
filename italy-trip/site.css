@@ -2,24 +2,24 @@
   color-scheme: light;
   --bg: #ffffff;
   --panel: #ffffff;
-  --panel-soft: #f3f7f4;
-  --soft: #f3f7f4;
-  --text: #192d26;
-  --muted: #52655c;
-  --line: #d6e1d9;
-  --blue: #146244;
-  --blue-2: #18724e;
-  --blue2: #18724e;
-  --blue-soft: #edf5ef;
-  --good: #146244;
-  --green: #146244;
-  --green-soft: #edf5ef;
+  --panel-soft: #f2f6fb;
+  --soft: #f2f6fb;
+  --text: #1b2e45;
+  --muted: #53677d;
+  --line: #d6e1ed;
+  --blue: #1c5f96;
+  --blue-2: #2877ae;
+  --blue2: #2877ae;
+  --blue-soft: #edf5fc;
+  --good: #1c5f96;
+  --green: #1c5f96;
+  --green-soft: #edf5fc;
   --accent: #ac343a;
   --warn: #9b342f;
-  --shadow: 0 10px 28px rgba(26,63,43,.07);
-  --page-wash: linear-gradient(180deg,#f5faf6 0,transparent 420px);
+  --shadow: 0 10px 28px rgba(26,58,88,.07);
+  --page-wash: linear-gradient(180deg,#f3f8fd 0,transparent 420px);
   --header-bg: rgba(255,255,255,.96);
-  --hero-wash: linear-gradient(90deg,transparent,#f4f9f5 28%,#f4f9f5 72%,transparent);
+  --hero-wash: linear-gradient(90deg,transparent,#f3f8fd 28%,#f3f8fd 72%,transparent);
   --site-max-width: 1240px;
   --content-max-width: 1120px;
   --text-max-width: 680px;
@@ -192,7 +192,7 @@ main {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  box-shadow: 0 5px 14px rgba(20,98,68,.14);
+  box-shadow: 0 5px 14px rgba(28,95,150,.14);
 }
 .brand-logo {
   display: block;
@@ -282,7 +282,7 @@ main {
   transform: translateX(-50%);
   pointer-events: none;
   border-bottom: 1px solid var(--line);
-  background:linear-gradient(180deg,#f6faf6 0%,#fff 100%);
+  background:linear-gradient(180deg,#f4f8fc 0%,#fff 100%);
 }
 .hero::after {
   content: "";
@@ -509,12 +509,12 @@ tbody tr:last-child td { border-bottom: 0; }
   *,*::before,*::after { scroll-behavior: auto!important; transition: none!important; }
 }
 
-/* Shared reading layout: white canvas, green navigation and clear type. */
+/* Shared reading layout: white canvas, blue navigation and clear type. */
 :root {
   --content-max-width: 1040px;
   --text-max-width: 760px;
   --page-wash: none;
-  --header-bg: #1c5942;
+  --header-bg: #174b78;
   --type-xs: 1rem;
   --type-sm: 1rem;
   --type-md: 1.125rem;
@@ -528,16 +528,16 @@ body { background:#fff; }
 .site-header::before { background:var(--header-bg); border:0; backdrop-filter:none; -webkit-backdrop-filter:none; }
 .site-brand { color:#fff; }
 .site-brand-copy strong { color:#fff; font-size:1.125rem; }
-.site-brand-copy small { color:#e4f1e8; font-size:.875rem; }
+.site-brand-copy small { color:#e5f1fc; font-size:.875rem; }
 .page-tabs { gap:4px; }
-.page-tab { color:#e4f1e8; min-width:auto; padding-inline:16px; font-size:1.0625rem; }
+.page-tab { color:#e5f1fc; min-width:auto; padding-inline:16px; font-size:1.0625rem; }
 .page-tab:hover { color:#fff; background:rgba(255,255,255,.09); }
 .page-tab[aria-current="page"] { color:#fff; }
 .page-tab::after { background:#f1a899; height:3px; }
-.tab-status { color:#e4f1e8; }
+.tab-status { color:#e5f1fc; }
 .hero { align-items:flex-start; justify-content:flex-start; text-align:start; min-height:0; padding:42px 0 24px; }
 .hero::before,.hero::after { display:none; }
-.hero h1 { color:#153f2e; line-height:1.2; letter-spacing:-.02em; }
+.hero h1 { color:#173f64; line-height:1.2; letter-spacing:-.02em; }
 .hero .eyebrow { font-size:1.0625rem; }
 .hero > p:not(.eyebrow) { margin:10px 0 0; font-size:1.1875rem; }
 .page-fact span { font-size:1rem; }
@@ -557,9 +557,9 @@ body { background:#fff; }
 }
 
 /* Shared layout for the four public trip pages. */
-:root { --site-max-width: 1180px; --content-max-width: 1040px; --text:#172a22; --muted:#53655b; --line:#dbe6dc; --blue:#176340; --blue-2:#217a50; --accent:#b83c3c; --panel-soft:#f3f8f4; }
+:root { --site-max-width: 1180px; --content-max-width: 1040px; --text:#1a2f46; --muted:#53677d; --line:#dbe5ef; --blue:#1c5f96; --blue-2:#2877ae; --accent:#b83c3c; --panel-soft:#f3f8fd; }
 .site-header { min-height:80px; }
-.site-header::before { background:#164d37; }
+.site-header::before { background:#174b78; }
 .page-tabs { gap:3px; }
 .page-tab[aria-current="page"]::after { background:#f1b8ab; }
 .hero { padding-block:46px 26px; }
@@ -576,37 +576,37 @@ body { background:#fff; }
 .attraction-list p { margin:0; }
 @media (max-width:760px) { .site-header { padding-top:12px; } .page-tabs { width:100%; } .page-tab { flex:1 0 auto; min-width:0; } .hero { padding-block:30px 22px; } .page-summary { gap:0; } .page-fact { text-align:start; } .comparison-table { min-width:800px; } }
 
-/* Travel journal: quiet paper, lake blue and deep green. */
+/* Travel journal: quiet paper, lake blue and deep blue. */
 :root {
-  --bg:#f7f7f2; --panel:#fffefa; --panel-soft:#eef3ef; --soft:#eef3ef;
-  --text:#23352e; --muted:#596b60; --line:#d8e2d9; --blue:#215845;
-  --blue-2:#347363; --accent:#ad594c; --header-bg:#173f35;
+  --bg:#f5f8fc; --panel:#ffffff; --panel-soft:#edf4fb; --soft:#edf4fb;
+  --text:#22364c; --muted:#566a7f; --line:#d4e1ee; --blue:#1d5b8e;
+  --blue-2:#327fb0; --accent:#ad594c; --header-bg:#173f64;
   --site-max-width:1200px; --content-max-width:1060px;
 }
 body { background:var(--bg); direction:rtl; }
 .site-header,.site-brand,.page-tabs,.page-tab { direction:rtl; }
-.site-header::before { background:#173f35; }
+.site-header::before { background:#173f64; }
 .site-header { min-height:76px; }
 .brand-mark,.brand-logo { border-radius:50%; }
 .page-tab[aria-current="page"]::after { background:#dbb883; }
 .hero { padding:44px 0 24px; }
 .hero .eyebrow { color:#a44e43; }
-.hero h1 { color:#173f35; }
+.hero h1 { color:#173f64; }
 .page-summary { background:transparent; border-color:var(--line); }
-.section-heading h2 { color:#173f35; }
+.section-heading h2 { color:#173f64; }
 a { text-underline-offset:4px; }
-.rome-option { border:1px solid #d9e3db; background:#fffefa; border-radius:14px; overflow:hidden; }
-.rome-option summary { position:relative; display:flex; align-items:center; gap:.65rem; padding:18px 22px; cursor:pointer; list-style:none; font-weight:700; color:#174d3b; }
+.rome-option { border:1px solid #d7e3ef; background:#ffffff; border-radius:14px; overflow:hidden; }
+.rome-option summary { position:relative; display:flex; align-items:center; gap:.65rem; padding:18px 22px; cursor:pointer; list-style:none; font-weight:700; color:#194d78; }
 .rome-option summary::-webkit-details-marker { display:none; }
 .rome-option summary::after { content:'+'; margin-inline-start:auto; color:#a44e43; font-size:1.5rem; line-height:1; }
 .rome-option[open] summary::after { content:'−'; }
 .rome-option[open] summary { border-bottom:1px solid var(--line); }
 .rome-option .option-content { padding:4px 22px 20px; }
-.rome-option:focus-within { box-shadow:0 0 0 3px #b4cfc0; }
+.rome-option:focus-within { box-shadow:0 0 0 3px #b4d0e6; }
 .scroll-note { display:none; font-size:.95rem; color:var(--muted); }
 .rome-option table { min-width:350px !important; }
 .rome-option th,.rome-option td { min-width:0; white-space:normal; }
-.rome-option caption { font-weight:700; color:#215845; }
+.rome-option caption { font-weight:700; color:#1d5b8e; }
 .rome-option bdi, .preferred-table bdi { direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
 @media (max-width:760px) {
   .scroll-note { display:block; }
@@ -624,3 +624,11 @@ a { text-underline-offset:4px; }
   ::view-transition-old(trip-navigation),
   ::view-transition-new(trip-navigation) { animation-duration: 120ms; }
 }
+
+/* Booked flights shown on the home and flight pages. */
+.flight-legs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-top:20px; }
+.flight-leg { display:grid; align-content:start; gap:4px; padding-top:14px; border-top:1px solid #c4d9e9; }
+.flight-leg > span { color:#526d85; font-size:.95rem; }
+.flight-leg strong { color:#173f64; font-size:1.15rem; }
+.flight-leg bdi { justify-self:start; color:#405e79; font-size:1rem; }
+@media (max-width:760px) { .flight-legs { grid-template-columns:1fr; gap:12px; } .flight-leg { padding-top:12px; } }

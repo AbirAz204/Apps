@@ -30,7 +30,7 @@ function buildSiteHeader() {
   const mark = createElement("span", "brand-mark");
   mark.setAttribute("aria-hidden", "true");
   const logo = createElement("img", "brand-logo");
-  logo.src = siteUrl("assets/italy-mark.svg");
+  logo.src = siteUrl("assets/italy-mark-blue.svg");
   logo.alt = "";
   logo.width = 40;
   logo.height = 40;
