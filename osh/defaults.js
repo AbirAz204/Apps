@@ -1,5 +1,6 @@
 const REV='osh-catalog-v1',MARKER='catalog:defaults:v1';
 const REV2='osh-catalog-v2',MARKER2='catalog:defaults:v2';
+const REV3='osh-catalog-v3',MARKER3='catalog:places:v3';
 const groups=[
   ['groceries','סופר וקניות',['סופרמרקט ומזון','מזון','סופרמרקט','מצרכים'],[
     ['shufersal','שופרסל','Shufersal'],['rami-levy','רמי לוי'],['yochananof','יוחננוף'],['victory','ויקטורי'],['osher-ad','אושר עד'],['hazi-hinam','חצי חינם'],['tiv-taam','טיב טעם'],['carrefour','קרפור','Carrefour'],['ampm','AM:PM','אם פם'],['freshmarket','פרשמרקט'],['keshet','קשת טעמים']]],
@@ -30,10 +31,45 @@ const groups=[
   ['other','שונות',['אחר'],[]]
 ];
 const onlinePlaces=[['amazon','Amazon','אמזון'],['aliexpress','AliExpress','אלי אקספרס'],['ebay','eBay','איביי'],['iherb','iHerb','אייהרב']];
+// Only businesses whose primary activity has a clear category are assigned.
+// Multi-purpose marketplaces and financial providers are intentionally unassigned.
+const additionalPlaces=[
+ ['groceries',[
+  ['machanei-hashuk','מחסני השוק','Machanei Hashuk'],['machasanei-lahav','מחסני להב'],['super-yuda','סופר יודה','סופר יהודה'],['king-store','קינג סטור','King Store'],['super-cofix','סופר קופיקס','Super Cofix'],['shuk-hair','שוק העיר']]],
+ ['home',[
+  ['jysk','JYSK','יסק'],['arcosteel','ארקוסטיל','Arcosteel'],['domo','דומו','DOMO'],['kitan','כיתן'],['h-o-home','H&O HOME']]],
+ ['electronics',[
+  ['istore','iStore','אייסטור'],['gomobile','GoMobile','גו מובייל'],['samsung-mobile','Samsung','סמסונג']]],
+ ['dining',[
+  ['golda','גולדה','Golda'],['burger-king','בורגר קינג','Burger King'],['cafe-joe','קפה ג׳ו','קפה גו','Cafe Joe'],['cofix','קופיקס','Cofix'],['bbb','BBB','בורגוס בורגר בר'],['japanika','ג׳פניקה','גפניקה','Japanika'],['rebar','ריבר','Rebar'],['pizzashemesh','פיצה שמש'],['napis','נאפיס'],['shipudei-tzipora','שיפודי ציפורה'],['sushia','סושיה','Sushia']]],
+ ['clothing',[
+  ['pull-bear','Pull&Bear','פול אנד בר'],['bershka','Bershka','ברשקה'],['mango','Mango','מנגו'],['american-eagle','American Eagle','אמריקן איגל'],['factory54','Factory 54','פקטורי 54'],['castro-kids','קסטרו קידס','Castro Kids'],['scoop','סקופ','Scoop'],['twentyfourseven','טוונטי פור סבן','TwentyFourSeven'],['footlocker','Foot Locker','פוט לוקר']]],
+ ['transport',[
+  ['egged','אגד','Egged'],['dan-bus','דן תחבורה ציבורית','דן אוטובוסים'],['metropoline','מטרופולין'],['afikim-bus','אלקטרה אפיקים','אפיקים תחבורה'],['moovit','מוביט','Moovit'],['ravpass','רב פס','רב-פס','Rav-Pass']]],
+ ['leisure',[
+  ['ticketmaster','טיקטמאסטר','Ticketmaster'],['eventim','אוונטים','Eventim'],['kupat-bravo','קופת בראבו','Bravo Tickets'],['hadran','הדרן'],['israel-museum','מוזיאון ישראל'],['tel-aviv-museum','מוזיאון תל אביב']]],
+ ['health',[
+  ['assuta','אסותא','Assuta'],['terem','טרם'],['clalit-smile','כללית סמייל'],['maccabi-dent','מכבי דנט','מכבידנט'],['optica-halperin','אופטיקה הלפרין'],['superpharm-optic','סופר פארם אופטיק'],['neopharm','ניאופרם']]],
+ ['communications',[
+  ['disneyplus','Disney+','דיסני פלוס'],['apple-tv-plus','Apple TV+','אפל טיוי פלוס'],['deezer','Deezer','דיזר'],['amazon-prime-video','Prime Video','פריים וידאו'],['chatgpt-plus','ChatGPT Plus','צ׳אט ג׳יפיטי פלוס'],['golan-telecom','גולן טלקום'],['hot-mobile','הוט מובייל','HOT Mobile'],['019-mobile','019 מובייל'],['wecom','ויקום','wecom'],['bezeq-international','בזק בינלאומי']]],
+ ['pets',[
+  ['petland','פטלנד','Petland'],['gag-lachayot','גג לחיות'],['chay-kef','חי כיף']]],
+ ['travel',[
+  ['elal','אל על','EL AL','Elal'],['israir','ישראייר','Israir'],['arkia','ארקיע','Arkia'],['booking-com','Booking.com','בוקינג'],['airbnb','Airbnb','איירבנב'],['eshet-tours','אשת טורס'],['gulliver','גוליבר תיירות'],['issta','איסתא'],['ryanair','Ryanair','ריינאייר'],['wizzair','Wizz Air','וויז אייר']]],
+ ['education',[
+  ['udemy','Udemy','יודמי'],['coursera','Coursera','קורסרה'],['campus-il','קמפוס IL','Campus IL']]],
+ ['gifts',[
+  ['pitchon-lev','פתחון לב'],['latet','לתת']]]
+];
 export const normalizeName=name=>String(name||'').normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const placeKey=value=>normalizeName(value)||String(value||'').normalize('NFKC').trim();
 const matches=(entity,name)=>[entity.name,...(entity.aliases||[])].some(value=>placeKey(value)===placeKey(name));
-export function findPlace(places,name){return places.find(place=>matches(place,name))}
+export function findPlace(places,name){
+ const matching=places.filter(place=>matches(place,name));
+ if(!matching.length)return undefined;
+ const keys=new Set(matching.flatMap(p=>[p.name,...(p.aliases||[])]).map(placeKey));
+ return places.find(p=>(!p.id?.startsWith('default:place:')||![REV,REV2,REV3].includes(p.rev))&&[p.name,...(p.aliases||[])].some(value=>keys.has(placeKey(value))))||matching[0];
+}
 // Fold the untouched old pharmacy category into health while keeping the old
 // record for interoperability. Never merge a customized category or budget.
 function mergeLegacyPharmacy(db){
@@ -97,13 +133,26 @@ export function seedDefaults(db){
     }
     db.entities[MARKER2]={id:MARKER2,kind:'catalog-migration',updatedAt:'2026-11-25T00:00:00.000Z',rev:REV2};changed=true;
   }
+  if(!db.entities[MARKER3]){
+    for(const [categorySlug,places] of additionalPlaces){
+      const group=groups.find(g=>g[0]===categorySlug),id='default:category:'+categorySlug;
+      const category=db.entities[id]||Object.values(db.entities).find(e=>e.kind==='category'&&!e.deleted&&!e.archived&&[group[1],...group[2]].some(n=>matches(e,n)));
+      if(!category||category.deleted||category.archived)continue;
+      for(const [slug,name,...aliases] of places){
+        const placeId='default:place:'+slug;
+        if(db.entities[placeId]||Object.values(db.entities).some(e=>e.kind==='place'&&[name,...aliases].some(n=>matches(e,n))))continue;
+        db.entities[placeId]={id:placeId,kind:'place',name,aliases,category:category.id,updatedAt:'2026-11-25T00:00:00.000Z',rev:REV3};
+      }
+    }
+    db.entities[MARKER3]={id:MARKER3,kind:'catalog-migration',updatedAt:'2026-11-25T00:00:00.000Z',rev:REV3};changed=true;
+  }
   return mergeLegacyPharmacy(db)||changed;
 }
 // Untouched starter data must not prevent a new device from opening its user's
 // existing encrypted GitHub vault. User changes still block replacement.
 export function hasUserContent(db){return Object.values(db.entities).some(e=>
   ['transaction','template','planned','category','place'].includes(e.kind)&&
-    !(e.id.startsWith('default:')&&[REV,REV2,REV+':catalog-v2',REV+':pharmacy-health-v2'].includes(e.rev))||
+    !(e.id.startsWith('default:')&&[REV,REV2,REV3,REV+':catalog-v2',REV+':pharmacy-health-v2'].includes(e.rev))||
   e.kind==='expense-budget'||e.kind==='month'&&(e.expenseBudget>0||e.expenseBudgetOverride||(e.budgets||[]).some(b=>b.amount>0)))}
 
 export const expenseGroupLabels={living:'מחיה',leisure:'מותרות'};
@@ -127,4 +176,12 @@ export function isFoodCategory(category){
 }
 export function isOnlineCategory(category={}){
  return category.id==='default:category:online'||['קניות באינטרנט','קניות אונליין'].some(n=>normalizeName(n)===normalizeName(category.name));
+}
+export function suggestedPlaceCategory(db,place){
+ if(!place?.category||place.deleted)return '';
+ // Delivery platforms can contain either groceries or prepared food. Respect a
+ // user's explicit mapping, but do not guess from an untouched starter entry.
+ if(['default:place:wolt','default:place:ten-bis'].includes(place.id)&&[REV,REV2,REV3].includes(place.rev))return '';
+ const category=db.entities[place.category];
+ return category&&!category.deleted&&!category.archived&&!isOnlineCategory(category)?category.id:'';
 }

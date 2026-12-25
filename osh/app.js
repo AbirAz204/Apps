@@ -1,11 +1,11 @@
-import * as M from './model.js?v=1.17.15';
-import * as V from './vault.js?v=1.17.15';
-import * as S from './sync.js?v=1.17.15';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.15';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,isOnlineCategory} from './defaults.js?v=1.17.15';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.15';
-import {startUpdates} from './updates.js?v=1.17.15';
-import * as P from './push.js?v=1.17.15';
+import * as M from './model.js?v=1.17.16';
+import * as V from './vault.js?v=1.17.16';
+import * as S from './sync.js?v=1.17.16';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.16';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.16';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.16';
+import {startUpdates} from './updates.js?v=1.17.16';
+import * as P from './push.js?v=1.17.16';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -367,6 +367,23 @@ function bindAccount(form,getType,manual=false){
  place?.addEventListener('input',refresh);
  refresh();
 }
+function bindPlaceCategory(form,getType,manual=false){
+ const {name,category,type}=form.elements;
+ if(!name||!category)return;
+ const places=M.list(db,'place');
+ let autoValue='',updating=false;
+ category.addEventListener('change',()=>{if(!updating){manual=true;autoValue=''}});
+ const refresh=()=>{
+  if(manual||getType()!=='expenses')return;
+  const value=suggestedPlaceCategory(db,findPlace(places,name.value.trim()));
+  if(!value&&(!autoValue||category.value!==autoValue))return;
+  if(category.value===value)return;
+  autoValue=value;category.value=value;updating=true;
+  category.dispatchEvent(new Event('change',{bubbles:true}));updating=false;
+ };
+ name.addEventListener('input',refresh);
+ type?.addEventListener('change',refresh);
+}
 function plannedForm(id,type='expenses'){
  const original=db.entities[id]||{},start=original.kind==='template'?(M.nextRecurringMonth(original,month)||month):month;
  const p=original.kind==='template'?{...original,...M.templateAt(original,start),month:start}:original;
@@ -401,6 +418,7 @@ function plannedForm(id,type='expenses'){
  form.querySelector('[data-plan-duration]').addEventListener('change',refresh);
  refresh();
  bindAccount(form,()=>form.elements.type.value,Boolean(p.id));
+ bindPlaceCategory(form,()=>form.elements.type.value,Boolean(id));
  bindForm(async f=>{
   const type=f.get('type')??p.type,category=type==='expenses'?f.get('category'):'';
   if(type==='expenses'&&!category)throw Error('יש לבחור קטגוריה להוצאה');
@@ -433,7 +451,6 @@ function reviewConfirmation(p){
  });
 }
 async function transactionForm(id,type,draft={}){const old=id?db.entities[id]:null;type=old?.type||type||(['income','expenses','savings'].includes(view)?view:'expenses');const categories=M.list(db,'category'),places=M.list(db,'place');if(type==='expenses'&&!categories.length){categoryForm();return}const confirmed=old?.planned?db.entities[old.planned]:null,canUndo=!confirmed?.deleted&&confirmed?.status==='paid'&&confirmed.transaction===old?.id;const t=old||{},date=old?.date||(month===M.monthNow()?M.today():M.dateFor(month,Math.min(new Date().getDate(),28)));sheet(old?'עריכת תנועה':'הוספה מהירה',`<form>${!old?`<div class="tabs">${['income','expenses','savings'].map(tp=>action('change-add-type',labels[tp],`type="button" data-type="${tp}"`,type===tp?'selected':'')).join('')}</div>`:''}<div class="form-grid"><label>סכום${numberInput('amount',t.amount?t.amount/100:'')}</label><label>מטבע<select name="currency"><option value="ILS">₪ שקל</option><option value="USD" ${t.currency==='USD'?'selected':''}>$ דולר</option></select></label></div><label>${type==='expenses'?'מקום':type==='income'?'מקור הכנסה':'יעד החיסכון'}<input id="entry-name" name="name" required maxlength="120" value="${esc(t.place||t.name)}" list="entry-names" placeholder="${type==='expenses'?'למשל, סופרמרקט':type==='income'?'למשל, משכורת':'למשל, חשבון השקעות'}"></label><datalist id="entry-names">${[...new Set((type==='expenses'?places.map(x=>x.name):[...M.list(db,'template'),...M.list(db,'transaction')].filter(x=>x.type===type).map(x=>x.name)))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${type==='expenses'?`<label>קטגוריה<select name="category" required>${options(categories,t.category)}</select></label>`:''}${!old?.refundOf?accountField(type,{...t,type}):''}<label>תאריך<input name="date" type="date" required value="${date}" max="9999-12-31"></label>${old?.currency==='USD'?`<p class="note">${old.rate?`שער: ${old.rate} · מתאריך ${esc(old.rateDate)}${old.estimated?' · הערכה':''}`:'ממתין לשער דולר'}</p>`:''}<div class="edit-actions"><button class="primary wide" type="submit">שמירה</button>${old?`${M.refundableAmount(db,old)>0?action('refund','החזר',`type="button" data-id="${old.id}"`):''}${canUndo?action('undo','ביטול אישור',`type="button" data-id="${confirmed.id}"`,'danger'):action('delete-transaction','מחיקה',`type="button" data-id="${old.id}"`,'danger')}`:''}</div></form>`,!old?'quick-entry':'');
-if(type==='expenses')modal.querySelector('#entry-name').addEventListener('input',e=>{const place=findPlace(places,e.target.value.trim());if(place?.category&&!isOnlineCategory(db.entities[place.category]))modal.querySelector('[name=category]').value=place.category});
 const entryForm=modal.querySelector('form');
 if(!old){
  const fields=entryForm.elements,saved=draft[type];
@@ -442,6 +459,7 @@ if(!old){
  quickDrafts.set(entryForm,{draft,type});
 }
 bindAccount(entryForm,()=>type,Boolean(old||draft[type]?.account));
+if(type==='expenses')bindPlaceCategory(entryForm,()=>type,Boolean(old||draft[type]?.category));
 bindForm(async f=>{const name=f.get('name').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place:type==='expenses'?name:'',amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD')Object.assign(transaction,await S.rateFor(db,date));else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
