@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "app": "italy-trip",
-  "version": "1.0.21",
-  "sourceCommit": "c90ee04c5611064a9ecee7f38721f1a1a511bfbe",
+  "version": "1.0.22",
+  "sourceCommit": "304b394617d2f63aa7fad4db515d5f0a980d642a",
   "files": {
-    "index.html": "dbb2c722355ea40b7cea2430e68c5f6abe90637ecd45d62920248c3b458f68a8",
-    "flights/index.html": "6fcb59809cb18c4b3f5cfed81c7c8b63bebdd52927d293cd0547468e1bbebd1f",
-    "hotels/index.html": "208043b033a94a1c2cc984e856905f371db139a632554dd64ff3c3de6c79fd82",
-    "attractions/index.html": "35d5da93e28bca9239b92ac372b16d449fc485d5a27de9b248c89d8db1af1b95",
+    "index.html": "75e989c4bd5e8db64df628555aafb29bc428a0dfb69fd46eef55e8946fde5955",
+    "flights/index.html": "2629475235c34a8026087d6660e45fb1049fccbea539ec980bfc377fcf4d43a8",
+    "hotels/index.html": "6764b0d0b089030c572d5acf5cd5c8768875b72b68741083fe45e9ec06dae4c2",
+    "attractions/index.html": "98132d84e66a3a25694b9988b05b8de3fbb1c33927aaac3b1b71fcccd0481896",
     "flights.html": "06f943b7110773dd788e68ba722ccf7f5d49c5884020fa78ffccf714d899467c",
     "dashboard.html": "28c459cb653c77f8fc165bbbe895058ef85bb6a54f32ee7a0f2cadcc24563d83",
     "may-june.html": "aa5cf3d78734e683a857cc294e3d2d6d938aec8ec94743243d99c7929081abee",
-    "site.css": "7f18bdc22fe0d50f624971a18f60c008f41632793cf158f99924c59d285154ec",
+    "site.css": "b190141736222054599c3a271930b629cb165cdfa9afded000d0320797a8e059",
     "dashboard.css": "f3dc6c418b944cae351774a6083189785a43ce24821726d537200c0f9a62cc8e",
     "flights.css": "8d2bcc62e77f8dada87d4349897486b5fe0b540c5d4bc3c663d95cdc658d5837",
     "hotels.css": "b4c80f0a6ef89c020e5a0346ad5066ed86590b2b1320b775e14ac18171b84f6b",
@@ -30,6 +30,6 @@
     "assets/como-cover.jpg": "d01b68d86099c9789496b5fafa4e3e5cfdcc8c25f7658909e4f3c47a7a8a22ba",
     "data/flights.json": "a3875c0598d95c0a3100f4c22b374cdad6ad58da222def4a344d914797dfd13d",
     "data/hotels.json": "99d48296e108d0b20bdaae7a4e28eef28e554df55ed9b02d726216a12cc08ce4",
-    "version.txt": "7286e9e991f1ea45332ee7469738eeb25de2ba0906be5b867a9fc7b115c55f92"
+    "version.txt": "a2e1300378b78f70c6c47361a4c6913080185b5ae567ccb836a5e7b31daf16ee"
   }
 }

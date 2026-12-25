@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="site.css?v=38">
+  <link rel="stylesheet" href="site.css?v=39">
   <link rel="stylesheet" href="dashboard.css?v=22">
   <script src="site.js?v=17" defer></script>
 </head>
@@ -35,11 +35,35 @@
   </section>
   <section class="trip-section booked-spotlight" aria-labelledby="home-flight-heading">
     <div class="booking-topline"><div><h2 id="home-flight-heading">טיסות</h2></div><a class="booking-link" href="flights/">לפרטי הטיסות</a></div>
-    <p><bdi dir="ltr">Wizz Air</bdi> · שעות מקומיות</p>
-    <div class="flight-legs">
-      <div class="flight-leg"><span>הלוך · 31.5.2027</span><strong><bdi dir="ltr">TLV → MXP</bdi></strong><bdi dir="ltr">10:50–14:05</bdi></div>
-      <div class="flight-leg"><span>חזור · 10.6.2027</span><strong><bdi dir="ltr">FCO → TLV</bdi> · רומא פיומיצ׳ינו</strong><bdi dir="ltr">16:30–21:00</bdi></div>
-    </div>
+    <div class="ticket-grid">
+<article class="flight-ticket" aria-label="טיסת הלוך · 31.5.2027">
+  <div class="ticket-head"><span class="ticket-direction">✈ <span>הלוך</span></span><span class="ticket-airline" dir="ltr">WIZZ AIR</span></div>
+  <div class="ticket-route" dir="ltr">
+    <div class="ticket-airport"><strong>TLV</strong><span dir="rtl">תל אביב</span></div>
+    <div class="ticket-path" aria-hidden="true"><span>✈</span></div>
+    <div class="ticket-airport ticket-arrival"><strong>MXP</strong><span dir="rtl">מילאנו מלפנסה</span></div>
+  </div>
+  <div class="ticket-details">
+    <div><span>תאריך</span><strong><bdi dir="ltr">31.5.2027</bdi></strong></div>
+    <div><span>המראה</span><strong><bdi dir="ltr">10:50</bdi></strong></div>
+    <div><span>נחיתה</span><strong><bdi dir="ltr">14:05</bdi></strong></div>
+  </div>
+</article>
+<article class="flight-ticket" aria-label="טיסת חזור · 10.6.2027">
+  <div class="ticket-head"><span class="ticket-direction">✈ <span>חזור</span></span><span class="ticket-airline" dir="ltr">WIZZ AIR</span></div>
+  <div class="ticket-route" dir="ltr">
+    <div class="ticket-airport"><strong>FCO</strong><span dir="rtl">רומא פיומיצ׳ינו</span></div>
+    <div class="ticket-path" aria-hidden="true"><span>✈</span></div>
+    <div class="ticket-airport ticket-arrival"><strong>TLV</strong><span dir="rtl">תל אביב</span></div>
+  </div>
+  <div class="ticket-details">
+    <div><span>תאריך</span><strong><bdi dir="ltr">10.6.2027</bdi></strong></div>
+    <div><span>המראה</span><strong><bdi dir="ltr">16:30</bdi></strong></div>
+    <div><span>נחיתה</span><strong><bdi dir="ltr">21:00</bdi></strong></div>
+  </div>
+</article>
+</div>
+    <p class="ticket-note">השעות מוצגות לפי השעה המקומית בכל שדה תעופה.</p>
   </section>
   <section class="trip-section overview" aria-label="מלונות ואטרקציות">
     <div class="overview-list">

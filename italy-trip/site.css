@@ -632,3 +632,41 @@ a { text-underline-offset:4px; }
 .flight-leg strong { color:#173f64; font-size:1.15rem; }
 .flight-leg bdi { justify-self:start; color:#405e79; font-size:1rem; }
 @media (max-width:760px) { .flight-legs { grid-template-columns:1fr; gap:12px; } .flight-leg { padding-top:12px; } }
+
+/* Flight tickets */
+.ticket-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-top:20px; }
+.flight-ticket { min-width:0; overflow:hidden; background:#fff; border:1px solid #cddfec; border-radius:18px; box-shadow:0 9px 26px rgba(28,72,108,.09); }
+.ticket-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 18px; color:#fff; background:linear-gradient(115deg,#174b78,#277cac); }
+.ticket-direction { display:flex; align-items:center; gap:8px; font-weight:700; }
+.ticket-airline { font-size:.76rem; font-weight:800; letter-spacing:.12em; }
+.ticket-route { display:grid; grid-template-columns:auto minmax(40px,1fr) auto; align-items:center; gap:12px; padding:23px 20px 18px; }
+.ticket-airport { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.ticket-airport strong { color:#153f64; font-size:clamp(1.65rem,3vw,2.1rem); line-height:1.1; letter-spacing:.03em; }
+.ticket-airport span { color:#596e82; font-size:.88rem; }
+.ticket-arrival { align-items:flex-end; text-align:right; }
+.ticket-path { display:flex; align-items:center; justify-content:center; color:#4585b0; }
+.ticket-path::before,.ticket-path::after { content:""; flex:1; border-top:1px dashed #9bbdd5; }
+.ticket-path span { padding:0 7px; font-size:1.2rem; }
+.ticket-details { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:8px; margin:0 18px; padding:15px 0 18px; border-top:1px dashed #c4d9e8; }
+.ticket-details div { display:grid; gap:4px; }
+.ticket-details span { color:#657c90; font-size:.8rem; }
+.ticket-details strong { color:#183f60; font-size:1rem; }
+.ticket-note { margin:12px 2px 0; color:#596e82; font-size:.87rem; }
+.flight-history { margin:34px 0; border:1px solid #cfdfeb; border-radius:16px; background:#fff; overflow:hidden; }
+.flight-history > summary { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:18px 22px; cursor:pointer; list-style:none; color:#173f64; }
+.flight-history > summary::-webkit-details-marker { display:none; }
+.flight-history > summary span:first-child { display:grid; gap:3px; }
+.flight-history > summary strong { font-size:1.12rem; }
+.flight-history > summary small { color:#65798c; font-size:.88rem; }
+.flight-history > summary:focus-visible { outline:3px solid #448bbd; outline-offset:-4px; }
+.history-toggle { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:#edf5fb; color:#1d5b8e; font-size:1.35rem; }
+.history-toggle::before { content:'+'; }
+.flight-history[open] .history-toggle::before { content:'−'; }
+.flight-history-content { padding:0 22px 24px; border-top:1px solid #e1ebf3; }
+.history-notice { margin:18px 0 0; color:#536b80; font-size:.95rem; }
+@media (max-width:760px) {
+  .ticket-grid { grid-template-columns:1fr; gap:12px; }
+  .ticket-route { padding:20px 18px 16px; }
+  .flight-history > summary { padding:16px; }
+  .flight-history-content { padding:0 14px 18px; }
+}
