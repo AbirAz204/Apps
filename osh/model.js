@@ -1,12 +1,12 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.14';
-export const VERSION='1.17.14';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.15';
+export const VERSION='1.17.15';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
 export const copy=x=>structuredClone(x);
 export function empty(){return {schema:1,id:uid(),entities:{},rates:{},createdAt:new Date().toISOString()}}
 export function put(db,entity){const v={...entity,id:entity.id||uid(),updatedAt:new Date().toISOString(),rev:uid()};db.entities[v.id]=v;return v}
-export function list(db,kind){return Object.values(db.entities).filter(x=>x.kind===kind&&!x.deleted)}
+export function list(db,kind){return Object.values(db.entities).filter(x=>x.kind===kind&&!x.deleted&&!(kind==='category'&&x.archived))}
 export function remove(db,id){if(db.entities[id])put(db,{...db.entities[id],deleted:true})}
 export function dateFor(month,day){const [y,m]=month.split('-').map(Number);return `${month}-${String(Math.min(Number(day)||1,new Date(y,m,0).getDate())).padStart(2,'0')}`}
 export function nextMonth(month,step=1){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+step,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}

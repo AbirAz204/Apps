@@ -1,8 +1,8 @@
-import {copy,empty,merge,validate} from './model.js?v=1.17.14';
-import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.17.14';
+import {copy,empty,merge,validate} from './model.js?v=1.17.15';
+import {b64,open,accountBackup,read,newRepositoryVault,openRepositoryVault,storeRepositorySession} from './vault.js?v=1.17.15';
 export async function github(config,path,options={}){if(!/^[\w.-]+\/[\w.-]+$/.test(config.repo))throw Error('יש להזין מאגר בתבנית owner/repository');const url=`https://api.github.com/repos/${canonicalRepo(config.repo)}${path}`;const r=await fetch(url,{...options,headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${config.token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(20000)});if(r.status===404&&path.startsWith('/contents/'))return null;if(!r.ok){const error=Error(r.status===409||r.status===422?'הגיבוי השתנה במכשיר אחר. יש לסנכרן שוב':r.status===401||r.status===403?'אין הרשאה למאגר. יש לבדוק את החיבור ל־GitHub':`GitHub: ${r.status}`);error.status=r.status;throw error;}return r.status===204?null:r.json()}
 export async function verify(config){const repo=await github(config,'');if(!repo.private)throw Error('לנתונים פיננסיים נדרש מאגר פרטי');return repo}
-import {DEFAULT_REPO,LEGACY_REPO,canonicalRepo} from './repos.js?v=1.17.14';
+import {DEFAULT_REPO,LEGACY_REPO,canonicalRepo} from './repos.js?v=1.17.15';
 export {DEFAULT_REPO,LEGACY_REPO,canonicalRepo};
 export function userPath(user='aviraz'){if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(user))throw Error('מזהה המשתמש יכול להכיל אותיות באנגלית, מספרים, מקף וקו תחתון');return `data/users/${user}/osh-vault.json`}
 export function storagePath(config){const path=config.path||(canonicalRepo(config.repo).toLowerCase()===DEFAULT_REPO.toLowerCase()?userPath():'osh-vault.json');if(path!=='osh-vault.json'&&!/^data\/users\/[a-z0-9][a-z0-9_-]{0,63}\/osh-vault\.json$/.test(path))throw Error('נתיב קובץ הנתונים אינו תקין');return path}

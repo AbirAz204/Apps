@@ -1,14 +1,13 @@
 const REV='osh-catalog-v1',MARKER='catalog:defaults:v1';
+const REV2='osh-catalog-v2',MARKER2='catalog:defaults:v2';
 const groups=[
-  ['groceries','סופרמרקט ומזון',['מזון','סופרמרקט','מצרכים'],[
+  ['groceries','סופר וקניות',['סופרמרקט ומזון','מזון','סופרמרקט','מצרכים'],[
     ['shufersal','שופרסל','Shufersal'],['rami-levy','רמי לוי'],['yochananof','יוחננוף'],['victory','ויקטורי'],['osher-ad','אושר עד'],['hazi-hinam','חצי חינם'],['tiv-taam','טיב טעם'],['carrefour','קרפור','Carrefour'],['ampm','AM:PM','אם פם'],['freshmarket','פרשמרקט'],['keshet','קשת טעמים']]],
-  ['home','בית וציוד לבית',['בית','ציוד לבית'],[
+  ['home','בית וציוד',['בית וציוד לבית','בית','ציוד לבית'],[
     ['max-stock','מקס סטוק','מקססטוק','Max Stock'],['ikea','איקאה','IKEA'],['home-center','הום סנטר','Home Center'],['ace','ACE','אייס'],['fox-home','FOX HOME','פוקס הום'],['naaman','נעמן'],['vardinon','ורדינון'],['soltam','סולתם']]],
-  ['electronics','מחשבים ואלקטרוניקה',['אלקטרוניקה','מחשבים'],[
+  ['electronics','אלקטרוניקה',['מחשבים ואלקטרוניקה','מחשבים'],[
     ['ksp','KSP','קיי אס פי'],['ivory','אייבורי','Ivory'],['bug','באג','BUG'],['mahsaney-hashmal','מחסני חשמל'],['shekem','שקם אלקטריק'],['alm','א.ל.מ','אלמ'],['idigital','iDigital','איידיגיטל'],['dynamica','דינמיקה']]],
-  ['pharmacy','פארם וטיפוח',['פארם','טיפוח'],[
-    ['super-pharm','סופר-פארם','סופר פארם','Super Pharm'],['be','Be','בי פארם'],['good-pharm','גוד פארם','Good Pharm'],['april','אפריל'],['lalin','ללין'],['sabon','SABON','סבון']]],
-  ['dining','מסעדות ובתי קפה',['מסעדות','אוכל בחוץ','בתי קפה'],[
+  ['dining','אוכל בחוץ',['מסעדות ובתי קפה','מסעדות','בתי קפה'],[
     ['aroma','ארומה'],['greg','קפה גרג'],['landwer','לנדוור'],['cafe-cafe','קפה קפה'],['roladin','רולדין'],['mcdonalds',"מקדונלד'ס",'מקדונלדס',"McDonald's"],['burgeranch',"בורגראנץ'",'בורגראנץ'],['dominos',"דומינו'ס פיצה",'דומינוס'],['pizza-hut','פיצה האט'],['wolt','Wolt','וולט'],['ten-bis','תן ביס','תןביס','10bis']]],
   ['clothing','ביגוד והנעלה',['ביגוד','בגדים','אופנה'],[
     ['fox','FOX','פוקס'],['castro','קסטרו'],['renuar','רנואר'],['golf','גולף'],['hm','H&M'],['zara','ZARA','זארה'],['terminal-x','TERMINAL X','טרמינל איקס'],['delta','דלתא'],['hoodies','הודיס'],['urbanica','אורבניקה'],['decathlon','דקטלון'],['nike','Nike','נייקי'],['adidas','Adidas','אדידס']]],
@@ -16,49 +15,99 @@ const groups=[
     ['paz','פז'],['delek','דלק'],['sonol','סונול'],['dor-alon','דור אלון'],['ten','טן'],['pango','פנגו','Pango'],['cellopark','סלופארק','Cello'],['rav-kav','רב קו','רב-קו'],['gett','Gett','גט'],['rail','רכבת ישראל'],['road6','כביש 6']]],
   ['leisure','בילוי ופנאי',['בילויים','פנאי'],[
     ['cinema-city','סינמה סיטי'],['yes-planet','יס פלאנט'],['rav-hen','רב חן'],['hot-cinema','הוט סינמה'],['steimatzky','סטימצקי'],['tzomet','צומת ספרים']]],
-  ['health','בריאות',['רפואה'],[
+  ['health','בריאות ופארם',['בריאות','רפואה','פארם וטיפוח','פארם','טיפוח'],[
+    ['super-pharm','סופר-פארם','סופר פארם','Super Pharm'],['be','Be','בי פארם'],['good-pharm','גוד פארם','Good Pharm'],['april','אפריל'],['lalin','ללין'],['sabon','SABON','סבון'],
     ['clalit','כללית'],['maccabi','מכבי'],['meuhedet','מאוחדת'],['leumit','לאומית']]],
-  ['communications','תקשורת ומנויים',['תקשורת','מנויים'],[
+  ['communications','מנויים',['תקשורת ומנויים','תקשורת'],[
     ['bezeq','בזק'],['partner','פרטנר'],['cellcom','סלקום'],['pelephone','פלאפון'],['hot','HOT','הוט'],['yes','yes','יס'],['netflix','Netflix','נטפליקס'],['spotify','Spotify','ספוטיפיי'],['youtube','YouTube Premium']]],
-  ['online','קניות באינטרנט',['קניות אונליין'],[
-    ['amazon','Amazon','אמזון'],['aliexpress','AliExpress','אלי אקספרס'],['ebay','eBay','איביי'],['iherb','iHerb','אייהרב']]],
   ['pets','חיות מחמד',[],[['anipet','אניפט'],['petbuy','פט ביי','פטביי']]],
   ['housing','דיור וחשבונות',['דיור','חשבונות'],[['electric','חברת החשמל']]],
   ['gifts','מתנות ותרומות',['מתנות','תרומות'],[]],
+  ['insurance','ביטוחים',[],[]],
+  ['travel','חופשות ונסיעות',[],[]],
+  ['finance','פיננסים ומסים',[],[]],
+  ['education','לימודים',[],[]],
   ['other','שונות',['אחר'],[]]
 ];
+const onlinePlaces=[['amazon','Amazon','אמזון'],['aliexpress','AliExpress','אלי אקספרס'],['ebay','eBay','איביי'],['iherb','iHerb','אייהרב']];
 export const normalizeName=name=>String(name||'').normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const placeKey=value=>normalizeName(value)||String(value||'').normalize('NFKC').trim();
 const matches=(entity,name)=>[entity.name,...(entity.aliases||[])].some(value=>placeKey(value)===placeKey(name));
 export function findPlace(places,name){return places.find(place=>matches(place,name))}
-// Stable identities/revisions make installation on two devices converge. A
-// single migration marker means edited or deleted defaults are never restored.
-export function seedDefaults(db){
-  if(db.entities[MARKER])return false;
-  const insert=entity=>db.entities[entity.id]={...entity,updatedAt:'2026-11-25T00:00:00.000Z',rev:REV};
-  for(const [slug,name,aliases,places] of groups){
-    const id='default:category:'+slug;
-    let category=db.entities[id]||Object.values(db.entities).find(e=>e.kind==='category'&&[name,...aliases].some(n=>matches(e,n)));
-    if(!category)category=insert({id,kind:'category',name,aliases,budget:0});
-    if(category.deleted)continue;
-    for(const [slug,place,...aliases] of places){
-      const id='default:place:'+slug;
-      if(db.entities[id]||Object.values(db.entities).some(e=>e.kind==='place'&&[place,...aliases].some(n=>matches(e,n))))continue;
-      insert({id,kind:'place',name:place,aliases,category:category.id});
-    }
+// Fold the untouched old pharmacy category into health while keeping the old
+// record for interoperability. Never merge a customized category or budget.
+function mergeLegacyPharmacy(db){
+  const from='default:category:pharmacy',to='default:category:health';
+  const old=db.entities[from],target=db.entities[to],tag=':pharmacy-health-v2';
+  if(!old||old.deleted||!target||target.deleted)return false;
+  const safe=old.archived===true||(old.rev===REV&&old.name==='פארם וטיפוח'&&!old.spendingGroup&&!(old.budget>0));
+  if(!safe)return false;
+  let changed=false;
+  if(!old.archived){db.entities[from]={...old,archived:true,rev:(old.rev||from)+tag};changed=true}
+  for(const [id,entity] of Object.entries(db.entities)){
+    if(entity.deleted||id===from)continue;
+    let next=entity;
+    if(entity.category===from)next={...next,category:to};
+    if(Array.isArray(entity.changes)&&entity.changes.some(c=>c.category===from))next={...next,changes:entity.changes.map(c=>c.category===from?{...c,category:to}:c)};
+    if(Array.isArray(entity.budgets)&&entity.budgets.some(b=>b.category===from))next={...next,budgets:entity.budgets.map(b=>b.category===from?{...b,category:to}:b)};
+    if(next!==entity){db.entities[id]={...next,rev:(entity.rev||id)+tag};changed=true}
   }
-  insert({id:MARKER,kind:'catalog-migration'});
-  return true;
+  return changed;
+}
+// Stable identities and revisions make independent installations converge.
+export function seedDefaults(db){
+  let changed=false;
+  if(!db.entities[MARKER]){
+    const insert=(entity,rev=REV)=>db.entities[entity.id]={...entity,updatedAt:'2026-11-25T00:00:00.000Z',rev};
+    const changedCategories=new Set(['groceries','home','electronics','dining','health','communications','insurance','travel','finance','education']);
+    const reassignedPlaces=new Set(['super-pharm','be','good-pharm','april','lalin','sabon']);
+    for(const [slug,name,aliases,places] of groups){
+      const id='default:category:'+slug;
+      let category=db.entities[id]||Object.values(db.entities).find(e=>e.kind==='category'&&[name,...aliases].some(n=>matches(e,n)));
+      if(!category)category=insert({id,kind:'category',name,aliases,budget:0},changedCategories.has(slug)?REV2:REV);
+      if(category.deleted)continue;
+      for(const [slug,place,...aliases] of places){
+        const id='default:place:'+slug;
+        if(db.entities[id]||Object.values(db.entities).some(e=>e.kind==='place'&&[place,...aliases].some(n=>matches(e,n))))continue;
+        insert({id,kind:'place',name:place,aliases,category:category.id},reassignedPlaces.has(slug)?REV2:REV);
+      }
+    }
+    // Marketplace names stay available, but a product's category is selected by the user.
+    for(const [slug,name,...aliases] of onlinePlaces){
+      const id='default:place:'+slug;
+      if(db.entities[id]||Object.values(db.entities).some(e=>e.kind==='place'&&[name,...aliases].some(n=>matches(e,n))))continue;
+      insert({id,kind:'place',name,aliases,category:''},REV2);
+    }
+    insert({id:MARKER,kind:'catalog-migration'});changed=true;
+  }
+  if(!db.entities[MARKER2]){
+    const renames={groceries:'סופרמרקט ומזון',home:'בית וציוד לבית',electronics:'מחשבים ואלקטרוניקה',dining:'מסעדות ובתי קפה',health:'בריאות',communications:'תקשורת ומנויים'};
+    for(const [slug,oldName] of Object.entries(renames)){
+      const id='default:category:'+slug,category=db.entities[id];
+      const target=groups.find(g=>g[0]===slug)[1];
+      if(!category||category.deleted||category.name!==oldName)continue;
+      // Avoid creating duplicate names or overwriting user-created categories.
+      if(Object.values(db.entities).some(e=>e.id!==id&&e.kind==='category'&&!e.deleted&&normalizeName(e.name)===normalizeName(target)))continue;
+      db.entities[id]={...category,name:target,rev:(category.rev||id)+':catalog-v2'};
+    }
+    for(const slug of ['insurance','travel','finance','education']){
+      const [,name,aliases]=groups.find(g=>g[0]===slug),id='default:category:'+slug;
+      if(db.entities[id]||Object.values(db.entities).some(e=>e.kind==='category'&&[name,...aliases].some(n=>matches(e,n))))continue;
+      db.entities[id]={id,kind:'category',name,aliases,budget:0,updatedAt:'2026-11-25T00:00:00.000Z',rev:REV2};
+    }
+    db.entities[MARKER2]={id:MARKER2,kind:'catalog-migration',updatedAt:'2026-11-25T00:00:00.000Z',rev:REV2};changed=true;
+  }
+  return mergeLegacyPharmacy(db)||changed;
 }
 // Untouched starter data must not prevent a new device from opening its user's
 // existing encrypted GitHub vault. User changes still block replacement.
 export function hasUserContent(db){return Object.values(db.entities).some(e=>
   ['transaction','template','planned','category','place'].includes(e.kind)&&
-    !(e.id.startsWith('default:')&&e.rev===REV)||
+    !(e.id.startsWith('default:')&&[REV,REV2,REV+':catalog-v2',REV+':pharmacy-health-v2'].includes(e.rev))||
   e.kind==='expense-budget'||e.kind==='month'&&(e.expenseBudget>0||e.expenseBudgetOverride||(e.budgets||[]).some(b=>b.amount>0)))}
 
 export const expenseGroupLabels={living:'מחיה',leisure:'מותרות'};
-const livingCategories=new Set(['groceries','home','pharmacy','clothing','transport','health','communications','pets','housing']);
+const livingCategories=new Set(['groceries','home','pharmacy','clothing','transport','health','communications','pets','housing','insurance','finance','education']);
 // Existing categories get a suggested group without rewriting their records.
 // An explicit user choice always wins, including for starter categories.
 export function categoryGroup(category={}){
@@ -66,6 +115,7 @@ export function categoryGroup(category={}){
   const name=normalizeName(category.name);
   if([normalizeName('מותרות'),normalizeName('פנאי וקניות')].includes(name))return 'leisure';
   const match=groups.find(([,label,aliases])=>[label,...aliases].some(n=>normalizeName(n)===name))||groups.find(([slug])=>category.id==='default:category:'+slug);
+  if(!match&&(category.id==='default:category:online'||['קניות באינטרנט','קניות אונליין'].some(n=>normalizeName(n)===name)))return 'leisure';
   return match&&!livingCategories.has(match[0])?'leisure':'living';
 }
 
@@ -74,4 +124,7 @@ export function isFoodCategory(category){
  const name=normalizeName(category.name);
  return groups.some(([slug,label,aliases])=>['groceries','dining'].includes(slug)&&
   (category.id==='default:category:'+slug||[label,...aliases,'אוכל','מסעדות ובתי אוכל'].some(value=>normalizeName(value)===name)));
+}
+export function isOnlineCategory(category={}){
+ return category.id==='default:category:online'||['קניות באינטרנט','קניות אונליין'].some(n=>normalizeName(n)===normalizeName(category.name));
 }
