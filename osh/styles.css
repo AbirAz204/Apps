@@ -684,10 +684,10 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
 .balance-table th, .balance-table td { padding-inline:6px; }
 .plan-items-table { min-width:630px; }
 .plan-items-table th, .plan-items-table td { overflow-wrap:anywhere; }
-.plan-items-table th:nth-child(1) { width:95px; }
+.plan-items-table th:nth-child(1) { width:145px; }
 .plan-items-table th:nth-child(2) { width:125px; }
-.plan-items-table th:nth-child(3) { width:145px; }
-.plan-items-table th:nth-child(4) { width:90px; }
+.plan-items-table th:nth-child(3) { width:90px; }
+.plan-items-table th:nth-child(4) { width:95px; }
 .plan-status tr.plan-entry { display:table-row; }
 .plan-status-heading th { padding:8px 9px; color:var(--plan-ink); background:var(--plan-wash); font-weight:600; }
 .plan-place { display:block; width:100%; min-height:44px; padding:5px 0; border:0; background:transparent; text-align:right; color:var(--plan-ink); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
@@ -699,14 +699,14 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
   .plan-items-table { display:block; min-width:0; }
   .plan-items-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .plan-items-table tbody { display:block; }
-  .plan-items-table tr.plan-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"place amount" "date kind" "frequency frequency"; gap:8px 12px; padding:12px; border-block-end:1px solid #e9e8e1; }
+  .plan-items-table tr.plan-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"name place" "amount day" "frequency frequency"; gap:8px 12px; padding:12px; border-block-end:1px solid #e9e8e1; }
   .plan-items-table tr.plan-entry:last-child { border-block-end:0; }
   .plan-items-table td { display:flex; flex-direction:column; align-items:start; gap:2px; min-width:0; padding:0; border:0; direction:rtl; text-align:right; overflow-wrap:anywhere; }
   .plan-items-table td::before { content:attr(data-label); color:var(--muted-text); font-size:var(--type-meta); font-weight:400; }
-  .plan-items-table td:nth-child(1) { grid-area:date; }
-  .plan-items-table td:nth-child(2) { grid-area:kind; }
-  .plan-items-table td:nth-child(3) { grid-area:place; }
-  .plan-items-table td:nth-child(4) { grid-area:amount; }
+  .plan-items-table td:nth-child(1) { grid-area:name; }
+  .plan-items-table td:nth-child(2) { grid-area:place; }
+  .plan-items-table td:nth-child(3) { grid-area:amount; }
+  .plan-items-table td:nth-child(4) { grid-area:day; }
   .plan-items-table td:nth-child(5) { grid-area:frequency; }
   .plan-items-table .plan-place { min-height:44px; }
   .plan-items-table td.num { unicode-bidi:plaintext; }

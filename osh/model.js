@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.16';
-export const VERSION='1.17.16';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.17';
+export const VERSION='1.17.17';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -140,6 +140,19 @@ export function planDuration(db,p,remaining=false){
  const monthIndex=value=>Number(value.slice(0,4))*12+Number(value.slice(5));
  const count=monthIndex(until.from)-monthIndex(remaining?month:effectiveStart);
  return count>1?{kind:'limited',count}:{kind:'month'};
+}
+// Report the active schedule for this occurrence without changing saved data.
+export function planPeriod(db,p){
+ const target=p.month??p.start,template=p.kind==='template'?db.entities[p.id]:db.entities[p.template];
+ if(!templateAt(template,target))return {kind:'month'};
+ const changes=[...(template.changes||[])].sort((a,b)=>a.from.localeCompare(b.from));
+ const stop=changes.find(c=>c.from>target&&c.active===false);
+ if(!stop)return {kind:'monthly'};
+ const active=changes.filter(c=>c.from<=target&&c.active!==false).at(-1);
+ const start=active?.from||template.start||target;
+ const index=m=>Number(m.slice(0,4))*12+Number(m.slice(5));
+ const count=index(stop.from)-index(start);
+ return count<=1?{kind:'month'}:{kind:'limited',count,end:nextMonth(stop.from,-1)};
 }
 function changeSchedule(db,t,from,values,active=true,until){
  const before=copy(t),changes=(t.changes||[]).filter(c=>c.from<from);
@@ -375,11 +388,11 @@ export function csv(db){
  const actual=list(db,'transaction').map(t=>{
   const amount=ils(t);
   return [t.date,types[t.type],t.name,db.entities[t.category]?.name||'',t.amount/100,t.currency,amount===null?'':amount/100,
-   t.rate??'',t.rateDate??'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא','בפועל',t.date.slice(0,7)];
+   t.rate??'',t.rateDate??'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא','בפועל',t.date.slice(0,7),t.place||''];
  });
  const planned=list(db,'planned').map(p=>[
   p.day==null?'':dateFor(p.month,p.day),types[p.type],p.name,db.entities[p.category]?.name||'',p.amount/100,'ILS',p.amount/100,
-  '','','','','תכנון',p.month
+  '','','','','תכנון',p.month,p.place||''
  ]);
  const rows=[...actual,...planned].sort((a,b)=>a[12].localeCompare(b[12])||a[0].localeCompare(b[0]));
  const cell=value=>{
@@ -388,7 +401,7 @@ export function csv(db){
   const safe=/^\s*[=+@-]|^[\t\r\n]/.test(text)?"'"+text:text;
   return '"'+safe.replaceAll('"','""')+'"';
  };
- const header=['תאריך','סוג','שם / מקום','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר','מקור','חודש'];
+ const header=['תאריך','סוג','שם','קטגוריה','סכום מקורי','מטבע','סכום בשקלים','שער','תאריך שער','הערכה','החזר','מקור','חודש','מקום'];
  return '\ufeff'+[header,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 export function applyDefault(db,month){const m=ensureMonth(db,month);put(db,{...m,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0}))});for(const t of list(db,'template')){const existing=list(db,'planned').find(p=>p.month===month&&p.template===t.id);if(existing)continue;put(db,{id:'planned:'+month+':'+t.id,kind:'planned',month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:t.id,status:'pending'})}}
