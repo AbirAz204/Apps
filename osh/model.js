@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.23';
-export const VERSION='1.17.23';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.24';
+export const VERSION='1.17.24';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -581,4 +581,92 @@ export function setCategoryLimit(db,category,month,amount,scope){
   changes=[...changes.filter(c=>c.from!==month),{from:month,amount}].sort((a,b)=>a.from.localeCompare(b.from));
  }
  return put(db,{kind:'category-limit',id,category,changes,months});
+}
+
+// Date arithmetic uses calendar days, independent of DST on the sender.
+function shiftDay(date,days){
+ const d=new Date(date+'T12:00:00Z');
+ d.setUTCDate(d.getUTCDate()+days);
+ return d.toISOString().slice(0,10);
+}
+export function smartReport(db,date=today()){
+ const month=date.slice(0,7),tomorrow=shiftDay(date,1),yesterday=shiftDay(date,-1);
+ const all=list(db,'transaction'),plans=list(db,'planned'),alerts=[];
+ const summary=(from,to)=>{
+  const result={from,to,income:0,expenses:0,savings:0,missing:0};
+  for(const t of all){
+   if(t.date<from||t.date>to)continue;
+   const amount=ils(t);
+   if(amount===null){result.missing++;continue}
+   result[t.type]+=t.refundOf?-amount:amount;
+  }
+  return result;
+ };
+ const weekly=summary(shiftDay(date,-7),yesterday);
+ const monthly=summary(nextMonth(month,-1)+'-01',shiftDay(month+'-01',-1));
+ const spent=new Map(),movements=new Map();
+ let bank=monthlyBalances(db,month).bank.remaining;
+ const add=(map,k,n)=>map.set(k,(map.get(k)||0)+n);
+ for(const t of all){
+  if(!t.date.startsWith(month))continue;
+  if(t.type==='expenses'&&ils(t)!==null)add(spent,t.category||db.entities[t.refundOf]?.category,(t.refundOf?-1:1)*ils(t));
+  if(t.date>date&&transactionAccount(db,t)==='bank'){
+   bank-=balanceMovement(t);add(movements,t.date,balanceMovement(t));
+  }
+ }
+ for(const p of plans){
+  if(p.month!==month||!planAwaitsConfirmation(db,p))continue;
+  if(p.type==='expenses')add(spent,p.category,p.amount);
+  if(accountOf(p)==='bank'){
+   const due=p.day?dateFor(month,p.day):dateFor(month,31);
+   add(movements,due<date?date:due,p.type==='income'?p.amount:-p.amount);
+  }
+ }
+ for(const [id,value] of spent){
+  const limit=categoryLimit(db,id,month);
+  if(limit&&value>limit)alerts.push({kind:'budget',name:db.entities[id]?.name||'קטגוריה',amount:value-limit});
+ }
+ const missing=all.some(t=>t.date.slice(0,7)<=month&&transactionAccount(db,t)==='bank'&&ils(t)===null);
+ if(!missing){
+  if(bank<0)alerts.push({kind:'bank',date,amount:-bank});
+  else for(const day of [...movements.keys()].sort()){
+   bank+=movements.get(day);
+   if(bank<0){alerts.push({kind:'bank',date:day,amount:-bank});break}
+  }
+ }
+ const renewals=tomorrow.startsWith(month)?db:copy(db);
+ if(renewals!==db)ensureMonth(renewals,tomorrow.slice(0,7));
+ for(const p of pendingPlansForDate(renewals,tomorrow)){
+  if(p.type==='expenses'&&p.template&&(p.category==='default:category:communications'||db.entities[p.category]?.name==='מנויים'))
+   alerts.push({kind:'renewal',name:p.name,amount:p.amount});
+ }
+ if(new Date(date+'T12:00:00Z').getUTCDay()===0)alerts.push({kind:'week'});
+ if(date.endsWith('-01'))alerts.push({kind:'month'});
+ return {alerts,weekly,monthly,missing};
+}
+
+export function integrityIssues(db,month){
+ validate(db);
+ const issues=new Set(),refunds=new Map();
+ for(const t of list(db,'transaction')){
+  if(!/^\d{4}-(0[1-9]|1[0-2])-\d\d$/.test(t.date)||dateFor(t.date.slice(0,7),t.date.slice(-2))!==t.date)issues.add('תאריך תנועה לא תקין');
+  if(!Number.isSafeInteger(t.amount)||!['income','expenses','savings'].includes(t.type))issues.add('פרטי תנועה חסרים');
+  if(t.refundOf){
+   const source=db.entities[t.refundOf];
+   const total=(refunds.get(t.refundOf)||0)+t.amount;
+   refunds.set(t.refundOf,total);
+   if(!source||source.deleted||source.kind!=='transaction'||source.currency!==t.currency||total>source.amount)issues.add('החזר לא תואם לתנועה המקורית');
+  }
+ }
+ for(const p of list(db,'planned')){
+  if(p.status!=='paid')continue;
+  const t=db.entities[p.transaction];
+  if(!t||t.deleted||t.kind!=='transaction'||t.planned!==p.id||t.type!==p.type||t.date?.slice(0,7)!==p.month)issues.add('תכנון מאושר ללא תנועה תואמת');
+ }
+ if(month){
+  const {bank,tenbis}=monthlyBalances(db,month),sum=totals(db,month);
+  for(const type of ['income','expenses','savings'])if(bank[type]+tenbis[type]!==sum[type])issues.add('פער בסיכומי החודש');
+  if(sum.pending)issues.add('חסרים שערי המרה לחישוב החודש');
+ }
+ return [...issues];
 }

@@ -9,6 +9,13 @@
 
   // Pure: turns a push payload into notification specs. Always returns at least one.
   function render(payload) {
+    if (payload?.kind === 'digest' && Array.isArray(payload.smart) && payload.smart.length) {
+      const text = { bank:'סיכון ליתרה שלילית', budget:'חריגה צפויה מתקציב', renewal:'מנוי מתחדש מחר', week:'סיכום שבועי מוכן', month:'סיכום חודשי מוכן' };
+      const specs = payload.items?.length ? render({ ...payload, smart:null }) : [];
+      const body = payload.smart.map(k=>text[k]).filter(Boolean).join(' · ');
+      if (body) specs.push({ title:'עדכונים מ־Osh', tag:'osh-smart', options:{ ...base, body, data:{ url:SCOPE_URL()+'#smart' } } });
+      if (specs.length) return specs;
+    }
     if (payload && payload.kind === 'result') {
       const labels = {
         confirmed: 'אושר בסכום המתוכנן', skipped: 'דולג בחודש הזה', already: 'כבר טופל',
@@ -145,7 +152,10 @@
     }
     const url = data.url || SCOPE_URL();
     const windows = await root.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) if (client.url.startsWith(SCOPE_URL()) && 'focus' in client) return client.focus();
+    for (const client of windows) if (client.url.startsWith(SCOPE_URL()) && 'focus' in client) {
+      if (tag === 'osh-smart') client.postMessage({type:'osh-smart'});
+      return client.focus();
+    }
     return root.clients.openWindow(url);
   }
 

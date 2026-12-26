@@ -889,3 +889,42 @@ dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-
  @keyframes osh-rise { from { transform:translateY(3px) scale(.88) } to { transform:none } }
  .entry-editor .primary:active,.header-actions .add:active { transform:scale(.97) }
 }
+
+.category-icon { display:inline-grid; place-items:center; width:30px; height:30px; background:var(--surface); border-radius:10px; font-size:17px; margin-inline-end:5px; flex:none }
+.transaction:has(.category-icon) { gap:3px }
+.smart-card { margin:10px 0; background:var(--surface); border-radius:15px; padding:0 12px; border:1px solid var(--panel-rule) }
+.smart-card summary { padding:11px 0; cursor:pointer; font-weight:600; min-height:44px }
+.smart-card p { font-size:14px; padding:6px 0; border-top:1px solid var(--section-rule) }
+.period-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:10px 0; border-top:1px solid var(--section-rule); font-size:14px }
+.period-summary :is(strong,small,p) { grid-column:1/-1; text-align:start }
+.period-summary small { text-align:right }
+.period-summary b { display:block; white-space:normal; overflow-wrap:anywhere }
+#toast:has(button) { display:flex; align-items:center; gap:10px; padding:5px 12px; width:max-content; max-width:94vw }
+#toast button { background:transparent; color:var(--action-gold); border:0; pointer-events:auto; padding:5px 10px; font-weight:600 }
+.sync-conflict { margin:4px 12px; background:var(--savings-wash); color:var(--savings-ink); border-color:var(--savings-edge) }
+@media(prefers-color-scheme:dark){
+ :root { color-scheme:dark; --canvas:#0e141c; --ink:#f1f4fa; --panel:#151e29; --surface:#202c39; --surface-hover:#2a394a; --muted-text:#bec9d6; --muted-ink:#b1bfd0; --selected-wash:#383326; --section-rule:#344252; --panel-rule:#344252; --action-ink:#344866;
+ --income-ink:#85dda9; --expenses-ink:#ffaba2; --remaining-ink:#9ac9ff; --savings-ink:#efce85;
+ --income-wash:#17372e; --expenses-wash:#402329; --savings-wash:#392f21; --income-edge:#356a55; --expenses-edge:#77474a; --savings-edge:#796135 }
+ html:has(.auth),body:has(.auth),.shell,.app-header,.nav,.auth,dialog,dialog header,.plan-section,.transaction,.plan-section .expense-budget { background:var(--panel); color:var(--ink) }
+ .shell,.monthbar,.shell .nav,.table-scroll,.financial-table :is(th,td),.row,.expense-group,.auth,dialog,.plan-section,.scope-option,.section-divider { border-color:var(--panel-rule) }
+ button,input,select,textarea,dialog summary,.header-actions .iconbutton,dialog header .iconbutton,.tabs,.page .activity-summary,.expense-category .limit-row,.expense-group,.outlook,.entry-match,[data-plan-period-preview],.settings-profile,.update-card { color:var(--ink); background:var(--surface); border-color:var(--panel-rule) }
+ .shell .nav button:not(.active),.tabs button,.entry-editor .tabs button,dialog .quick-toggle,.entry-editor .entry-money select { color:var(--muted-text) }
+ .entry-editor .tabs button.selected,.tabs button.selected,button.primary { background:#394f70; color:white }
+ .shell .nav button:not(.active):hover,button:hover:not(:disabled),.transaction:hover { background:var(--surface-hover)!important; color:var(--ink) }
+ .header-actions .add,.gold { color:#312310; background:var(--action-gold) }
+ .entry-editor select.inferred { background:var(--income-wash); color:var(--income-ink) }
+ .entry-editor [data-plan-duration] .scope-option:has(:checked),.period-presets button[aria-pressed=true],.entry-suggestions button,.quick-toggle[aria-expanded=true] { background:var(--savings-wash); color:var(--savings-ink) }
+ .monthly-pie text { fill:var(--ink); stroke:none }
+ .brand img { background:#f7f4ec; border-radius:50% }
+ .plan-items-table .plan-place,.plan-items-table .plan-entry td,.brand-name,.summary strong:not(.expenses,.income,.savings),.balance-table-edit,.app-header h1 { color:var(--ink) }
+ .settings-group button:not(.danger,.primary,.gold),.auth button:not(.primary,.gold) { color:var(--ink); background:var(--surface); border-color:var(--panel-rule) }
+}
+@media(prefers-color-scheme:dark){
+ .page-head h2,.balance-neutral { color:var(--ink) }
+ .entry-editor .tabs { background:var(--surface) }
+ .month-control button,.month-control { border-color:var(--panel-rule) }
+ .entry-editor input::placeholder { color:var(--muted-text) }
+ .transaction:hover:not(:disabled) { background:var(--surface-hover)!important }
+}
+.shell .main,.shell .monthbar { touch-action:pan-y pinch-zoom }

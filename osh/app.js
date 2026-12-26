@@ -1,12 +1,12 @@
-import * as M from './model.js?v=1.17.23';
-import {xlsx} from './xlsx.js?v=1.17.23';
-import * as V from './vault.js?v=1.17.23';
-import * as S from './sync.js?v=1.17.23';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.23';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.23';
-import {quickFields,formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.23';
-import {startUpdates} from './updates.js?v=1.17.23';
-import * as P from './push.js?v=1.17.23';
+import * as M from './model.js?v=1.17.24';
+import {xlsx} from './xlsx.js?v=1.17.24';
+import * as V from './vault.js?v=1.17.24';
+import * as S from './sync.js?v=1.17.24';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.24';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.24';
+import {quickFields,formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.24';
+import {startUpdates} from './updates.js?v=1.17.24';
+import * as P from './push.js?v=1.17.24';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -74,7 +74,86 @@ document.addEventListener('beforeinput',event=>{
  if(event.target.matches('[data-amount-input]'))deleteAcrossAmountSeparator(event,event.target);
 });
 const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh</div></div>`;
-function toast(text){const e=document.querySelector('#toast');e.textContent=text;setTimeout(()=>{if(e.textContent===text)e.textContent=''},3500)}
+let undoState=null,baseline=null,toastTimer;
+let smartRequested=location.hash==='#smart';
+function revealSmart(){
+ if(!smartRequested||!db||!key||modal.open)return;
+ smartRequested=false;
+ if(location.hash==='#smart')window.history.replaceState(null,'',location.pathname+location.search);
+ month=M.monthNow();view='overview';render();
+ const card=root.querySelector('.smart-card');
+ card.open=true;card.querySelector('details').open=true;
+ card.scrollIntoView({block:'center'});
+}
+navigator.serviceWorker?.addEventListener('message',event=>{
+ if(event.data?.type==='osh-smart'){
+  smartRequested=true;revealSmart();
+ }
+});
+function toast(text,offer=false){
+ const e=document.querySelector('#toast');
+ clearTimeout(toastTimer);e.textContent=text;
+ if(offer)e.insertAdjacentHTML('beforeend',action('revert-last','ביטול','type="button"'));
+ else undoState=null;
+ toastTimer=setTimeout(()=>{e.replaceChildren();undoState=null},offer?8500:3500);
+}
+async function changed(msg){
+ const active=key;
+ const edits=msg&&baseline?Object.values(db.entities).filter(x=>x.rev!==baseline[x.id]?.rev).map(x=>({id:x.id,rev:x.rev,before:baseline[x.id]})):[];
+ await save();
+ if(active!==key||!db)return;
+ render();
+ if(msg){
+  undoState=edits.length?{edits,id:db.id}:null;
+  toast(msg,Boolean(undoState));
+ }
+}
+async function revertLast(){
+ const state=undoState;
+ if(!state||!db||modal.open)return;
+ if(state.id!==db.id||state.edits.some(x=>db.entities[x.id]?.rev!==x.rev)){
+  toast('הרשומות השתנו מאז הפעולה. הביטול נעצר');return;
+ }
+ undoState=null;
+ for(const x of state.edits){
+  if(x.before)M.put(db,x.before);
+  else M.remove(db,x.id);
+ }
+ await changed();toast('הפעולה בוטלה');
+}
+const symbols={groceries:'🛒',home:'🛋️',electronics:'💻',dining:'🍴',clothing:'👕',transport:'🚗',leisure:'🎬',health:'🩺',communications:'🔁',pets:'🐾',housing:'🏠',gifts:'🎁',insurance:'🛡️',travel:'✈️',finance:'🏦',education:'📚',other:'🧾'};
+function categoryIcon(id){
+ return '<span class="category-icon" aria-hidden="true">'+(symbols[id?.split(':').at(-1)]||'🧾')+'</span>';
+}
+function smartCard(){
+ const {alerts,missing,weekly,monthly}=M.smartReport(db,M.today());
+ const lines=alerts.map(a=>{
+  if(a.kind==='budget')return esc(a.name)+' · חריגה צפויה של '+money(a.amount);
+  if(a.kind==='bank')return 'יתרה שלילית צפויה בבנק ב־'+dayFormat.format(new Date(a.date+'T12:00:00'))+' · '+money(-a.amount);
+  if(a.kind==='renewal')return 'מחר מתחדש מנוי · '+esc(a.name)+' · '+money(a.amount);
+  return a.kind==='week'?'הסיכום השבועי מוכן':'הסיכום החודשי מוכן';
+ });
+ if(missing)lines.push('התראת יתרת הבנק ממתינה לשער המרה');
+ const summary=(title,row)=>`<div class="period-summary"><strong>${title}</strong><small dir="ltr">${row.from} – ${row.to}</small>
+ ${row.missing?'<p>חסרים שערי המרה לסיכום מלא</p>':['income','expenses','savings'].map(k=>`<span>${labels[k]} <b class="num ${k}">${money(row[k])}</b></span>`).join('')}</div>`;
+ return `<details class="smart-card" ${lines.length?'open':''}><summary>התראות וסיכומים ${lines.length?' · '+lines.length:''}</summary>
+ ${lines.map(t=>'<p>'+t+'</p>').join('')}<details><summary>שבוע וחודש</summary>${summary('7 הימים האחרונים',weekly)}${summary('החודש הקודם',monthly)}</details></details>`;
+}
+function securityControls(connected){
+ const enabled=Boolean(V.read()?.biometric);
+ return `<section class="settings-group"><h4>אבטחה ונתונים</h4>
+ ${action('integrity','בדיקת תקינות הנתונים','','wide')}
+ ${connected?`<p class="small muted">נעילה אחרי דקה ברקע ובפתיחה מחדש. הפתיחה באמצעות זיהוי המכשיר או כניסה לחשבון.</p>
+ ${enabled?action('lock-device','נעילה עכשיו')+action('disable-biometric','ביטול נעילת מכשיר'):action('enable-biometric','הפעלת נעילת מכשיר','','wide')}`:''}
+ </section>`;
+}
+function integrityPanel(){
+ const issues=M.readView(db,()=>M.integrityIssues(db,month));
+ sheet('בדיקת תקינות הנתונים',`<p>נבדקו ${M.list(db,'transaction').length} תנועות, קישורים לתכנון והחזרים. סיכומי הבנק ותן־ביס נבדקו עבור ${monthLabel(month)}.</p>
+ ${issues.length?issues.map(x=>'<p class="note">'+esc(x)+'</p>').join(''):'<p class="note positive">לא נמצאו פערים בבדיקות האלה</p>'}
+ ${action('settings','חזרה להגדרות')}`);
+}
+
 function err(error){console.error(error);if(modal.open){let e=modal.querySelector('[role=alert]');if(!e){e=document.createElement('div');e.setAttribute('role','alert');e.className='errorbox';modal.querySelector('.dialog-body').prepend(e)}e.textContent=error.message||String(error)}else toast(error.message||String(error))}
 function sheet(title,body,variant='',origin=null){modal.classList.toggle('from-trigger',Boolean(origin));modal.classList.toggle('quick-entry',variant==='quick-entry');lastFocus=origin||document.activeElement;if(modal.open)modal.close();modal.innerHTML=`<header><div class="dialog-title">${['קטגוריות','מקומות','גיבוי וסנכרון','גרסאות ועדכונים'].includes(title)?action('settings',icon('right'),'aria-label="חזרה להגדרות"','iconbutton'):''}<h3>${esc(title)}</h3></div><button class="iconbutton" data-action="close" aria-label="סגירה">${icon('x')}</button></header><div class="dialog-body">${body}</div>`;modal.showModal();
  if(origin){
@@ -85,7 +164,7 @@ function sheet(title,body,variant='',origin=null){modal.classList.toggle('from-t
  }else modal.style.removeProperty('transform-origin');
  setTimeout(()=>modal.querySelector('input:not([type=hidden]),select,button')?.focus(),30)}
 function close(){if(modal.open)modal.close();modal.replaceChildren();lastFocus?.isConnected&&lastFocus.focus({preventScroll:true})}
-modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren()});
+modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();revealSmart()}});
 modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()});
 function bindForm(fn){
  modal.querySelector('form').addEventListener('submit',async e=>{
@@ -130,7 +209,7 @@ function printReport(data){
 function safeDB(){const data=M.copy(db);delete data.connection;delete data.syncBase;return data}
 function save({auto=true}={}){const data=M.copy(db),sessionKey=key;saving=saving.catch(()=>{}).then(()=>V.save(sessionKey,data)).then(()=>{if(key===sessionKey)setSaveError('')}).catch(e=>{if(key===sessionKey)setSaveError('השמירה במכשיר נכשלה. יש לנסות שוב לפני סגירה');throw e});saving.catch(err);if(auto&&db.connection){clearTimeout(autoTimer);autoTimer=setTimeout(()=>sync().catch(()=>{}),2200)}return saving}
 function setSaveError(text){const e=root.querySelector('#save-status');if(e){e.textContent=text;e.hidden=!text}}
-async function changed(msg){await save();render();if(msg)toast(msg)}
+
 const monthFormat=new Intl.DateTimeFormat('he-IL',{month:'long',year:'numeric'});
 function monthLabel(m){return monthFormat.format(new Date(m+'-15T12:00:00'))}
 function heading(title,action=''){return `<div class="page-head"><h2>${title}</h2>${action}</div>`}
@@ -243,7 +322,7 @@ function categoryRows(items){
   const amount=amounts.get(c.id)||0,limit=M.categoryLimit(db,c.id,month);
   if(!groups.has(c.id)&&!limit)return '';
   const status=pending.has(c.id)?'ממתין לשער דולר':limit?(amount>limit?'חריגה של ':'נותרו ')+money(Math.abs(limit-amount)):'';
-  return `<section class="expense-category"><button class="limit-row" data-action="limit" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span class="num">${money(amount)}${limit?' מתוך '+money(limit):''}</span>
+  return `<section class="expense-category"><button class="limit-row" data-action="limit" data-id="${esc(c.id)}"><b>${categoryIcon(c.id)}${esc(c.name)}</b><span class="num">${money(amount)}${limit?' מתוך '+money(limit):''}</span>
    ${limit?`<progress aria-label="${esc(c.name)}" value="${Math.max(0,Math.min(amount,limit))}" max="${limit}"></progress>`:''}
    ${status?`<small class="${amount>limit&&limit?'negative':''}">${status}</small>`:''}</button>${(groups.get(c.id)||[]).map(transactionRow).join('')}</section>`;
  }).join('')+extras.join('');
@@ -296,7 +375,7 @@ function transactionRow(t){
  const date=dayFormat.format(new Date(t.date+'T12:00:00'));
  const details=[date,t.place&&t.place!==t.name?t.place:'',accountLabels[M.transactionAccount(db,t)],t.type==='expenses'&&expenseOrder==='category'||category===t.name?'':category,t.currency==='USD'?money(t.amount,'USD'):'',t.estimated?'שער משוער':''];
  const value=amount===null?'<span class="amount">ממתין לשער</span>':recordAmount(t.refundOf?-amount:amount,t.type);
- return `<button class="row record transaction" data-action="transaction" data-id="${esc(t.id)}">${recordContent(t.name,{value,details})}</button>`;
+ return `<button class="row record transaction" data-action="transaction" data-id="${esc(t.id)}">${t.type==='expenses'&&expenseOrder==='date'?categoryIcon(t.category):''}${recordContent(t.name,{value,details})}</button>`;
 }
 function history(){
  const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);
@@ -345,7 +424,7 @@ function overview(t,planned){
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
  const balances=M.monthlyBalances(db,month);
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div>${overviewTables(t,planned,balances)}${currentMonth?forecastPanel(balances,t):''}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
+ return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div>${overviewTables(t,planned,balances)}${currentMonth?forecastPanel(balances,t)+smartCard():''}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
 
 function planFrequency(p){
  const period=M.planPeriod(db,p);
@@ -418,7 +497,7 @@ function activity(type,t,planned){
   activitySection('ללא תאריך',dates.undated)+
   activitySection('דולגו החודש',plans.filter(p=>p.status==='skipped'));
 }
-function render(){if(!db||!key)return;rememberScroll();persistScroll();persistPage();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);M.readView(db,()=>{const totals=M.totals(db,month);const planned={income:totals.plannedIncome,expenses:totals.plannedSpecificExpenses,savings:totals.plannedSavings,remain:totals.plannedIncome-totals.plannedSpecificExpenses-totals.plannedSavings};root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action(view==='plan'?'new-plan':'new-transaction',icon('plus')+(view==='plan'?'תכנון':'הוספה'),'','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month)),'aria-haspopup="dialog"','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><div id="save-status" class="statusline error" role="alert" hidden></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview(totals,planned):view==='plan'?plan(planned):activity(view,totals,planned)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`});const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
+function render(){if(!db||!key)return;rememberScroll();persistScroll();persistPage();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);baseline={...db.entities};M.readView(db,()=>{const totals=M.totals(db,month);const planned={income:totals.plannedIncome,expenses:totals.plannedSpecificExpenses,savings:totals.plannedSavings,remain:totals.plannedIncome-totals.plannedSpecificExpenses-totals.plannedSavings};root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action(view==='plan'?'new-plan':'new-transaction',icon('plus')+(view==='plan'?'תכנון':'הוספה'),'','gold add')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month)),'aria-haspopup="dialog"','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><button class="sync-conflict" data-action="sync-now" ${syncHealth==='conflict'?'':'hidden'}>שינוי בשני מכשירים · בחירת גרסה</button><div id="save-status" class="statusline error" role="alert" hidden></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview(totals,planned):view==='plan'?plan(planned):activity(view,totals,planned)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`});const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
 function options(items,selected,placeholder='בחירה',compare=M.compareRecordNames){return `<option value="">${placeholder}</option>`+[...items].sort(compare).map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x.name)}</option>`).join('')}
 const catalogText=value=>value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase();
 function categoryForm(id){
@@ -753,7 +832,7 @@ function syncStatus(){
   return {tone:'',label:'ממתין לסנכרון'};
 }
 function syncBadge(){const state=syncStatus();return `<span data-sync-status class="sync-badge ${state.tone}">${state.label}</span>`}
-function refreshSyncStatus(){const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage});document.querySelectorAll('[data-sync-retry]').forEach(el=>{el.hidden=!['conflict','error'].includes(syncHealth)})}
+function refreshSyncStatus(){const banner=root.querySelector('.sync-conflict');if(banner)banner.hidden=syncHealth!=='conflict';const state=syncStatus();document.querySelectorAll('[data-sync-status]').forEach(el=>{el.className='sync-badge '+state.tone;el.textContent=state.label});document.querySelectorAll('[data-sync-message]').forEach(el=>{el.textContent=syncMessage;el.hidden=!syncMessage});document.querySelectorAll('[data-sync-retry]').forEach(el=>{el.hidden=!['conflict','error'].includes(syncHealth)})}
 function settingButton(name,label,glyph,extra='',meta=''){return `<button class="setting-button" data-action="${name}" ${extra}><span class="setting-icon">${icon(glyph)}</span><span class="setting-label">${label}</span>${meta?`<span class="setting-meta">${meta}</span>`:''}${icon('left')}</button>`}
 let updateStatus={phase:'idle',version:M.VERSION};
 function showUpdateStatus(status=updateStatus){
@@ -774,7 +853,7 @@ function showUpdateStatus(status=updateStatus){
 function settings(origin){
  const user=db.connection?.path?.match(/^data\/users\/([^/]+)\//)?.[1]||db.profile?.name||'אורח';
  const connected=Boolean(db.connection&&!db.profile?.guest);
- sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc(user.slice(0,1))}</span><div class="settings-profile-info"><small>משתמש</small><strong dir="auto">${esc(user)}</strong>${connected?syncBadge():''}</div>${connected?action('sign-out','יציאה','type="button"','settings-logout'):''}</div>${connected?`<button type="button" class="sync-retry" data-action="sync-now" data-sync-retry ${['conflict','error'].includes(syncHealth)?'':'hidden'}>פתרון בעיית סנכרון</button>`:''}<section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="התראות"><h4>התראות</h4><div data-notification-controls><p class="small muted">${connected?'טוען הגדרות…':'התראות זמינות לחשבון מחובר.'}</p></div></section><section class="settings-group" aria-label="ייצוא"><h4>ייצוא נתונים</h4><div class="settings-export">${action('export-xlsx','Excel','type="button"')}${action('export-pdf','PDF / הדפסה','type="button"')}</div></section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-card"><div><small>גרסה נוכחית</small><strong dir="ltr">${M.VERSION}</strong></div>${action('check-updates','בדיקת עדכונים','type="button"')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);
+ sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc(user.slice(0,1))}</span><div class="settings-profile-info"><small>משתמש</small><strong dir="auto">${esc(user)}</strong>${connected?syncBadge():''}</div>${connected?action('sign-out','יציאה','type="button"','settings-logout'):''}</div>${connected?`<button type="button" class="sync-retry" data-action="sync-now" data-sync-retry ${['conflict','error'].includes(syncHealth)?'':'hidden'}>פתרון בעיית סנכרון</button>`:''}<section class="settings-group" aria-label="תכנון"><h4>תכנון</h4>${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section><section class="settings-group" aria-label="התראות"><h4>התראות</h4><div data-notification-controls><p class="small muted">${connected?'טוען הגדרות…':'התראות זמינות לחשבון מחובר.'}</p></div></section><section class="settings-group" aria-label="ייצוא"><h4>ייצוא נתונים</h4><div class="settings-export">${action('export-xlsx','Excel','type="button"')}${action('export-pdf','PDF / הדפסה','type="button"')}</div></section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}${securityControls(connected)}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><h4>עדכונים</h4><div class="update-card"><div><small>גרסה נוכחית</small><strong dir="ltr">${M.VERSION}</strong></div>${action('check-updates','בדיקת עדכונים','type="button"')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);
  showUpdateStatus();if(connected)refreshNotificationControls().catch(err);
 }
 async function refreshNotificationControls(){
@@ -787,9 +866,14 @@ async function refreshNotificationControls(){
  if(state.permission==='denied'){container.innerHTML='<p class="errorbox">ההתראות חסומות בהגדרות המכשיר.</p>';return}
  if(!state.enabled){container.innerHTML=`<p class="small muted">תזכורת יומית לפריטים להיום ובאיחור.</p>${action('notification-on','הפעלת התראות','type="button"','notification-enable')}`;return}
  const hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
- container.innerHTML=`<p class="small muted">התראות פעילות במכשיר הזה.</p><div class="notification-hour"><label for="notification-hour">שעת תזכורת</label><select id="notification-hour" data-notification-hour>${hours}</select>${action('notification-save','שמירה','type="button"')}</div><div class="settings-export">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`;
+ container.innerHTML=`<p class="small muted">התראות פעילות במכשיר הזה.</p><label class="check"><input type="checkbox" data-smart ${db.entities['osh:smart']?.enabled?'checked':''}>התראות חכמות לכל המכשירים</label><p class="small muted">חריגות, יתרה שלילית, מנוי שמתחדש מחר וסיכומים ביום ראשון ובתחילת החודש. פרטי הסיכומים בעמוד הבית.</p><div class="notification-hour"><label for="notification-hour">שעת תזכורת</label><select id="notification-hour" data-notification-hour>${hours}</select>${action('notification-save','שמירה','type="button"')}</div><div class="settings-export">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`;
 }
 
+modal.addEventListener('change',async e=>{
+ if(!e.target.matches('[data-smart]')||!db?.connection)return;
+ M.put(db,{id:'osh:smart',kind:'preference',enabled:e.target.checked});
+ try{await save();if(db)baseline={...db.entities}}catch(error){err(error)}
+});
 function placeManager(){
   const places=M.list(db,'place'),groups=M.list(db,'category').map(category=>({category,places:places.filter(p=>p.category===category.id)})).filter(group=>group.places.length);
   const unassigned=places.filter(p=>!db.entities[p.category]||db.entities[p.category].deleted);if(unassigned.length)groups.push({category:{name:'ללא קטגוריה'},places:unassigned});
@@ -829,7 +913,7 @@ function showSyncConflict(){
 }
 function chooseSyncVersion(conflict,index,count){
  const {local,remote}=conflict;
- const describe=record=>record.deleted?'נמחק':esc(record.name||'תכנית חודש')+(record.amount!==undefined?` · <span class="num">${money(record.amount)}</span>`:'');
+ const describe=record=>record.deleted?'נמחק':record.id==='osh:smart'?(record.enabled?'התראות חכמות פעילות':'התראות חכמות כבויות'):esc(record.name||'תכנית חודש')+(record.amount!==undefined?` · <span class="num">${money(record.amount)}</span>`:'');
  return new Promise(resolve=>{
   sheet('שינויים בשני מכשירים',`<p>בחירה ${index} מתוך ${count} · ${esc(local.name||remote.name||local.month||'פריט')}</p>
    <div class="note">במכשיר: ${describe(local)}</div><div class="note">בגיבוי: ${describe(remote)}</div>
@@ -911,9 +995,9 @@ async function activate(session){
  const before=JSON.stringify(db),epoch=++uiEpoch;M.migrateExpenseBudgets(db);seedDefaults(db);M.ensureMonth(db,month);
  if(!session.remembered||JSON.stringify(db)!==before)await save({auto:false});
  if(epoch!==uiEpoch)return;
- if(!session.remembered){try{await rememberSession({...session,data:db})}catch{toast('לא ניתן לשמור את הכניסה בדפדפן הזה')}}
+ if(!session.remembered&&!session.meta?.biometric){try{await rememberSession({...session,data:db})}catch{toast('לא ניתן לשמור את הכניסה בדפדפן הזה')}}
  if(epoch!==uiEpoch)return;
- render();refreshRates();if(db.connection)sync().catch(()=>{});
+ render();revealSmart();refreshRates();if(db.connection)sync().catch(()=>{});
 }
 async function boot(){
  const epoch=uiEpoch;
@@ -935,6 +1019,12 @@ function auth(){
   <small id="guest-storage">הנתונים נשמרים במכשיר הזה בלבד.</small>
  </div></form></div>`;
  const form=root.querySelector('#auth-form');
+ if(V.read()?.biometric){
+  const unlock=document.createElement('button');
+  unlock.type='button';unlock.className='gold wide';unlock.textContent='פתיחה באמצעות המכשיר';
+  unlock.onclick=()=>unlockBiometric(unlock);
+  form.prepend(unlock);
+ }
  async function run(openSession,button,label){
   const controls=[...form.querySelectorAll('button')],alert=form.querySelector('#auth-error'),original=button.textContent;
   if(controls.some(control=>control.disabled))return;
@@ -980,10 +1070,10 @@ async function unlockBiometric(button){
   try{await activate(await V.biometric())}
   catch(error){
     const alert=root.querySelector('#auth-error');
-    if(alert){alert.className='errorbox';alert.textContent=error.name==='NotAllowedError'?'הפתיחה בוטלה או לא הושלמה. אפשר לנסות שוב או להיכנס עם PIN.':error.message||'לא ניתן לפתוח באמצעות המכשיר. אפשר להיכנס עם PIN.'}
+    if(alert){alert.className='errorbox';alert.textContent=error.name==='NotAllowedError'?'הפתיחה בוטלה או לא הושלמה. אפשר לנסות שוב או להיכנס לחשבון.':error.message||'לא ניתן לפתוח באמצעות המכשיר. אפשר להיכנס לחשבון.'}
   }finally{controls.forEach(control=>{if(control.isConnected)control.disabled=V.attempts()>=5})}
 }
-async function lock({forget=true}={}){uiEpoch++;clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
+async function lock({forget=true}={}){uiEpoch++;baseline=null;toast('');clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(db.entities[t.id]?.rev!==t.rev)continue;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
 function monthPicker(origin){
@@ -1075,7 +1165,7 @@ if(a==='notification-off'){button.disabled=true;try{await P.disable(db.connectio
 if(a==='notification-save'){button.disabled=true;try{await P.setHour(db.connection,Number(modal.querySelector('[data-notification-hour]').value));toast('שעת ההתראה נשמרה')}finally{button.disabled=false}return}
 if(a==='notification-test'){try{await P.sendTest(db.connection);toast('נשלחה בקשה. ההתראה תגיע בעוד כדקה.')}catch(error){err(error)}return}
 if(a==='sync-now'){close();try{await sync({interactive:true})}finally{if(db&&key&&!modal.open)settings()}return}
-if(a==='sign-out'){if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');await saving;close();if(db.connection&&navigator.onLine)await sync({interactive:true});if(syncHealth==='conflict'||modal.open)return;await lock();return}
+if(a==='sign-out'){if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');await saving;close();if(db.connection&&navigator.onLine)await sync({interactive:true});if(syncHealth==='conflict'||modal.open)return;if(V.read()?.biometric)V.disableBiometric(db.id);await lock();return}
 if(a==='disconnect')ask('ניתוק הגיבוי','הגיבוי במאגר יישמר, אך המכשיר יפסיק לסנכרן.',async()=>{if(syncing)throw Error('מתבצע סנכרון. נסו שוב בעוד רגע.');clearTimeout(autoTimer);P.disable(db.connection).catch(()=>{});delete db.connection;delete db.syncBase;syncHealth='idle';syncMessage='';await save({auto:false});render()});
 if(a==='export-device'){await saving;download(`Osh-device-transfer-${M.today()}.json`,JSON.stringify(await V.deviceBackup(key,safeDB())));toast('קובץ ההעברה הורד')}
 if(a==='export-csv'){
@@ -1091,7 +1181,19 @@ if(a==='export-pdf'){
  if(!M.reportRows(db).rows.length){toast('עדיין אין תנועות או תכנון לייצוא');return}
  printReport(db);
 }
-if(a==='enable-biometric'){await saving;await V.enableBiometric(raw);toast('פתיחה באמצעות המכשיר הופעלה');settings()}
+if(a==='enable-biometric'&&db.connection){
+ const epoch=uiEpoch;
+ await saving;if(epoch!==uiEpoch)return;
+ await V.enableBiometric(raw);
+ await forgetSession();
+ if(epoch===uiEpoch)settings();
+}
+if(a==='disable-biometric'&&db.connection){
+ await saving;V.disableBiometric(db.id);await rememberSession({data:db,raw});settings();
+}
+if(a==='lock-device'&&V.read()?.biometric){await saving;await lock({forget:false})}
+if(a==='revert-last')await revertLast();
+if(a==='integrity')integrityPanel();
 if(a==='month')monthPicker(button);if(a==='prev-month'||a==='next-month'){month=M.nextMonth(month,a==='prev-month'?-1:1);M.ensureMonth(db,month);await changed()}
 if(a==='reset-month'){
  const selected=month,full=id==='full';
@@ -1107,12 +1209,40 @@ if(a==='check-updates')await checkUpdates({manual:true});
 if(a==='reset-demo')ask('מחיקת כספת ההדגמה','הנתונים לדוגמה יימחקו מהמכשיר.',async()=>{localStorage.removeItem('osh.vault.v1');localStorage.removeItem('osh.attempts.v1');await lock()});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;dispatch(b,e).catch(err)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db){refreshRates();if(db.connection)sync().catch(()=>{})}});
+let hiddenAt=0,lockTimer;
+function backgroundLock(){
+ if(!db||!V.read()?.biometric)return;
+ const epoch=uiEpoch;
+ saving.then(()=>{if(epoch===uiEpoch&&db)lock({forget:false})}).catch(err);
+}
+document.addEventListener('visibilitychange',()=>{
+ clearTimeout(lockTimer);
+ if(document.hidden){
+  hiddenAt=Date.now();
+  if(db&&V.read()?.biometric)lockTimer=setTimeout(backgroundLock,60000);
+  return;
+ }
+ if(hiddenAt&&Date.now()-hiddenAt>=60000&&db&&V.read()?.biometric){backgroundLock();return}
+ if(!document.hidden&&db){refreshRates();if(db.connection)sync().catch(()=>{})}});
 window.addEventListener('offline',refreshSyncStatus);
 window.addEventListener('online',()=>{refreshSyncStatus();if(db){refreshRates();sync().catch(()=>{})}});
 window.addEventListener('storage',e=>{if(e.key==='osh.session.epoch'){lock({forget:false});return}if(e.key==='osh.vault.v1'&&db){lock({forget:false}).then(boot)}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!key)boot()});
-window.addEventListener('pagehide',()=>{rememberScroll();persistScroll();key=null;raw=null;db=null});
+window.addEventListener('pagehide',()=>{rememberScroll();persistScroll();baseline=null;toast('');key=null;raw=null;db=null;root.replaceChildren();close()});
+let swipe;
+root.addEventListener('touchstart',e=>{
+ const touch=e.touches[0];
+ swipe=e.touches.length===1&&touch.clientX>20&&touch.clientX<innerWidth-20&&e.target.closest('main,.monthbar')&&!e.target.closest('input,select,textarea,.table-scroll')?
+  {x:touch.clientX,y:touch.clientY,time:Date.now()}:null;
+},{passive:true});
+root.addEventListener('touchcancel',()=>{swipe=null});
+root.addEventListener('touchend',e=>{
+ const start=swipe;swipe=null;
+ if(!start||e.touches.length||modal.open||Date.now()-start.time>650)return;
+ const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
+ if(Math.abs(dx)<72||Math.abs(dx)<Math.abs(dy)*2)return;
+ root.querySelector(dx>0?'[data-action=next-month]':'[data-action=prev-month]')?.click();
+},{passive:true});
 let lastInput=0;
 function visibleSync(){
  if(document.hidden||modal.open||Date.now()-lastInput<=3000)return;

@@ -204,7 +204,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.23';
+const VERSION='1.17.24';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -788,7 +788,95 @@ function setCategoryLimit(db,category,month,amount,scope){
  return put(db,{kind:'category-limit',id,category,changes,months});
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit};})();
+// Date arithmetic uses calendar days, independent of DST on the sender.
+function shiftDay(date,days){
+ const d=new Date(date+'T12:00:00Z');
+ d.setUTCDate(d.getUTCDate()+days);
+ return d.toISOString().slice(0,10);
+}
+function smartReport(db,date=today()){
+ const month=date.slice(0,7),tomorrow=shiftDay(date,1),yesterday=shiftDay(date,-1);
+ const all=list(db,'transaction'),plans=list(db,'planned'),alerts=[];
+ const summary=(from,to)=>{
+  const result={from,to,income:0,expenses:0,savings:0,missing:0};
+  for(const t of all){
+   if(t.date<from||t.date>to)continue;
+   const amount=ils(t);
+   if(amount===null){result.missing++;continue}
+   result[t.type]+=t.refundOf?-amount:amount;
+  }
+  return result;
+ };
+ const weekly=summary(shiftDay(date,-7),yesterday);
+ const monthly=summary(nextMonth(month,-1)+'-01',shiftDay(month+'-01',-1));
+ const spent=new Map(),movements=new Map();
+ let bank=monthlyBalances(db,month).bank.remaining;
+ const add=(map,k,n)=>map.set(k,(map.get(k)||0)+n);
+ for(const t of all){
+  if(!t.date.startsWith(month))continue;
+  if(t.type==='expenses'&&ils(t)!==null)add(spent,t.category||db.entities[t.refundOf]?.category,(t.refundOf?-1:1)*ils(t));
+  if(t.date>date&&transactionAccount(db,t)==='bank'){
+   bank-=balanceMovement(t);add(movements,t.date,balanceMovement(t));
+  }
+ }
+ for(const p of plans){
+  if(p.month!==month||!planAwaitsConfirmation(db,p))continue;
+  if(p.type==='expenses')add(spent,p.category,p.amount);
+  if(accountOf(p)==='bank'){
+   const due=p.day?dateFor(month,p.day):dateFor(month,31);
+   add(movements,due<date?date:due,p.type==='income'?p.amount:-p.amount);
+  }
+ }
+ for(const [id,value] of spent){
+  const limit=categoryLimit(db,id,month);
+  if(limit&&value>limit)alerts.push({kind:'budget',name:db.entities[id]?.name||'קטגוריה',amount:value-limit});
+ }
+ const missing=all.some(t=>t.date.slice(0,7)<=month&&transactionAccount(db,t)==='bank'&&ils(t)===null);
+ if(!missing){
+  if(bank<0)alerts.push({kind:'bank',date,amount:-bank});
+  else for(const day of [...movements.keys()].sort()){
+   bank+=movements.get(day);
+   if(bank<0){alerts.push({kind:'bank',date:day,amount:-bank});break}
+  }
+ }
+ const renewals=tomorrow.startsWith(month)?db:copy(db);
+ if(renewals!==db)ensureMonth(renewals,tomorrow.slice(0,7));
+ for(const p of pendingPlansForDate(renewals,tomorrow)){
+  if(p.type==='expenses'&&p.template&&(p.category==='default:category:communications'||db.entities[p.category]?.name==='מנויים'))
+   alerts.push({kind:'renewal',name:p.name,amount:p.amount});
+ }
+ if(new Date(date+'T12:00:00Z').getUTCDay()===0)alerts.push({kind:'week'});
+ if(date.endsWith('-01'))alerts.push({kind:'month'});
+ return {alerts,weekly,monthly,missing};
+}
+
+function integrityIssues(db,month){
+ validate(db);
+ const issues=new Set(),refunds=new Map();
+ for(const t of list(db,'transaction')){
+  if(!/^\d{4}-(0[1-9]|1[0-2])-\d\d$/.test(t.date)||dateFor(t.date.slice(0,7),t.date.slice(-2))!==t.date)issues.add('תאריך תנועה לא תקין');
+  if(!Number.isSafeInteger(t.amount)||!['income','expenses','savings'].includes(t.type))issues.add('פרטי תנועה חסרים');
+  if(t.refundOf){
+   const source=db.entities[t.refundOf];
+   const total=(refunds.get(t.refundOf)||0)+t.amount;
+   refunds.set(t.refundOf,total);
+   if(!source||source.deleted||source.kind!=='transaction'||source.currency!==t.currency||total>source.amount)issues.add('החזר לא תואם לתנועה המקורית');
+  }
+ }
+ for(const p of list(db,'planned')){
+  if(p.status!=='paid')continue;
+  const t=db.entities[p.transaction];
+  if(!t||t.deleted||t.kind!=='transaction'||t.planned!==p.id||t.type!==p.type||t.date?.slice(0,7)!==p.month)issues.add('תכנון מאושר ללא תנועה תואמת');
+ }
+ if(month){
+  const {bank,tenbis}=monthlyBalances(db,month),sum=totals(db,month);
+  for(const type of ['income','expenses','savings'])if(bank[type]+tenbis[type]!==sum[type])issues.add('פער בסיכומי החודש');
+  if(sum.pending)issues.add('חסרים שערי המרה לחישוב החודש');
+ }
+ return [...issues];
+}
+
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -805,11 +893,17 @@ async function seal(key,value){const iv=random(12),data=enc.encode(JSON.stringif
 async function open(key,box){if(!box?.iv||!box?.body)throw Error('קובץ מוצפן לא תקין');return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.body))))}
 async function create(pin,data){const raw=random(32),key=await rawKey(raw),secret=b64(random(32)).replaceAll('+','-').replaceAll('/','_'),salt=b64(random(16));const meta={format:'osh-encrypted-v1',id:data.id,salt,pinWrap:await seal(await pinKey(pin,salt),b64(raw)),recoveryWrap:await seal(await recoveryKey(secret),b64(raw)),payload:await seal(key,data)};localStorage.setItem(SLOT,JSON.stringify(meta));localStorage.setItem(ATTEMPTS,'0');return {key,meta,secret,raw}}
 async function unlock(pin){const meta=read();if(attempts()>=5||!meta?.pinWrap)throw Error('הגישה נחסמה. יש להשתמש במפתח השחזור');let raw;try{raw=unb64(await open(await pinKey(pin,meta.salt),meta.pinWrap))}catch{const n=attempts()+1;localStorage.setItem(ATTEMPTS,String(n));if(n>=5){delete meta.pinWrap;delete meta.biometric;localStorage.setItem(SLOT,JSON.stringify(meta))}throw Error(n>=5?'הגישה נחסמה לאחר חמישה ניסיונות. יש לשחזר באמצעות מפתח השחזור':`קוד שגוי. נותרו ${5-n} ניסיונות`)}const key=await rawKey(raw),data=await open(key,meta.payload);localStorage.setItem(ATTEMPTS,'0');return {key,meta,data,raw}}
-async function save(key,data){const meta=read();if(!meta)throw Error('הכספת אינה זמינה');const prior=JSON.stringify(meta.payload);meta.payload=await seal(key,data);if(JSON.stringify(read()?.payload)!==prior)throw Error('הכספת השתנתה בחלון אחר. יש לפתוח אותה מחדש');localStorage.setItem(SLOT,JSON.stringify(meta));return meta}
+async function save(key,data){const meta=read();if(!meta||meta.id!==data.id)throw Error('הכספת אינה זמינה');const prior=JSON.stringify(meta);meta.payload=await seal(key,data);if(JSON.stringify(read())!==prior)throw Error('הכספת השתנתה בחלון אחר. יש לפתוח אותה מחדש');localStorage.setItem(SLOT,JSON.stringify(meta));return meta}
 async function backup(key,data){const meta=read();return {format:'osh-encrypted-v1',id:data.id,recoveryWrap:meta.recoveryWrap,payload:await seal(key,data),exportedAt:new Date().toISOString()}}
 async function recover(secret,pin,source=read()){if(source?.format!=='osh-encrypted-v1')throw Error('גיבוי Osh לא תקין');const raw=unb64(await open(await recoveryKey(secret),source.recoveryWrap)),key=await rawKey(raw),data=validate(await open(key,source.payload)),salt=b64(random(16));const meta={format:source.format,id:source.id,salt,pinWrap:await seal(await pinKey(pin,salt),b64(raw)),recoveryWrap:source.recoveryWrap,payload:source.payload};localStorage.setItem(SLOT,JSON.stringify(meta));localStorage.setItem(ATTEMPTS,'0');return {key,meta,data,raw}}
-async function enableBiometric(raw){if(!window.PublicKeyCredential||!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())throw Error('פתיחה ביומטרית אינה זמינה במכשיר או בדפדפן הזה');const salt=random(32),credential=await navigator.credentials.create({publicKey:{challenge:random(32),rp:{name:'Osh'},user:{id:random(32),name:'osh-owner',displayName:'Osh'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},extensions:{prf:{eval:{first:salt}}},timeout:60000}});let result=credential.getClientExtensionResults()?.prf?.results?.first;if(!result){const assertion=await navigator.credentials.get({publicKey:{challenge:random(32),allowCredentials:[{id:credential.rawId,type:'public-key'}],userVerification:'required',extensions:{prf:{eval:{first:salt}}},timeout:60000}});result=assertion.getClientExtensionResults()?.prf?.results?.first;}if(!result)throw Error('המכשיר אינו תומך בהצפנה באמצעות מפתח גישה (PRF). קוד הגישה נשאר פעיל');const meta=read();meta.biometric={id:b64(credential.rawId),salt:b64(salt),wrap:await seal(await rawKey(result),b64(raw))};localStorage.setItem(SLOT,JSON.stringify(meta))}
-async function biometric(){const meta=read();if(attempts()>=5||!meta?.biometric)throw Error('יש לפתוח באמצעות קוד או מפתח שחזור');const b=meta.biometric,assertion=await navigator.credentials.get({publicKey:{challenge:random(32),allowCredentials:[{id:unb64(b.id),type:'public-key'}],userVerification:'required',extensions:{prf:{eval:{first:unb64(b.salt)}}},timeout:60000}}),result=assertion.getClientExtensionResults()?.prf?.results?.first;if(!result)throw Error('פתיחה ביומטרית אינה זמינה');const raw=unb64(await open(await rawKey(result),b.wrap)),key=await rawKey(raw);localStorage.setItem(ATTEMPTS,'0');return {key,raw,meta,data:await open(key,meta.payload)}}
+async function enableBiometric(raw){const initial=read();if(!window.PublicKeyCredential||!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())throw Error('פתיחה ביומטרית אינה זמינה במכשיר או בדפדפן הזה');const salt=random(32),credential=await navigator.credentials.create({publicKey:{challenge:random(32),rp:{name:'Osh'},user:{id:random(32),name:'osh-owner',displayName:'Osh'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},extensions:{prf:{eval:{first:salt}}},timeout:60000}});let result=credential.getClientExtensionResults()?.prf?.results?.first;if(!result){const assertion=await navigator.credentials.get({publicKey:{challenge:random(32),allowCredentials:[{id:credential.rawId,type:'public-key'}],userVerification:'required',extensions:{prf:{eval:{first:salt}}},timeout:60000}});result=assertion.getClientExtensionResults()?.prf?.results?.first;}if(!result)throw Error('המכשיר אינו תומך בהצפנה באמצעות מפתח גישה (PRF). קוד הגישה נשאר פעיל');const wrap=await seal(await rawKey(result),b64(raw));
+ const meta=read();
+ if(!initial||meta?.id!==initial.id||meta.payload.body!==initial.payload.body)throw Error('הכספת השתנתה. נסו שוב');
+ meta.biometric={id:b64(credential.rawId),salt:b64(salt),wrap};
+ localStorage.setItem(SLOT,JSON.stringify(meta))}
+async function biometric(){const meta=read();if(attempts()>=5||!meta?.biometric)throw Error('יש לפתוח באמצעות קוד או מפתח שחזור');const b=meta.biometric,assertion=await navigator.credentials.get({publicKey:{challenge:random(32),allowCredentials:[{id:unb64(b.id),type:'public-key'}],userVerification:'required',extensions:{prf:{eval:{first:unb64(b.salt)}}},timeout:60000}}),result=assertion.getClientExtensionResults()?.prf?.results?.first;if(!result)throw Error('פתיחה ביומטרית אינה זמינה');const raw=unb64(await open(await rawKey(result),b.wrap)),key=await rawKey(raw);const data=validate(await open(key,meta.payload));
+ if(data.id!==meta.id||JSON.stringify(read())!==JSON.stringify(meta))throw Error('הכספת השתנתה. נסו שוב');
+ return {key,raw,meta,data,remembered:true}}
 // Portable encrypted transfer: the existing PIN envelope travels unchanged.
 async function deviceBackup(key,data){const meta=read();if(attempts()>=5||!meta?.pinWrap)throw Error('יש לפתוח את הכספת לפני העברה');return {format:'osh-device-transfer-v1',id:data.id,salt:meta.salt,pinWrap:meta.pinWrap,recoveryWrap:meta.recoveryWrap,payload:await seal(key,data),exportedAt:new Date().toISOString()}}
 async function importDevice(source,pin){if(source?.format!=='osh-device-transfer-v1'||!source.pinWrap||!source.recoveryWrap||!source.salt)throw Error('קובץ העברה לא תקין');if(attempts()>=5)throw Error('הגישה במכשיר נחסמה. יש להשתמש בשחזור באמצעות מפתח');let raw;try{raw=unb64(await open(await pinKey(pin,source.salt),source.pinWrap))}catch{localStorage.setItem(ATTEMPTS,String(attempts()+1));throw Error('הקוד אינו מתאים לקובץ ההעברה')}const key=await rawKey(raw),data=validate(await open(key,source.payload));if(data.id!==source.id)throw Error('זהות הכספת אינה תואמת לקובץ');const meta={format:'osh-encrypted-v1',id:source.id,salt:source.salt,pinWrap:source.pinWrap,recoveryWrap:source.recoveryWrap,payload:source.payload};localStorage.setItem(SLOT,JSON.stringify(meta));localStorage.setItem(ATTEMPTS,'0');return {key,meta,data,raw}}
@@ -831,12 +925,20 @@ async function newRepositoryVault(data){
  const raw=random(32),key=await rawKey(raw);
  return {raw,key,data,meta:{format:'osh-encrypted-v1',id:data.id,payload:await seal(key,data)}};
 }
+function disableBiometric(id){
+ const meta=read();
+ if(!meta||meta.id!==id)throw Error('הכספת השתנתה');
+ delete meta.biometric;
+ localStorage.setItem(SLOT,JSON.stringify(meta));
+}
 function storeRepositorySession(session){
+ const current=read();
+ if(current?.id===session.meta.id&&current.biometric)session.meta.biometric=current.biometric;
  localStorage.setItem(SLOT,JSON.stringify(session.meta));
  localStorage.setItem(ATTEMPTS,'0');
 }
 
-return {b64,unb64,read,attempts,seal,open,create,unlock,save,backup,recover,enableBiometric,biometric,deviceBackup,importDevice,accountBackup,importAccount,openRepositoryVault,newRepositoryVault,storeRepositorySession};})();
+return {b64,unb64,read,attempts,seal,open,create,unlock,save,backup,recover,enableBiometric,biometric,deviceBackup,importDevice,accountBackup,importAccount,openRepositoryVault,newRepositoryVault,disableBiometric,storeRepositorySession};})();
 const __notify=(()=>{const M=__model;
 // Shared, dependency-free notification logic. Runs in Node (sender and intent applier) and in tests.
 

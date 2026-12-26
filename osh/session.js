@@ -1,4 +1,4 @@
-import {read,attempts,seal,open,b64,unb64} from './vault.js?v=1.17.23';
+import {read,attempts,seal,open,b64,unb64} from './vault.js?v=1.17.24';
 const EPOCH='osh.session.epoch';
 const epoch=()=>localStorage.getItem(EPOCH)||'0';
 const fingerprint=meta=>JSON.stringify([meta?.id,meta?.salt,meta?.pinWrap?.body]);
@@ -15,6 +15,7 @@ async function access(mode,operation){const db=await database();try{return await
 // A nonextractable device wrapping key is structured-cloned into IndexedDB.
 // Nothing here is exported to GitHub or an application backup; no PIN is stored.
 export async function rememberSession(session){
+ if(read()?.biometric)return;
  const generation=epoch(),identity=fingerprint(read());
  if(attempts()>=5||session.data.id!==read()?.id)throw Error('הכספת השתנתה. יש להיכנס מחדש');
  const deviceKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -26,7 +27,7 @@ export async function rememberSession(session){
  });
 }
 export async function restoreSession(){
- const generation=epoch(),meta=read();if(!meta||attempts()>=5)return null;
+ const generation=epoch(),meta=read();if(!meta||meta.biometric||attempts()>=5)return null;
  const saved=await access('readonly',store=>store.get('current'));
  if(!saved||saved.generation!==generation||saved.identity!==fingerprint(meta))return null;
  const raw=unb64(await open(saved.deviceKey,saved.wrapped));

@@ -1,6 +1,6 @@
 // Device-side push setup. Inert until VAPID_PUBLIC is set and the user turns notifications on.
-import {github} from './sync.js?v=1.17.23';
-import {b64,unb64} from './vault.js?v=1.17.23';
+import {github} from './sync.js?v=1.17.24';
+import {b64,unb64} from './vault.js?v=1.17.24';
 
 // Public application server key. Empty keeps the whole feature hidden.
 export const VAPID_PUBLIC='BP983-RdOHW6FfZnzKtsLqfiHHDJP0J4owkd1187rhMqFua5j0TWqHoY9_g8GDckE0mXdNu26bSuWx0BMdMK66E';
@@ -45,7 +45,7 @@ export async function status(connection){
  const subscription=await registration?.pushManager.getSubscription();
  let hour=8;
  if(saved&&subscription&&connection?.token){try{const file=await github(connection,filePath(connection,'push.json'));if(file)hour=decode(file).hour??8}catch{}}
- return {supported:true,permission:Notification.permission,enabled:Boolean(saved&&subscription),hour};
+ return {supported:true,permission:Notification.permission,enabled:Boolean(saved&&subscription&&saved.user===userOf(connection)&&saved.repo===connection?.repo),hour};
 }
 export async function enable(connection,hour=8){
  if(!available(connection))throw Error('התראות זמינות רק לחשבון מחובר');
