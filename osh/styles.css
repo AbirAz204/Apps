@@ -902,29 +902,68 @@ dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-
 #toast:has(button) { display:flex; align-items:center; gap:10px; padding:5px 12px; width:max-content; max-width:94vw }
 #toast button { background:transparent; color:var(--action-gold); border:0; pointer-events:auto; padding:5px 10px; font-weight:600 }
 .sync-conflict { margin:4px 12px; background:var(--savings-wash); color:var(--savings-ink); border-color:var(--savings-edge) }
-@media(prefers-color-scheme:dark){
- :root { color-scheme:dark; --canvas:#0e141c; --ink:#f1f4fa; --panel:#151e29; --surface:#202c39; --surface-hover:#2a394a; --muted-text:#bec9d6; --muted-ink:#b1bfd0; --selected-wash:#383326; --section-rule:#344252; --panel-rule:#344252; --action-ink:#344866;
- --income-ink:#85dda9; --expenses-ink:#ffaba2; --remaining-ink:#9ac9ff; --savings-ink:#efce85;
- --income-wash:#17372e; --expenses-wash:#402329; --savings-wash:#392f21; --income-edge:#356a55; --expenses-edge:#77474a; --savings-edge:#796135 }
- html:has(.auth),body:has(.auth),.shell,.app-header,.nav,.auth,dialog,dialog header,.plan-section,.transaction,.plan-section .expense-budget { background:var(--panel); color:var(--ink) }
- .shell,.monthbar,.shell .nav,.table-scroll,.financial-table :is(th,td),.row,.expense-group,.auth,dialog,.plan-section,.scope-option,.section-divider { border-color:var(--panel-rule) }
- button,input,select,textarea,dialog summary,.header-actions .iconbutton,dialog header .iconbutton,.tabs,.page .activity-summary,.expense-category .limit-row,.expense-group,.outlook,.entry-match,[data-plan-period-preview],.settings-profile,.update-card { color:var(--ink); background:var(--surface); border-color:var(--panel-rule) }
- .shell .nav button:not(.active),.tabs button,.entry-editor .tabs button,dialog .quick-toggle,.entry-editor .entry-money select { color:var(--muted-text) }
- .entry-editor .tabs button.selected,.tabs button.selected,button.primary { background:#394f70; color:white }
- .shell .nav button:not(.active):hover,button:hover:not(:disabled),.transaction:hover { background:var(--surface-hover)!important; color:var(--ink) }
- .header-actions .add,.gold { color:#312310; background:var(--action-gold) }
- .entry-editor select.inferred { background:var(--income-wash); color:var(--income-ink) }
- .entry-editor [data-plan-duration] .scope-option:has(:checked),.period-presets button[aria-pressed=true],.entry-suggestions button,.quick-toggle[aria-expanded=true] { background:var(--savings-wash); color:var(--savings-ink) }
- .monthly-pie text { fill:var(--ink); stroke:none }
- .brand img { background:#f7f4ec; border-radius:50% }
- .plan-items-table .plan-place,.plan-items-table .plan-entry td,.brand-name,.summary strong:not(.expenses,.income,.savings),.balance-table-edit,.app-header h1 { color:var(--ink) }
- .settings-group button:not(.danger,.primary,.gold),.auth button:not(.primary,.gold) { color:var(--ink); background:var(--surface); border-color:var(--panel-rule) }
-}
-@media(prefers-color-scheme:dark){
- .page-head h2,.balance-neutral { color:var(--ink) }
- .entry-editor .tabs { background:var(--surface) }
- .month-control button,.month-control { border-color:var(--panel-rule) }
- .entry-editor input::placeholder { color:var(--muted-text) }
- .transaction:hover:not(:disabled) { background:var(--surface-hover)!important }
-}
 .shell .main,.shell .monthbar { touch-action:pan-y pinch-zoom }
+
+:root { color-scheme:only light }
+.header-actions [data-action=search] { border-radius:50% }
+.shell .month-control button,.shell .month-control .iconbutton { min-height:44px }
+.record-body b,.record-details { text-align:start }
+.record-details bdi { unicode-bidi:isolate }
+.search-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(100px,32%); gap:7px; margin-bottom:6px }
+.search-tools input { grid-column:1/-1 }
+.search-tools :is(input,select) { min-width:0; padding-inline:8px }
+.search-count { color:var(--muted-text); font-size:14px; margin-block:8px }
+.search-list .record-details { display:block; white-space:normal; overflow-wrap:anywhere }
+.search-list .record-main { min-width:0; flex:1 }
+.search-list .record-body b { white-space:normal; overflow-wrap:anywhere }
+@media(max-width:360px){
+ .header-actions { gap:4px }
+ .shell .app-header { padding-inline:8px }
+ .header-actions .add { padding-inline:9px }
+ .brand-name { font-size:24px }
+ .search-list .record-main { flex-wrap:wrap }
+}
+
+/* Hebrew typography and mixed-direction transaction details */
+:root { --type-meta:14px; --type-body:16px; --type-item:16px; --type-action:15px; --type-action-small:14px }
+.row.record.transaction:has(>.category-icon) { grid-template-columns:32px minmax(0,1fr); gap:6px; align-items:center }
+.row.record.transaction .category-icon { margin:0 }
+.row .record-details { white-space:normal; line-height:1.45; overflow-wrap:anywhere }
+.record-details bdi { display:inline-block; max-width:100%; vertical-align:top }
+.record .record-body>b,.dialog-title h3,.page-head h2 { line-height:1.4; letter-spacing:normal }
+.entry-editor label,dialog label { font-size:15px; line-height:1.4 }
+.dialog-body .small,.dialog-body small { font-size:14px; line-height:1.5 }
+dialog :is(input,textarea)[dir=auto] { text-align:right }
+.date-display { position:relative; display:block; min-width:0; width:100%; font-weight:400 }
+.date-display input { width:100%; min-width:0; max-width:100%; direction:ltr }
+.date-display:not(:focus-within)::after {
+ content:attr(data-label); position:absolute; inset:1px; border-radius:9px; background:white;
+ color:var(--ink); display:flex; align-items:center; justify-content:center; font-size:16px; pointer-events:none
+}
+.date-display:focus-within input { outline:2px solid var(--brand-edge); outline-offset:1px }
+@media(pointer:fine){
+ .date-display input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; opacity:0 }
+}
+@media(max-width:520px){
+ .shell .nav button { font-size:14px }
+ .entry-editor .tabs button,.tabs button { font-size:15px }
+ .entry-editor .scope-option { line-height:1.35 }
+ .financial-table:not(.balance-table) td { font-size:15px }
+ .entry-editor .entry-date { flex-wrap:wrap }
+ .entry-date label { min-width:148px }
+ .plan-items-table tr.plan-entry td { font-size:15px }
+}
+@media(max-width:360px){
+ .row.record.transaction .record-main { grid-template-columns:minmax(0,1fr) }
+ .row.record.transaction .record-value { justify-self:start }
+ .shell .nav button { font-size:13px }
+ .entry-editor .entry-date { gap:4px }
+}
+.leave-form { padding:18px; max-width:min(365px,calc(100vw - 28px)); text-align:start }
+.leave-form p { margin-top:6px; color:var(--muted-text) }
+.leave-form .form-actions button { padding:8px 5px }
+body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-height,54px) + 10px) }
+#toast:not(:empty) { bottom:calc(86px + env(safe-area-inset-bottom)); font-size:15px; line-height:1.4; text-align:center }
+@media(max-width:640px){
+ #toast:not(:empty) { bottom:calc(81px + env(safe-area-inset-bottom)) }
+}
