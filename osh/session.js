@@ -1,4 +1,4 @@
-import {read,attempts,seal,open,b64,unb64} from './vault.js?v=1.17.20';
+import {read,attempts,seal,open,b64,unb64} from './vault.js?v=1.17.21';
 const EPOCH='osh.session.epoch';
 const epoch=()=>localStorage.getItem(EPOCH)||'0';
 const fingerprint=meta=>JSON.stringify([meta?.id,meta?.salt,meta?.pinWrap?.body]);
@@ -32,7 +32,7 @@ export async function restoreSession(){
  const raw=unb64(await open(saved.deviceKey,saved.wrapped));
  const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
  const data=await open(key,meta.payload);
- if(epoch()!==generation||fingerprint(read())!==saved.identity)return null;
+ if(data?.id!==meta.id||epoch()!==generation||fingerprint(read())!==saved.identity)return null;
  return {raw,key,meta,data,remembered:true};
 }
 export async function forgetSession(){

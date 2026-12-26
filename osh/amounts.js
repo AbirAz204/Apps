@@ -54,3 +54,28 @@ export function deleteAcrossAmountSeparator(event, input) {
  groupAmountField(input, true);
  input.dispatchEvent(new Event('input', { bubbles:true }));
 }
+
+// A local, deliberately narrow grammar: never guess between several amounts.
+export function quickFields(text,defaultDate,today){
+ let value=text.trim(),date=defaultDate;
+ const when=value.match(/(?:^|\s)(היום|אתמול|שלשום|\d{1,2}[/.]\d{1,2}(?:[/.]\d{4})?)$/);
+ if(when&&(!when[1].includes('.')||when[1].split('.').length===3)){
+  const word=when[1],parts=word.split(/[/.]/).map(Number);
+  if(parts.length>1){
+   date=[parts[2]||defaultDate.slice(0,4),String(parts[1]).padStart(2,'0'),String(parts[0]).padStart(2,'0')].join('-');
+   const parsed=new Date(date+'T12:00:00Z');
+   if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)throw Error('התאריך אינו תקין');
+  }else{
+   const parsed=new Date(today+'T12:00:00Z');
+   parsed.setUTCDate(parsed.getUTCDate()-['היום','אתמול','שלשום'].indexOf(word));
+   date=parsed.toISOString().slice(0,10);
+  }
+  value=value.slice(0,when.index).trim();
+ }
+ const tokens=value.replace(/₪|ש״ח|ש"ח/g,' ').trim().split(/\s+/);
+ const numbers=tokens.filter(t=>/^[\d.,]+$/.test(t));
+ if(numbers.length!==1||tokens.length<2||tokens.some(t=>/[$€£]|^(?:USD|EUR|GBP|דולר|אירו|יורו)$|^[−+-]\d/i.test(t)))throw Error('יש להזין מקום וסכום אחד בשקלים');
+ const amount=parseAmountInput(numbers[0]),place=tokens.filter(t=>t!==numbers[0]).join(' ');
+ if(!place||place.length>120)throw Error('יש לבדוק את שם המקום');
+ return {place,date,amount};
+}

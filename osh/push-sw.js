@@ -76,6 +76,7 @@
       const read = await fetchFn(contents(saved, base + 'osh-vault.json'), { headers: h });
       if (!read.ok) throw Error('GitHub ' + read.status);
       const file = await read.json();
+      if (!file.sha) throw Error('missing vault revision');
       if (!file.content) throw Error('vault too large');
       const box = JSON.parse(new TextDecoder().decode(core.unb64(file.content.replace(/\s/g, ''))));
       let encoded = box.repositoryKey;

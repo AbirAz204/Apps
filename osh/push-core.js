@@ -204,14 +204,35 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.20';
+const VERSION='1.17.21';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
 const copy=x=>structuredClone(x);
 function empty(){return {schema:1,id:uid(),entities:{},rates:{},createdAt:new Date().toISOString()}}
 function put(db,entity){const v={...entity,id:entity.id||uid(),updatedAt:new Date().toISOString(),rev:uid()};db.entities[v.id]=v;return v}
-function list(db,kind){return Object.values(db.entities).filter(x=>x.kind===kind&&!x.deleted&&!(kind==='category'&&x.archived))}
+// Scope indexes to one synchronous view, so sync and edits never leave stale data.
+const views=new WeakMap();
+function readView(db,render){
+ const byKind=new Map(),byMonth=new Map(),linked=new Set();
+ for(const x of Object.values(db.entities)){
+  if(x.deleted||(x.kind==='category'&&x.archived))continue;
+  if(!byKind.has(x.kind))byKind.set(x.kind,[]);
+  byKind.get(x.kind).push(x);
+  if(x.kind==='transaction'){
+   const month=x.date.slice(0,7);
+   if(!byMonth.has(month))byMonth.set(month,[]);
+   byMonth.get(month).push(x);
+   if(x.type==='expenses'&&!x.refundOf&&x.planned)linked.add(month+'|'+x.planned);
+  }
+ }
+ views.set(db,{byKind,byMonth,linked});
+ try{return render()}finally{views.delete(db)}
+}
+function list(db,kind){
+ const view=views.get(db);
+ return view?(view.byKind.get(kind)||[]).slice():Object.values(db.entities).filter(x=>x.kind===kind&&!x.deleted&&!(kind==='category'&&x.archived));
+}
 function remove(db,id){if(db.entities[id])put(db,{...db.entities[id],deleted:true})}
 function dateFor(month,day){const [y,m]=month.split('-').map(Number);return `${month}-${String(Math.min(Number(day)||1,new Date(y,m,0).getDate())).padStart(2,'0')}`}
 function nextMonth(month,step=1){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+step,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
@@ -271,9 +292,9 @@ function deleteCategory(db,id,current=monthNow()){
  }
  remove(db,id);
 }
-function materialize(db,t,month){
+function materialize(db,t,month,index){
  const effective=templateAt(t,month);if(!effective)return;
- const existing=Object.values(db.entities).find(p=>p.kind==='planned'&&p.month===month&&p.template===t.id);
+ const existing=index?index.get(t.id):Object.values(db.entities).find(p=>p.kind==='planned'&&p.month===month&&p.template===t.id);
  if(existing&&!existing.recurrenceStopped)return existing;
  return put(db,{id:existing?.id||'planned:'+month+':'+t.id,kind:'planned',month,...fieldsOf(effective),template:t.id,status:existing?.status||'pending',deleted:false,recurrenceStopped:false});
 }
@@ -309,7 +330,9 @@ function ensureMonth(db,month){
  let m=list(db,'month').find(x=>x.month===month);
  if(!m)m=put(db,{id:'month:'+month,kind:'month',month,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0})),expenseBudget:monthlyExpenseBudget(db,month),expenseBudgetOverride:false});
  else if(month<monthNow())return m;
- for(const t of list(db,'template'))materialize(db,t,month);
+ const index=new Map();
+ for(const p of Object.values(db.entities))if(p.kind==='planned'&&p.month===month&&p.template&&!index.has(p.template))index.set(p.template,p);
+ for(const t of list(db,'template'))materialize(db,t,month,index);
  return m;
 }
 function resetMonth(db,month,mode='data'){
@@ -486,7 +509,7 @@ function deletePlan(db,month,id,scope='month'){
 }
 function updateTemplate(db,t,current=monthNow()){const saved=put(db,{...t,kind:'template',start:t.start||nextMonth(current)});for(const m of list(db,'month').filter(x=>x.month>current)){let p=list(db,'planned').find(x=>x.month===m.month&&x.template===saved.id);if(p&&p.status==='pending')put(db,{...p,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null});else if(!p&&!t.deleted&&m.month>=saved.start)put(db,{id:'planned:'+m.month+':'+saved.id,kind:'planned',month:m.month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:saved.id,status:'pending'});}return saved}
 function ils(t){if(t.currency==='USD')return t.rate?Math.round(t.amount*t.rate):null;return t.amount}
-function transactions(db,month){return list(db,'transaction').filter(x=>x.date.slice(0,7)===month)}
+function transactions(db,month){const view=views.get(db);if(view)return (view.byMonth.get(month)||[]).slice();return list(db,'transaction').filter(x=>x.date.slice(0,7)===month)}
 function spendingGroups(db,month){
  const amounts={living:0,leisure:0};
  for(const t of transactions(db,month)){
@@ -500,6 +523,7 @@ function spendingGroups(db,month){
 function planAwaitsConfirmation(db,p){
  if(p.status!=='pending')return false;
  if(p.type!=='expenses')return true;
+ if(views.has(db))return !views.get(db).linked.has(p.month+'|'+p.id);
  return !transactions(db,p.month).some(t=>t.type==='expenses'&&!t.refundOf&&t.planned===p.id);
 }
 function pendingPlansForDate(db,date){
@@ -723,7 +747,48 @@ function outlook(db,month,balances=monthlyBalances(db,month),date=today()){
  return {accounts,delta,increases};
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook};})();
+// Project unopened months on a private copy. Actual balances already include posted entries.
+function yearForecast(db,start=monthNow()){
+ const work=copy(db),months=Array.from({length:13},(_,i)=>nextMonth(start,i));
+ for(const month of months)ensureMonth(work,month);
+ return readView(work,()=>{
+  const adjustments={bank:0,tenbis:0},anchors=list(work,'account-balance');
+  const plans=list(work,'planned'),all=list(work,'transaction');
+  return months.map(month=>{
+   const balances=monthlyBalances(work,month),row={month};
+   for(const [id,b] of Object.entries(balances)){
+    const anchor=anchors.filter(a=>a.account===id&&a.date.slice(0,7)<=month).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    if(anchor?.date.slice(0,7)===month)adjustments[id]=0;
+    for(const p of plans){
+     if(p.month!==month||accountOf(p)!==id||!planAwaitsConfirmation(work,p))continue;
+     adjustments[id]+=p.type==='income'?p.amount:-p.amount;
+    }
+    const incomplete=all.some(t=>t.date.slice(0,7)<=month&&(!anchor||t.date>=anchor.date)&&transactionAccount(work,t)===id&&ils(t)===null);
+    row[id]=incomplete?null:b.remaining+adjustments[id];
+   }
+   return row;
+  }).slice(1);
+ });
+}
+
+function categoryLimit(db,category,month){
+ const rule=db.entities['limit:'+category];
+ const current=rule?.changes?.filter(c=>c.from<=month).at(-1);
+ return rule?.months?.[month]??current?.amount??0;
+}
+function setCategoryLimit(db,category,month,amount,scope){
+ if(db.entities[category]?.kind!=='category'||!Number.isSafeInteger(amount)||amount<0||!['month','future'].includes(scope)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('יש לבדוק את התקציב');
+ const id='limit:'+category,rule=db.entities[id],months={...rule?.months};
+ let changes=rule?.changes||[];
+ if(scope==='month')months[month]=amount;
+ else{
+  delete months[month];
+  changes=[...changes.filter(c=>c.from!==month),{from:month,amount}].sort((a,b)=>a.from.localeCompare(b.from));
+ }
+ return put(db,{kind:'category-limit',id,category,changes,months});
+}
+
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();
