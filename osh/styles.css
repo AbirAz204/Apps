@@ -725,3 +725,25 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
   .plan-items-table .plan-place { min-height:44px; }
   .plan-items-table td.num { unicode-bidi:plaintext; }
 }
+
+.outlook,.entry-match,[data-plan-period-preview] {
+ background:var(--surface-hover,#f5f5ef); border:1px solid var(--section-rule,#deded6);
+ border-radius:14px; padding:12px 14px; margin:14px 0; line-height:1.5;
+}
+.outlook h3,.outlook ul,.entry-match p { margin:0 0 8px }
+.outlook-grid,[data-plan-duration] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.outlook-grid>div { display:grid; min-width:0; gap:3px; overflow-wrap:anywhere }
+.outlook-grid strong { font-size:clamp(16px,4.6vw,21px); font-variant-numeric:tabular-nums; white-space:normal }
+.outlook small,.outlook details,.entry-match small { color:var(--muted-text); font-size:var(--type-meta) }
+.outlook summary { cursor:pointer; padding-block:10px }
+.outlook ul { padding-inline-start:18px; font-size:var(--type-body); overflow-wrap:anywhere }
+.entry-match select,[data-plan-duration] input[type=month] { min-width:0; width:100%; max-width:100%; font-size:16px }
+[data-plan-duration] .scope-option { min-height:48px; padding:9px; gap:6px; font-size:var(--type-body) }
+[data-plan-duration] .scope-option:has(:checked) { box-shadow:inset 0 0 0 1px currentColor }
+[data-plan-duration] label:not(.scope-option),[data-plan-period-preview] { grid-column:1/-1; margin:0; min-width:0 }
+[data-plan-period-preview] { font-variant-numeric:tabular-nums }
+@media(max-width:520px){
+ .plan-items-table .plan-entry .plan-place { font-weight:600; line-height:1.35; padding-block:4px }
+ .plan-items-table tr.plan-entry td:last-child { border-top:1px solid var(--section-rule); padding-top:7px }
+ .financial-table .num { font-variant-numeric:tabular-nums }
+}

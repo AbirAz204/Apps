@@ -1,6 +1,6 @@
 // Device-side push setup. Inert until VAPID_PUBLIC is set and the user turns notifications on.
-import {github} from './sync.js?v=1.17.19';
-import {b64,unb64} from './vault.js?v=1.17.19';
+import {github} from './sync.js?v=1.17.20';
+import {b64,unb64} from './vault.js?v=1.17.20';
 
 // Public application server key. Empty keeps the whole feature hidden.
 export const VAPID_PUBLIC='BP983-RdOHW6FfZnzKtsLqfiHHDJP0J4owkd1187rhMqFua5j0TWqHoY9_g8GDckE0mXdNu26bSuWx0BMdMK66E';

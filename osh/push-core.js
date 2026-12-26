@@ -204,7 +204,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.19';
+const VERSION='1.17.20';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -340,7 +340,7 @@ function planDuration(db,p,remaining=false){
  const changes=[...(template.changes||[])].sort((a,b)=>a.from.localeCompare(b.from));
  const until=changes.find(c=>c.from>month&&c.active===false);
  if(!until)return {kind:'monthly'};
- const effectiveStart=changes.findLast(c=>c.from<until.from&&c.active!==false)?.from||template.start||month;
+ const effectiveStart=changes.findLast(c=>c.from<(remaining?nextMonth(month):until.from)&&c.active!==false)?.from||template.start||month;
  if(effectiveStart>month)return {kind:'monthly'};
  const monthIndex=value=>Number(value.slice(0,4))*12+Number(value.slice(5));
  const count=monthIndex(until.from)-monthIndex(remaining?month:effectiveStart);
@@ -354,8 +354,8 @@ function planPeriod(db,p){
  const stop=changes.find(c=>c.from>target&&c.active===false);
  if(!stop)return {kind:'monthly'};
  const previousStop=changes.filter(c=>c.from<=target&&c.active===false).at(-1);
- const active=changes.find(c=>c.from<=target&&c.active!==false&&(!previousStop||c.from>previousStop.from));
- const start=previousStop?(active?.from||target):(template.start||active?.from||target);
+ const active=changes.findLast(c=>c.from<=target&&c.active!==false&&!c.detailsOnly&&(!previousStop||c.from>previousStop.from));
+ const start=active?.from||template.start||target;
  const index=m=>Number(m.slice(0,4))*12+Number(m.slice(5));
  const count=index(stop.from)-index(start);
  return count<=1?{kind:'month'}:{kind:'limited',count,end:nextMonth(stop.from,-1)};
@@ -424,12 +424,12 @@ function savePlanSchedule(db,month,input){
  }
  if(!scheduleChanged){
   if(!occurrence&&template&&templateAt(template,month)){const item=materialize(work,template,month);if(item&&!item.deleted)occurrence=item}
-  if(occurrence)put(work,{...occurrence,...values,monthlyOverride:Boolean(template)&&editScope==='month'});
+  if(occurrence&&occurrence.status!=='paid')put(work,{...occurrence,...values,monthlyOverride:Boolean(template)&&editScope==='month'});
   if(editScope==='future'&&template&&!template.deleted){
    const before=copy(template),effective=templateAt(template,month);
    if(!effective)throw Error('התכנון אינו פעיל בחודש הזה');
    const changes=(template.changes||[]).filter(c=>c.from!==month).map(c=>c.from>month&&c.active!==false?{...c,...values}:c);
-   changes.push({from:month,...values,active:true});changes.sort((a,b)=>a.from.localeCompare(b.from));
+   changes.push({from:month,...values,active:true,detailsOnly:!(template.changes||[]).some(c=>c.from===month&&!c.detailsOnly)});changes.sort((a,b)=>a.from.localeCompare(b.from));
    const saved=put(work,{...template,changes});
    for(const p of list(work,'planned').filter(p=>p.template===saved.id&&p.month>month&&['pending','skipped'].includes(p.status))){
     const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
@@ -439,7 +439,8 @@ function savePlanSchedule(db,month,input){
   }else if(!occurrence)throw Error('יש לפתוח את החודש שבו התכנון מתחיל');
   Object.assign(db,work);return occurrence?work.entities[occurrence.id]:work.entities[original.id];
  }
- const futureValues=editScope==='month'&&occurrence?fieldsOf(occurrence):values;
+ const localEdit=editScope==='month'&&first===month&&occurrence;
+ const futureValues=localEdit?fieldsOf(templateAt(template,month)||occurrence):values;
  let series=template&&!template.deleted?template:null;
  if(!series){
   const base=occurrence||original;
@@ -461,7 +462,7 @@ function savePlanSchedule(db,month,input){
  for(const m of list(work,'month').filter(x=>x.month>=month))materialize(work,saved,m.month);
  ensureMonth(work,first);
  const current=occurrence&&work.entities[occurrence.id];
- if(current&&!current.deleted&&current.month===month)put(work,{...current,...values,monthlyOverride:editScope==='month'});
+ if(current&&!current.deleted&&current.status!=='paid'&&current.month===first)put(work,{...current,...values,monthlyOverride:editScope==='month'});
  Object.assign(db,work);return work.entities[saved.id];
 }
 function movePlanToFutureMonth(db,source,target,input){
@@ -679,7 +680,50 @@ function csv(db){
 }
 function applyDefault(db,month){const m=ensureMonth(db,month);put(db,{...m,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0}))});for(const t of list(db,'template')){const existing=list(db,'planned').find(p=>p.month===month&&p.template===t.id);if(existing)continue;put(db,{id:'planned:'+month+':'+t.id,kind:'planned',month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:t.id,status:'pending'})}}
 
-return {VERSION,uid,today,monthNow,copy,empty,put,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault};})();
+// Suggest only open items in the same account. A suggestion never posts a transaction.
+function planMatches(db,t){
+ const place=normalizeName(t.place),name=normalizeName(t.name);
+ if(!place||!name||!t.date||t.refundOf)return [];
+ const month=t.date.slice(0,7);
+ return list(db,'planned').filter(p=>p.month===month&&p.type===t.type&&accountOf(p)===accountOf(t)
+  &&(p.place?normalizeName(p.place)===place:normalizeName(p.name)===name)&&planAwaitsConfirmation(db,p))
+  .sort((a,b)=>Number(normalizeName(b.name)===name)-Number(normalizeName(a.name)===name)||comparePlannedRecords(a,b));
+}
+function recordEntry(db,t,planId){
+ if(!planId)return saveTransaction(db,{...t,planned:null},false);
+ if(!planMatches(db,t).some(p=>p.id===planId))throw Error('ההתאמה כבר אינה זמינה. יש לבדוק את התכנון');
+ return confirm(db,planId,t);
+}
+
+function outlook(db,month,balances=monthlyBalances(db,month),date=today()){
+ const remainingDays=Number(dateFor(month,31).slice(-2))-Number(date.slice(-2))+1;
+ const accounts={};
+ const plans=list(db,'planned').filter(p=>p.month===month);
+ const all=list(db,'transaction');
+ for(const [id,b] of Object.entries(balances)){
+  const income=plans.filter(p=>p.type==='income'&&accountOf(p)===id&&planAwaitsConfirmation(db,p)).reduce((sum,p)=>sum+p.amount,0);
+  const available=b.remaining-b.commitments;
+  const laterCredits=all.filter(t=>t.date>date&&t.date.slice(0,7)===month&&transactionAccount(db,t)===id&&(t.type==='income'||t.refundOf))
+   .reduce((sum,t)=>sum+balanceMovement(t),0);
+  const incomplete=all.some(t=>t.date.slice(0,7)<=month&&transactionAccount(db,t)===id&&ils(t)===null);
+  accounts[id]={projected:available+income,daily:month===date.slice(0,7)?Math.max(0,Math.floor((available-laterCredits)/remainingDays)):null,incomplete};
+ }
+ const previous=nextMonth(month,-1),day=month===date.slice(0,7)?Number(date.slice(-2)):31;
+ const expenses=m=>transactions(db,m).filter(t=>t.type==='expenses'&&t.date<=dateFor(m,day));
+ const current=expenses(month),past=expenses(previous);
+ const net=rows=>rows.reduce((sum,t)=>sum+(t.refundOf?-1:1)*ils(t),0);
+ const delta=past.length&&![...current,...past].some(t=>ils(t)===null)?net(current)-net(past):null;
+ const increases=[];
+ for(const t of current){
+  const series=db.entities[t.planned]?.template;
+  if(!series||t.refundOf||ils(t)===null)continue;
+  const prior=transactions(db,previous).filter(x=>x.type==='expenses'&&!x.refundOf&&db.entities[x.planned]?.template===series);
+  if(prior.length===1&&ils(prior[0])!==null&&ils(t)>ils(prior[0]))increases.push({name:t.name,diff:ils(t)-ils(prior[0])});
+ }
+ return {accounts,delta,increases};
+}
+
+return {VERSION,uid,today,monthNow,copy,empty,put,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();
