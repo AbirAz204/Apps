@@ -967,3 +967,8 @@ body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-heigh
 @media(max-width:640px){
  #toast:not(:empty) { bottom:calc(81px + env(safe-area-inset-bottom)) }
 }
+.plan-items-table .budget-progress { flex-basis:100%; overflow-wrap:anywhere; font-size:14px; line-height:1.45 }
+.plan-items-table .plan-entry td:has(.budget-progress) { flex-wrap:wrap }
+.entry-match { min-width:0; overflow-wrap:anywhere }
+.entry-match label { min-width:0 }
+.scope-option input[name=budget] { width:20px; height:20px; min-height:20px; flex:none }
