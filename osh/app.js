@@ -1,12 +1,12 @@
-import * as M from './model.js?v=1.17.27';
-import {xlsx} from './xlsx.js?v=1.17.27';
-import * as V from './vault.js?v=1.17.27';
-import * as S from './sync.js?v=1.17.27';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.27';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.27';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.27';
-import {startUpdates} from './updates.js?v=1.17.27';
-import * as P from './push.js?v=1.17.27';
+import * as M from './model.js?v=1.17.28';
+import {xlsx} from './xlsx.js?v=1.17.28';
+import * as V from './vault.js?v=1.17.28';
+import * as S from './sync.js?v=1.17.28';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.28';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.28';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.28';
+import {startUpdates} from './updates.js?v=1.17.28';
+import * as P from './push.js?v=1.17.28';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -73,7 +73,7 @@ document.addEventListener('compositionend',event=>{
 document.addEventListener('beforeinput',event=>{
  if(event.target.matches('[data-amount-input]'))deleteAcrossAmountSeparator(event,event.target);
 });
-const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh</div></div>`;
+const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh<small dir="ltr">v${M.VERSION}</small></div></div>`;
 let undoState=null,baseline=null,toastTimer;
 let smartRequested=location.hash==='#smart';
 function revealSmart(){

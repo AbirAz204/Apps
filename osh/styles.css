@@ -1053,3 +1053,9 @@ dialog .settings-group .update-card { padding-block:4px }
 dialog .entry-editor [data-plan-period-preview] { margin:0; padding:4px 6px; line-height:1.35 }
 dialog .entry-editor .edit-actions { position:sticky; bottom:0; background:var(--surface); z-index:1; padding-top:6px }
 dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
+
+.brand-name small { font-size:12px; font-variant-numeric:tabular-nums; line-height:1.1 }
+@media (max-width:420px) {
+ .app-header .brand-name { flex-direction:column; align-items:center; gap:1px; font-size:24px }
+ .app-header .brand-name small { font-size:11px }
+}
