@@ -682,19 +682,10 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
 .balance-table-edit { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:4px; border:0; background:transparent; color:var(--ink); }
 .balance-table-edit .icon { width:14px; height:14px; color:var(--muted-text); }
 .balance-table th, .balance-table td { padding-inline:6px; }
-.plan-items-table { min-width:630px; }
-.plan-items-table th, .plan-items-table td { overflow-wrap:anywhere; }
-.plan-items-table th:nth-child(1) { width:145px; }
-.plan-items-table th:nth-child(2) { width:125px; }
-.plan-items-table th:nth-child(3) { width:90px; }
-.plan-items-table th:nth-child(4) { width:95px; }
 .plan-status tr.plan-entry { display:table-row; }
 .plan-status-heading th { padding:8px 9px; color:var(--plan-ink); background:var(--plan-wash); font-weight:600; }
-.plan-place { display:block; width:100%; min-height:44px; padding:5px 0; border:0; background:transparent; text-align:right; color:var(--plan-ink); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
-.plan-place:hover:not(:disabled) { background:transparent; }
 .table-hint { margin:8px 12px; color:var(--muted-text); font-size:var(--type-meta); }
 .plan-section .table-scroll { border:0; border-radius:0; }
-.plan-entry-note { display:block; color:var(--muted-text); font-size:var(--type-meta); }
 .settings-profile-info { display:grid; gap:2px; flex:1; min-width:0; }
 .settings-profile-info strong { overflow-wrap:anywhere; }
 .settings-profile-info .sync-badge { justify-self:start; margin-top:4px; }
@@ -709,22 +700,7 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
 .update-card small,.update-card strong { display:block; }
 .update-card strong { margin-top:2px; font-variant-numeric:tabular-nums; text-align:right; }
 .sync-retry { width:100%; margin-top:8px; }
-@media (max-width: 650px) {
-  .plan-items-table { display:block; min-width:0; }
-  .plan-items-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-  .plan-items-table tbody { display:block; }
-  .plan-items-table tr.plan-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"name place" "amount day" "frequency frequency"; gap:8px 12px; padding:12px; border-block-end:1px solid #e9e8e1; }
-  .plan-items-table tr.plan-entry:last-child { border-block-end:0; }
-  .plan-items-table td { display:flex; flex-direction:column; align-items:start; gap:2px; min-width:0; padding:0; border:0; direction:rtl; text-align:right; overflow-wrap:anywhere; }
-  .plan-items-table td::before { content:attr(data-label); color:var(--muted-text); font-size:var(--type-meta); font-weight:400; }
-  .plan-items-table td:nth-child(1) { grid-area:name; }
-  .plan-items-table td:nth-child(2) { grid-area:place; }
-  .plan-items-table td:nth-child(3) { grid-area:amount; }
-  .plan-items-table td:nth-child(4) { grid-area:day; }
-  .plan-items-table td:nth-child(5) { grid-area:frequency; }
-  .plan-items-table .plan-place { min-height:44px; }
-  .plan-items-table td.num { unicode-bidi:plaintext; }
-}
+
 
 .outlook,.entry-match,[data-plan-period-preview] {
  background:var(--surface-hover,#f5f5ef); border:1px solid var(--section-rule,#deded6);
@@ -743,8 +719,6 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
 [data-plan-duration] label:not(.scope-option),[data-plan-period-preview] { grid-column:1/-1; margin:0; min-width:0 }
 [data-plan-period-preview] { font-variant-numeric:tabular-nums }
 @media(max-width:520px){
- .plan-items-table .plan-entry .plan-place { font-weight:600; line-height:1.35; padding-block:4px }
- .plan-items-table tr.plan-entry td:last-child { border-top:1px solid var(--section-rule); padding-top:7px }
  .financial-table .num { font-variant-numeric:tabular-nums }
 }
 
@@ -779,13 +753,6 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
  .page .row.record { margin-block:0; padding:8px 4px; min-height:48px }
  .page .plan-sections { gap:9px }
  .page .plan-section-head { padding:5px 9px; margin:0 }
- .plan-items-table tr.plan-entry { grid-template-areas:"name amount" "place day" "frequency frequency"; gap:0 8px; padding:6px 10px }
- .plan-items-table tr.plan-entry td { padding:0; font-size:14px; line-height:1.35 }
- .plan-items-table .plan-entry td:nth-child(-n+3)::before { display:none }
- .plan-items-table .plan-entry td:nth-child(3) { justify-content:center; font-size:16px; align-items:end }
- .plan-items-table .plan-entry td:nth-child(4) { flex-direction:row; justify-content:flex-end; gap:4px }
- .plan-items-table .plan-entry td:last-child { flex-direction:row; margin-top:5px; gap:6px; padding-top:4px }
- .plan-items-table .plan-entry .plan-place { font-size:16px; width:100%; text-align:start }
  .outlook { margin:9px 0; padding:4px 11px }
  .outlook-grid { padding-top:5px; border-top:1px solid var(--section-rule) }
  .shell .nav button { padding-block:5px; gap:2px; min-height:48px; font-size:13px }
@@ -940,7 +907,6 @@ dialog :is(input,textarea)[dir=auto] { text-align:right }
  .financial-table:not(.balance-table) td { font-size:15px }
  .entry-editor .entry-date { flex-wrap:wrap }
  .entry-date label { min-width:148px }
- .plan-items-table tr.plan-entry td { font-size:15px }
 }
 @media(max-width:360px){
  .row.record.transaction .record-main { grid-template-columns:minmax(0,1fr) }
@@ -956,8 +922,6 @@ body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-heigh
 @media(max-width:640px){
  #toast:not(:empty) { bottom:calc(81px + env(safe-area-inset-bottom)) }
 }
-.plan-items-table .budget-progress { flex-basis:100%; overflow-wrap:anywhere; font-size:14px; line-height:1.45 }
-.plan-items-table .plan-entry td:has(.budget-progress) { flex-wrap:wrap }
 .entry-match { min-width:0; overflow-wrap:anywhere }
 .entry-match label { min-width:0 }
 .scope-option input[name=budget] { width:20px; height:20px; min-height:20px; flex:none }
@@ -968,24 +932,6 @@ body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-heigh
 .plan-section .plan-section-toggle { position:relative; justify-content:center; padding-inline:65px; gap:7px }
 .plan-section .plan-section-label { flex:0 1 auto; justify-content:center; text-align:center; overflow-wrap:anywhere }
 .plan-section .plan-section-chevron { position:absolute; inset-inline-end:5px }
-.plan-section .plan-items-table,.plan-items-table tbody { display:block; min-width:0; width:100%; max-width:100% }
-.plan-items-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-.plan-items-table tr.plan-entry {
- display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);
- grid-template-areas:"name place amount" "day frequency frequency"; align-items:center;
- gap:0 8px; padding:4px 10px 9px; border-bottom:1px solid var(--section-rule)
-}
-.plan-items-table tr.plan-entry:last-child { border:0 }
-.plan-items-table tr.plan-entry td { min-width:0; display:flex; align-items:center; border:none; padding:0; font-size:15px; overflow-wrap:anywhere; text-align:start; direction:rtl; gap:4px }
-.plan-items-table tr.plan-entry td:first-child { grid-area:name; flex-direction:column; align-items:stretch; gap:0 }
-.plan-items-table tr.plan-entry td:nth-child(2) { grid-area:place; color:var(--muted-text) }
-.plan-items-table tr.plan-entry td:nth-child(3) { grid-area:amount; font-size:16px; justify-content:end; text-align:end; unicode-bidi:isolate }
-.plan-items-table tr.plan-entry td:nth-child(4) { grid-area:day; justify-content:start; flex-wrap:wrap }
-.plan-items-table tr.plan-entry td:last-child { grid-area:frequency; flex-direction:row; flex-wrap:wrap; margin:0; padding:0; border:0 }
-.plan-items-table tr.plan-entry td::before { display:none }
-.plan-items-table tr.plan-entry td:nth-child(4)::before { display:inline; content:"יום" }
-.plan-items-table tr.plan-entry td:nth-child(n+4) { color:var(--muted-text); font-size:14px; line-height:1.4; flex-direction:row }
-.plan-items-table .plan-entry button.plan-place { font-size:16px; font-weight:600; text-decoration:none; padding:4px 0; line-height:1.25 }
 .plan-section .plan-limit { display:block; margin:4px 10px 10px; color:var(--plan-ink); border-color:var(--plan-border) }
 .page .overdue-section { margin-top:12px; background:transparent; padding:0; border:0 }
 .overdue-section h3 { color:var(--ink) }
@@ -1059,3 +1005,31 @@ dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
  .app-header .brand-name { flex-direction:column; align-items:center; gap:1px; font-size:24px }
  .app-header .brand-name small { font-size:11px }
 }
+
+/* Shared Hebrew financial cards. Only the field contents change direction. */
+.plan-cards { list-style:none; padding:0; margin:0 }
+.plan-cards li+li { border-top:1px solid var(--section-rule) }
+.plan-entry .money-card { border:0; border-radius:0; background:transparent; padding:10px 12px }
+.plan-entry .money-card:focus-visible { outline-offset:-3px }
+.money-card,.row.money-card {
+ display:grid; width:100%; min-width:0; grid-template-columns:minmax(0,1fr);
+ direction:rtl; text-align:right; gap:3px; font-size:15px; font-weight:400;
+ line-height:1.4; font-variant-numeric:tabular-nums; color:var(--muted-text)
+}
+.money-card .card-line { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:baseline }
+.card-line>span { min-width:0; overflow-wrap:anywhere }
+.card-line>span+span { text-align:left }
+.money-card .card-title { display:flex; flex-wrap:wrap; gap:0 8px; color:var(--ink) }
+.money-card .card-title>span:first-child { flex:1 1 6em }
+.money-card .card-title>span+span { margin-inline-start:auto; max-width:100% }
+.money-card .card-name,.money-card .record-value.amount { font-size:17px; font-weight:600; line-height:1.4 }
+.money-card .card-location { color:var(--ink) }
+.money-card .card-end { display:block }
+.page .row.record.transaction.money-card { padding:9px 11px }
+.money-card .card-frequency { display:flex; justify-content:space-between; flex-wrap:wrap; row-gap:2px }
+.money-card .record-value .num { font-size:inherit }
+.money-card .record-actions { display:flex; width:100%; margin:5px 0 0; gap:6px }
+.money-card .record-actions button { flex:1; padding-inline:3px }
+.money-card .budget-progress .track { display:block; margin:5px 0 6px }
+.money-card .budget-progress:not(.negative) i { background:var(--savings-ink) }
+.money-card .budget-progress .card-line { display:flex; flex-wrap:wrap; justify-content:space-between; row-gap:2px }
