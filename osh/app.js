@@ -1,12 +1,12 @@
-import * as M from './model.js?v=1.17.29';
-import {xlsx} from './xlsx.js?v=1.17.29';
-import * as V from './vault.js?v=1.17.29';
-import * as S from './sync.js?v=1.17.29';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.29';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.29';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.29';
-import {startUpdates} from './updates.js?v=1.17.29';
-import * as P from './push.js?v=1.17.29';
+import * as M from './model.js?v=1.17.30';
+import {xlsx} from './xlsx.js?v=1.17.30';
+import * as V from './vault.js?v=1.17.30';
+import * as S from './sync.js?v=1.17.30';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.30';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.30';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.30';
+import {startUpdates} from './updates.js?v=1.17.30';
+import * as P from './push.js?v=1.17.30';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -283,44 +283,73 @@ window.addEventListener('resize',fitAppViewport);
 window.addEventListener('pageshow',fitAppViewport);
 window.visualViewport?.addEventListener('resize',fitAppViewport);
 
-function monthlyPie(t){
- const slices=[
+function ringSlice(start,share,tone){
+ const attrs=`class="${tone}" data-slice="${tone}"`;
+ if(share===1)return `<circle ${attrs} cx="100" cy="100" r="85" stroke="currentColor" stroke-width="25" fill="none"/>`;
+ // Shrink the gap and corner radius with small shares so even tiny slices survive.
+ const sweep=share*2*Math.PI,gap=Math.min(.017,sweep/10),corner=Math.min(5,sweep*14);
+ const a=start+gap,b=start+sweep-gap;
+ const point=(angle,r)=>`${100+r*Math.sin(angle)} ${100-r*Math.cos(angle)}`;
+ const arc=(r,reverse)=>{
+  const turn=corner/r,from=a+turn,to=b-turn;
+  return `Q${point(reverse?b:a,r)} ${point(reverse?to:from,r)} A${r} ${r} 0 ${Number(to-from>Math.PI)} ${reverse?0:1} ${point(reverse?from:to,r)} Q${point(reverse?a:b,r)} ${point(reverse?a:b,reverse?r+corner:r-corner)}`;
+ };
+ return `<path ${attrs} fill="currentColor" d="M${point(a,98-corner)} ${arc(98,false)} L${point(b,73+corner)} ${arc(73,true)} Z"/>`;
+}
+const piePercent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
+function pieMoney(amount){
+ const value=money(amount).replace(/[\u200e\u200f]/g,'');
+ const size=value.length>12?'wide-money':value.length>9?'long-money':'';
+ return `<bdi class="num ${size}" dir="ltr">${esc(value)}</bdi>`;
+}
+function monthlyPie(t,planned=false){
+ const title=planned?'תכנון חודשי':'התמונה החודשית';
+ const balance=planned?'יתרה מתוכננת':'יתרה חודשית';
+ const parts=[
   {label:labels.expenses,amount:t.expenses,tone:'expenses'},
   {label:labels.savings,amount:t.savings,tone:'savings'},
   {label:'יתרה',amount:t.remain,tone:'remaining'}
- ].filter(slice=>slice.amount>0);
- if(!slices.length)return '';
- const total=slices.reduce((sum,slice)=>sum+slice.amount,0);
- const percent=new Intl.NumberFormat('he-IL',{style:'percent',maximumFractionDigits:1});
- const center={x:84,y:60},radius=49;
- const point=(angle,distance)=>({x:center.x+Math.cos(angle)*distance,y:center.y+Math.sin(angle)*distance});
- let start=-Math.PI/2;
- const segments=slices.map(slice=>{
-  const share=slice.amount/total,end=start+share*2*Math.PI,mid=(start+end)/2;
-  const from=point(start,radius),to=point(end,radius),rim=point(mid,radius),elbow=point(mid,radius+5);
-  const shape=share===1
-   ?`<circle cx="${center.x}" cy="${center.y}" r="${radius}" fill="var(--${slice.tone}-fill)"/>`
-   :`<path d="M ${center.x} ${center.y} L ${from.x} ${from.y} A ${radius} ${radius} 0 ${share>0.5?1:0} 1 ${to.x} ${to.y} Z" fill="var(--${slice.tone}-fill)"/>`;
-  start=end;
-  const formatted=percent.format(share);
-  const value=share<0.001?'<0.1%':share<1&&formatted===percent.format(1)?'>99.9%':formatted;
-  return {...slice,shape,value,rim,elbow,labelY:elbow.y};
- });
- for(const left of [true,false]){
-  const labels=segments.filter(s=>(s.rim.x<center.x)===left).sort((a,b)=>a.labelY-b.labelY);
-  let nextY=11;
-  for(const [index,s] of labels.entries()){
-   s.labelY=Math.min(Math.max(s.labelY,nextY),109-23*(labels.length-1-index));
-   nextY=s.labelY+23;
-  }
- }
- return `<div class="monthly-pie" role="img" aria-label="${esc(segments.map(s=>s.label+' '+money(s.amount)+' '+s.value).join(', '))}">
-  <svg viewBox="-9 0 186 120" aria-hidden="true">${segments.map(s=>s.shape).join('')}${segments.map(s=>{
-   const left=s.rim.x<center.x,x=left?31:137;
-   return `<polyline points="${s.rim.x},${s.rim.y} ${s.elbow.x},${s.elbow.y} ${x},${s.labelY}" stroke="var(--${s.tone}-ink)"/><text class="pie-callout" x="${left?29:139}" y="${s.labelY}" text-anchor="${left?'end':'start'}">${esc(s.value)}</text>`;
-  }).join('')}</svg><div class="pie-legend" aria-hidden="true">${segments.map(s=>`<span><i style="background:var(--${s.tone}-fill)"></i>${esc(s.label)}</span>`).join('')}</div>
- </div>`;
+ ];
+ // A deficit or net refund is a signed value, never a positive wedge.
+ const total=parts.reduce((sum,p)=>sum+Math.max(0,p.amount),0);
+ if(!total)return heading(title);
+ const basis=t.remain<0?'מההוצאות והחסכונות':t.expenses<0?'מההכנסות וההחזרים':'מההכנסות';
+ let start=0;
+ const shapes=parts.map(p=>{
+  if(p.amount<0){p.percent='';return ''}
+  const share=p.amount/total,formatted=piePercent.format(share);
+  p.percent=share>0&&share<.001?'<0.1%':share<1&&formatted==='100%'?'>99.9%':formatted;
+  const shape=share?ringSlice(start,share,p.tone):'';
+  start+=share*2*Math.PI;
+  return shape;
+ }).join('');
+ const info=(p,initial=false)=>`<span class="pie-info" data-info="${initial?'balance':p.tone}" ${initial?'':'hidden'}>
+  <small>${initial?balance:p.label}</small><strong class="${p.amount<0?'negative':''}">${pieMoney(p.amount)}</strong>
+  <small class="${p.amount<0?'negative':p.tone}">${p.percent?cardNumber(p.percent)+' '+basis:p.tone==='remaining'?'גירעון':'החזר נטו'}</small></span>`;
+ return `<section class="monthly-pie" aria-label="${title}">
+  ${heading(title,`<small>${monthLabel(month)}</small>`)}
+  <div class="pie-ring"><svg viewBox="0 0 200 200" aria-hidden="true">${shapes}</svg>
+   <div class="pie-center" aria-live="polite" aria-atomic="true">${info(parts[2],true)}${parts.map(p=>info(p)).join('')}</div>
+  </div>
+  ${basis!=='מההכנסות'?`<small class="pie-basis">אחוזים ${basis}</small>`:''}
+  <div class="pie-keys">${parts.map(p=>`<button type="button" data-slice="${p.tone}" aria-pressed="false">
+   <span><i class="${p.tone}"></i>${p.label}</span><b class="${p.amount<0?'negative':''}">${pieMoney(p.amount)}</b>
+   <small>${p.percent?cardNumber(p.percent):p.tone==='remaining'?'גירעון':'החזר נטו'}</small></button>`).join('')}</div>
+  <div class="pie-income"><span>${planned?'הכנסות מתוכננות':'סך ההכנסות'}</span>${pieMoney(t.income)}</div>
+ </section>`;
 }
+root.addEventListener('click',event=>{
+ const control=event.target.closest('.monthly-pie [data-slice]');
+ if(!control)return;
+ const pie=control.closest('.monthly-pie');
+ const tone=control.dataset.slice===pie.dataset.selected?'':control.dataset.slice;
+ pie.dataset.selected=tone;
+ for(const button of pie.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.slice===tone));
+ const selected=pie.querySelector('button[aria-pressed=true]');
+ const highlight=selected&&pie.querySelector(`svg [data-slice="${tone}"]`);
+ for(const shape of pie.querySelectorAll('svg [data-slice]'))shape.classList.toggle('dim',Boolean(highlight&&shape!==highlight));
+ for(const panel of pie.querySelectorAll('[data-info]'))panel.hidden=panel.dataset.info!==(tone||'balance');
+});
 function overviewTables(t,values,balances){
  const movements=['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num">${money(values[type])}</td><td class="num ${type}">${money(t[type])}</td></tr>`).join('');
  const accounts=Object.entries(balances).map(([account,b])=>`<tr><th scope="row">${accountLabels[account]}</th><td class="num">${money(b.plannedMonthlyRemaining)}</td><td class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</td><td><button type="button" class="balance-table-edit num" data-action="edit-balance" data-id="${esc(account)}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">${money(b.remaining)}${icon('edit')}</button></td></tr>`).join('');
@@ -521,7 +550,7 @@ function overview(t,planned){
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
  const balances=M.monthlyBalances(db,month);
- return heading('התמונה החודשית')+`<section aria-label="התמונה החודשית"><div class="monthly-figures monthly-figures--top">${monthlyPie(t)}</div>${overviewTables(t,planned,balances)}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
+ return `<section>${monthlyPie(t)}${overviewTables(t,planned,balances)}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
 
 function budgetText(progress){
  const {spent,over,remaining,pending}=progress;
@@ -563,7 +592,7 @@ function plan(planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head">${action('new-plan','הוספה',`data-type="${type}" aria-label="הוספת תכנון ${labels[type]}"`)}<button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${money(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button></div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${entries.length?`<ul class="plan-cards" aria-label="תכנון ${labels[type]}">${entries.map(planEntry).join('')}</ul>`:'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}${type==='expenses'?action('limit','תקציב לפי קטגוריה','type="button"','plan-limit'):''}</div></section>`;
  }).join('');
- return heading('תכנון חודשי')+`<div class="monthly-figures monthly-figures--top">${monthlyPie(planned)}</div>${summary}<div class="plan-sections">${sections}</div>`;
+ return `${monthlyPie(planned,true)}${summary}<div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p,{laterMonth:p.month>month})).join('')}`:'';
