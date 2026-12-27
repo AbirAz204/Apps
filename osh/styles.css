@@ -1041,3 +1041,18 @@ dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
 @media(prefers-reduced-motion:reduce) {
  .pie-ring svg,.pie-info:not([hidden]) { animation:none }
 }
+
+.bank-heading,.bank-totals { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; margin-bottom:7px }
+.bank-heading h3 { margin:0 }
+.bank-heading button { padding:4px 10px }
+.bank-import { font-size:15px; overflow-wrap:anywhere }
+.bank-import .bank-picker { position:relative; display:grid; place-items:center; min-height:46px; background:var(--surface); border:1px solid var(--section-rule); border-radius:11px; font-weight:500; margin:10px 0 6px }
+.bank-picker:focus-within { outline:3px solid var(--brand-edge) }
+.bank-picker input[type=file] { position:absolute; inset:0; height:100%; opacity:0; cursor:pointer }
+.bank-status { margin-block:10px; font-weight:500 }
+.bank-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; margin:0; padding-block:10px; border-bottom:1px solid var(--section-rule) }
+.bank-row input { margin:0 }
+.bank-row small { display:block; font-size:14px }
+.bank-row>span:last-child { text-align:left }
+.bank-footer { position:sticky; bottom:0; background:white; padding-block:9px; border-top:1px solid var(--section-rule) }
+.bank-totals { font-size:14px }

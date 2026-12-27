@@ -1,12 +1,13 @@
-import * as M from './model.js?v=1.17.31';
-import {xlsx} from './xlsx.js?v=1.17.31';
-import * as V from './vault.js?v=1.17.31';
-import * as S from './sync.js?v=1.17.31';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.31';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.31';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.31';
-import {startUpdates} from './updates.js?v=1.17.31';
-import * as P from './push.js?v=1.17.31';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.32';
+import * as M from './model.js?v=1.17.32';
+import {xlsx} from './xlsx.js?v=1.17.32';
+import * as V from './vault.js?v=1.17.32';
+import * as S from './sync.js?v=1.17.32';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.32';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.32';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.32';
+import {startUpdates} from './updates.js?v=1.17.32';
+import * as P from './push.js?v=1.17.32';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -352,7 +353,7 @@ root.addEventListener('click',event=>{
 function overviewTables(t,values,balances){
  const movements=['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num">${money(values[type])}</td><td class="num ${type}">${money(t[type])}</td></tr>`).join('');
  const accounts=Object.entries(balances).map(([account,b])=>`<tr><th scope="row">${accountLabels[account]}</th><td class="num">${money(b.plannedMonthlyRemaining)}</td><td class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</td><td><button type="button" class="balance-table-edit num" data-action="edit-balance" data-id="${esc(account)}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">${money(b.remaining)}${icon('edit')}</button></td></tr>`).join('');
- return `<section class="financial-table-section" aria-labelledby="home-movement-title"><h3 id="home-movement-title">תנועות החודש</h3><div class="table-scroll"><table class="financial-table movement-table"><thead><tr><th scope="col">תנועה</th><th scope="col">מתוכנן</th><th scope="col">בפועל</th></tr></thead><tbody>${movements}</tbody></table></div></section><section class="financial-table-section" aria-labelledby="home-balance-title"><h3 id="home-balance-title">יתרות</h3><div class="table-scroll"><table class="financial-table balance-table"><thead><tr><th scope="col">יתרה</th><th scope="col">מתוכנן<br>חודשי</th><th scope="col">בפועל<br>חודשי</th><th scope="col">יתרה<br>כוללת</th></tr></thead><tbody>${accounts}</tbody></table></div></section>`;
+ return `<section class="financial-table-section" aria-labelledby="home-movement-title"><div class="bank-heading"><h3 id="home-movement-title">תנועות החודש</h3>${action('bank-import','ייבוא עו״ש')}</div><div class="table-scroll"><table class="financial-table movement-table"><thead><tr><th scope="col">תנועה</th><th scope="col">מתוכנן</th><th scope="col">בפועל</th></tr></thead><tbody>${movements}</tbody></table></div></section><section class="financial-table-section" aria-labelledby="home-balance-title"><h3 id="home-balance-title">יתרות</h3><div class="table-scroll"><table class="financial-table balance-table"><thead><tr><th scope="col">יתרה</th><th scope="col">מתוכנן<br>חודשי</th><th scope="col">בפועל<br>חודשי</th><th scope="col">יתרה<br>כוללת</th></tr></thead><tbody>${accounts}</tbody></table></div></section>`;
 }
 function expenseGroupSummary(){
  const amounts=M.spendingGroups(db,month);
@@ -1010,10 +1011,89 @@ function showUpdateStatus(status=updateStatus){
  button.toggleAttribute('data-working',busy);
  button.textContent=status.phase==='checking'?'בודק…':status.phase==='applying'?'מתקין…':'בדיקת עדכונים';
 }
+function bankImport(){
+ const target=month,session=key;
+ sheet('ייבוא עו״ש · '+monthLabel(target),`<form class="bank-import">
+  <p>בחרו דוח תנועות עו״ש בשקלים מבנק הפועלים. ייקראו רק תנועות מהחודש שנבחר, לפי תאריך הפעולה.</p>
+  <label class="bank-picker"><span>בחירת קובץ Excel או CSV</span><input type="file" accept=".xlsx,.xls,.csv"></label>
+  <small>הקובץ נקרא במכשיר בלבד. התנועות שתאשרו יישמרו בכספת ויסונכרנו כרגיל.</small>
+  <div role="status" class="bank-status"></div><div class="bank-list"></div>
+  <div class="bank-footer" hidden><div class="bank-totals" aria-live="polite"></div>
+  <button class="primary wide" type="submit" data-progress-label="שומר…"></button></div></form>`);
+ const form=modal.querySelector('.bank-import'),picker=form.querySelector('input'),status=form.querySelector('[role=status]');
+ const list=form.querySelector('.bank-list'),footer=form.querySelector('.bank-footer'),submit=footer.querySelector('button');
+ let entries=[],busy=false;
+ function selected(){
+  return entries.filter(e=>e.check?.checked&&!e.imported);
+ }
+ function refresh(){
+  const batch=selected();
+  const total=type=>batch.reduce((sum,e)=>sum+(e.transaction.type===type?e.transaction.amount:0),0);
+  footer.querySelector('.bank-totals').innerHTML=`<span>הכנסות ${cardMoney(total('income'))}</span><span>הוצאות ${cardMoney(total('expenses'))}</span>`;
+  submit.disabled=!batch.length;
+  submit.textContent='ייבוא תנועות ('+batch.length+')';
+ }
+ list.onchange=refresh;
+ picker.onchange=async()=>{
+  const file=picker.files[0];
+  entries=[];list.replaceChildren();footer.hidden=true;status.textContent='';
+  if(!file)return;
+  picker.disabled=true;form.querySelector('.bank-picker span').textContent='בחירת קובץ אחר';status.textContent='קורא את הדוח…';
+  try{
+   const parsed=bankRows(await readBankFile(file,M.VERSION),target);
+   if(!form.isConnected||session!==key)return;
+   if(parsed.items.length>1500)throw Error('יותר מ־1,500 תנועות בחודש. יש לפצל את הדוח.');
+   const existing=M.transactions(db,target).filter(t=>M.transactionAccount(db,t)==='bank'&&t.currency!=='USD');
+   const rows=await identify(parsed.items,existing);
+   if(!form.isConnected||session!==key)return;
+   const skipped=rows.filter(e=>e.imported).length;
+   entries=rows.filter(e=>!e.imported);
+   const summary=[entries.length?'לבדיקה · '+entries.length:'אין תנועות חדשות בחודש זה',skipped&&'כבר יובאו · '+skipped,
+    parsed.outside&&'מחוץ לחודש · '+parsed.outside,parsed.invalid&&'שורות שלא זוהו · '+parsed.invalid].filter(Boolean);
+   status.textContent=summary.join('  |  ');
+   if(!entries.length)return;
+   const places=M.list(db,'place'),categories=new Map();
+   list.innerHTML='<p class="small">בדקו העברות וחיובי אשראי שכבר נרשמו. רק התנועות המסומנות יתווספו לחשבון הבנק בפועל.</p>'+
+    entries.map(e=>{
+     const t=e.transaction;
+     if(t.type==='expenses'&&!categories.has(t.place))categories.set(t.place,suggestedPlaceCategory(db,findPlace(places,t.place)));
+     t.category=t.type==='expenses'?categories.get(t.place):'';
+     const details=[t.place!==t.name?t.place:'',db.entities[t.category]?.name].filter(Boolean).map(cardText).join(' · ');
+     return `<label class="bank-row"><input type="checkbox" ${e.suspect?'':'checked'}>
+      <span><strong>${cardText(t.name)}</strong><small>${cardDate(t.date)}${details?' · '+details:''}</small>
+      ${e.suspect?'<small class="negative">כפילות אפשרית</small>':''}</span>
+      <span class="${t.type}">${cardMoney(t.amount)}<small>${t.type==='income'?'זכות':'חובה'}</small></span></label>`;
+    }).join('');
+   list.querySelectorAll('input').forEach((check,i)=>entries[i].check=check);
+   footer.hidden=false;refresh();
+  }catch(error){status.textContent=error.message||'קריאת הדוח נכשלה'}
+  finally{picker.disabled=false;picker.value=''}
+ };
+ bindForm(async()=>{
+  if(busy||picker.disabled||!entries.length)return;
+  if(session!==key||month!==target||syncing)throw Error('יש להמתין לסיום הסנכרון ולפתוח שוב את הייבוא.');
+  const batch=selected();
+  if(!batch.length)return;
+  const before=db,next=M.copy(db);
+  const known=new Set(M.list(db,'transaction').map(t=>t.bankKey).filter(Boolean));
+  for(const {transaction:t} of batch){
+   if(known.has(t.bankKey)||t.date.slice(0,7)!==target)throw Error('הנתונים השתנו. יש לבחור שוב את הקובץ.');
+   M.recordEntry(next,{...t,currency:'ILS',account:'bank'});
+  }
+  busy=true;picker.disabled=true;db=next;
+  try{
+   await changed('יובאו '+batch.length+' תנועות ל'+monthLabel(target));
+   if(form.isConnected)close();
+  }catch(error){
+   if(db===next)db=before;
+   throw error;
+  }finally{busy=false;picker.disabled=false}
+ });
+}
 function settings(origin){
  const user=db.connection?.path?.match(/^data\/users\/([^/]+)\//)?.[1]||db.profile?.name||'אורח';
  const connected=Boolean(db.connection&&!db.profile?.guest);
- sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc(user.slice(0,1))}</span><div class="settings-profile-info"><strong><bdi>${esc(user)}</bdi></strong>${connected?syncBadge():''}</div>${connected?action('sign-out','יציאה','type="button"','settings-logout'):''}</div>${connected?`<button type="button" class="sync-retry" data-action="sync-now" data-sync-retry ${['conflict','error'].includes(syncHealth)?'':'hidden'}>פתרון בעיית סנכרון</button>`:''}<section class="settings-group" aria-label="תכנון">${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section>${connected?`<details class="settings-group notifications" role="region" aria-label="התראות"><summary>התראות <small data-notification-state></small></summary><div data-notification-controls></div></details>`:''}<section class="settings-group" aria-label="ייצוא"><h4>ייצוא נתונים</h4><div class="settings-export">${action('export-xlsx','Excel','type="button"')}${action('export-pdf','PDF / הדפסה','type="button"')}</div></section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}${securityControls(connected)}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><div class="update-card"><div><small>גרסה נוכחית</small><strong dir="ltr">${M.VERSION}</strong></div>${action('check-updates','בדיקת עדכונים','type="button"')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);
+ sheet('הגדרות',`<div class="settings-profile"><span class="profile-avatar">${esc(user.slice(0,1))}</span><div class="settings-profile-info"><strong><bdi>${esc(user)}</bdi></strong>${connected?syncBadge():''}</div>${connected?action('sign-out','יציאה','type="button"','settings-logout'):''}</div>${connected?`<button type="button" class="sync-retry" data-action="sync-now" data-sync-retry ${['conflict','error'].includes(syncHealth)?'':'hidden'}>פתרון בעיית סנכרון</button>`:''}<section class="settings-group" aria-label="תכנון">${settingButton('manage-categories','קטגוריות','plan')}${settingButton('places','מקומות','expenses')}</section>${connected?`<details class="settings-group notifications" role="region" aria-label="התראות"><summary>התראות <small data-notification-state></small></summary><div data-notification-controls></div></details>`:''}<section class="settings-group" aria-label="ייבוא וייצוא"><h4>ייבוא וייצוא</h4>${settingButton('bank-import','ייבוא עו״ש מהבנק','income')}<div class="settings-export">${action('export-xlsx','Excel','type="button"')}${action('export-pdf','PDF / הדפסה','type="button"')}</div></section>${db.demo?`<section class="settings-group" aria-label="הדגמה"><h4>הדגמה</h4>${settingButton('reset-demo','מחיקת ההדגמה','x')}</section>`:''}${securityControls(connected)}<section class="settings-group update-settings" data-update-settings aria-label="עדכונים"><div class="update-card"><div><small>גרסה נוכחית</small><strong dir="ltr">${M.VERSION}</strong></div>${action('check-updates','בדיקת עדכונים','type="button"')}</div><p class="small muted" role="status" data-update-status></p></section>`,'',origin);
  showUpdateStatus();
  const notifications=modal.querySelector('.notifications');
  notifications?.addEventListener('toggle',()=>{
@@ -1396,6 +1476,7 @@ if(a==='export-csv'){
  download(`Osh-${M.today()}.csv`,M.csv(db),'text/csv;charset=utf-8');
  toast('הקובץ הורד');
 }
+if(a==='bank-import'){bankImport();return}
 if(a==='export-xlsx'){
  const {header,rows}=M.reportRows(db);if(!rows.length){toast('עדיין אין תנועות או תכנון לייצוא');return}
  download(`Osh-${M.today()}.xlsx`,xlsx(header,rows),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');toast('קובץ Excel הורד');

@@ -1,0 +1,101 @@
+import {parseAmountInput} from './amounts.js?v=1.17.32';
+
+const clean=value=>String(value??'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
+const header=value=>clean(value).toLowerCase().replace(/["״׳'.:()₪\s_/-]/g,'').replace(/(בשח|שח|ils)$/,'');
+const fields={
+ date:['תאריךפעולה','תאריךהפעולה','תאריךהתנועה','תאריךתנועה','תאריךרישום','תאריךביצוע','תאריך','transactiondate','date','תאריךערך'],
+ name:['תיאורהפעולה','תיאורפעולה','סוגהפעולה','סוגפעולה','הפעולה','פעולה','תיאורהתנועה','תיאורתנועה','תיאור','תנועה','description','transaction'],
+ detail:['פרטיהפעולה','פרטיפעולה','פרטיהתנועה','פרטיתנועה','פרטיםנוספים','פרטים','פירוט','שםביתהעסק','ביתהעסק','שםהמוטב','details','merchant'],
+ debit:['בחובה','חובה','סכוםלחובה','סכוםבחובה','סכוםחובה','חיוב','סכוםהחיוב','משיכה','debit','withdrawal'],
+ credit:['בזכות','זכות','סכוםלזכות','סכוםבזכות','סכוםזכות','זיכוי','סכוםהזיכוי','הפקדה','credit','deposit'],
+ amount:['סכום','סכוםהתנועה','סכוםהפעולה','סכוםפעולה','סכוםתנועה','amount'],
+ currency:['מטבע','סוגמטבע','currency'],
+ ref:['אסמכתא','אסמכתה','מספראסמכתא','מסאסמכתא','reference']
+};
+function columns(row){
+ const keys=row.map(header);
+ if(row.some(v=>/^(?:חובה|זכות|בחובה|בזכות|סכום|amount|credit|debit).*?(?:USD|EUR|דולר|אירו|מט.ח|[$€])/i.test(clean(v))))return;
+ const c=Object.fromEntries(Object.entries(fields).map(([key,aliases])=>[key,aliases.map(a=>keys.indexOf(a)).find(i=>i>=0)]));
+ if(c.date==null||(c.name==null&&c.detail==null))return;
+ if(c.debit!=null||c.credit!=null){
+  if(c.debit==null||c.credit==null)return;
+  delete c.amount;
+ }else if(c.amount==null)return;
+ return c;
+}
+function bankDate(value,epoch1904){
+ if(typeof value==='number'&&value>=20000&&value<=80000)
+  return new Date(Date.UTC(1899,11,30)+(Math.floor(value)+(epoch1904?1462:0))*86400000).toISOString().slice(0,10);
+ const raw=clean(value).split(/[T ]/)[0];
+ const local=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})$/.exec(raw);
+ const iso=/^(\d{4})-(\d\d)-(\d\d)$/.exec(raw);
+ if(!local&&!iso)return;
+ const [,y,m,d]=iso||[null,local[3],local[2],local[1]];
+ const date=[y.length===2?'20'+y:y,m.padStart(2,'0'),d.padStart(2,'0')].join('-');
+ if(new Date(date+'T00:00:00Z').toJSON()?.startsWith(date))return date;
+}
+function amount(value){
+ let text=clean(value).replace(/₪|ש["״]?ח|ILS/gi,'').trim().replace(/−/g,'-');
+ if(!text||text==='-')return 0;
+ text=text.replace(/^\((.+)\)$/,'-$1').replace(/^(.+)-$/,'-$1').replace(/^\+/,'');
+ return parseAmountInput(text,-1e11);
+}
+export function bankRows({rows,epoch1904},month){
+ let c;
+ const index=rows.slice(0,100).findIndex(row=>Boolean(c=columns(row)));
+ if(index<0)throw Error('לא זוהו עמודות תאריך, תיאור וחובה וזכות או סכום. יש לבחור דוח תנועות עו״ש בשקלים.');
+ const items=[];
+ let outside=0,invalid=0;
+ for(const row of rows.slice(index+1)){
+  if(!row.some(v=>clean(v)))continue;
+  const date=bankDate(row[c.date],epoch1904);
+  if(!date){invalid++;continue}
+  if(date.slice(0,7)!==month){outside++;continue}
+  const name=clean(row[c.name]),detail=clean(row[c.detail]);
+  const currency=clean(row[c.currency]).replace(/[.״"'\s]/g,'').toLowerCase();
+  if((!name&&!detail)||!['','₪','שח','ils','nis'].includes(currency)){invalid++;continue}
+  let signed;
+  try{
+   if(c.amount!=null)signed=amount(row[c.amount]);
+   else{
+    const debit=amount(row[c.debit]),credit=amount(row[c.credit]);
+    if(credit<0||debit&&credit)throw Error();
+    signed=credit||-Math.abs(debit);
+   }
+  }catch{invalid++;continue}
+  if(!signed){invalid++;continue}
+  items.push({date,type:signed>0?'income':'expenses',amount:Math.abs(signed),name:name||detail,place:detail||name,ref:clean(row[c.ref])});
+ }
+ return {items,outside,invalid};
+}
+
+// Keep the bank reference out of the transaction and preserve identity across edits.
+export async function identify(items,existing){
+ const known=new Set(existing.map(t=>t.bankKey).filter(Boolean)),seen=new Set();
+ const key=t=>[t.date,t.type==='income'||t.refundOf?'in':'out',t.amount].join('/');
+ const amounts=new Set(existing.map(key));
+ const encoder=new TextEncoder();
+ return Promise.all(items.map(async({ref,...t})=>{
+  const id=JSON.stringify([key(t),t.name,t.place,ref]);
+  const repeated=seen.has(id);
+  seen.add(id);
+  const digest=await crypto.subtle.digest('SHA-256',encoder.encode(id));
+  const bankKey=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+  return {transaction:{...t,bankKey},imported:known.has(bankKey),suspect:repeated||amounts.has(key(t))};
+ }));
+}
+
+export function readBankFile(file,version){
+ if(!/\.(xlsx?|csv)$/i.test(file.name)||file.size>5*1024*1024)throw Error('יש לבחור קובץ Excel או CSV עד 5 מגה־בייט.');
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker('./bank-reader.js?v='+version);
+  const fail=()=>{worker.terminate();clearTimeout(timer);reject(Error('קריאת הקובץ נכשלה. נסו דוח ללא סיסמה, עד 10,000 שורות, או קובץ CSV.'))};
+  const timer=setTimeout(fail,15000);
+  worker.onerror=fail;
+  worker.onmessage=({data})=>{
+   if(!data)return fail();
+   clearTimeout(timer);worker.terminate();resolve(data);
+  };
+  worker.postMessage(file);
+ });
+}
