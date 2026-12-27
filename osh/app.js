@@ -1,12 +1,12 @@
-import * as M from './model.js?v=1.17.30';
-import {xlsx} from './xlsx.js?v=1.17.30';
-import * as V from './vault.js?v=1.17.30';
-import * as S from './sync.js?v=1.17.30';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.30';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.30';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.30';
-import {startUpdates} from './updates.js?v=1.17.30';
-import * as P from './push.js?v=1.17.30';
+import * as M from './model.js?v=1.17.31';
+import {xlsx} from './xlsx.js?v=1.17.31';
+import * as V from './vault.js?v=1.17.31';
+import * as S from './sync.js?v=1.17.31';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.31';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.31';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.31';
+import {startUpdates} from './updates.js?v=1.17.31';
+import * as P from './push.js?v=1.17.31';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -333,9 +333,8 @@ function monthlyPie(t,planned=false){
   </div>
   ${basis!=='מההכנסות'?`<small class="pie-basis">אחוזים ${basis}</small>`:''}
   <div class="pie-keys">${parts.map(p=>`<button type="button" data-slice="${p.tone}" aria-pressed="false">
-   <span><i class="${p.tone}"></i>${p.label}</span><b class="${p.amount<0?'negative':''}">${pieMoney(p.amount)}</b>
+   <span><i class="${p.tone}"></i>${p.label}</span>
    <small>${p.percent?cardNumber(p.percent):p.tone==='remaining'?'גירעון':'החזר נטו'}</small></button>`).join('')}</div>
-  <div class="pie-income"><span>${planned?'הכנסות מתוכננות':'סך ההכנסות'}</span>${pieMoney(t.income)}</div>
  </section>`;
 }
 root.addEventListener('click',event=>{
@@ -583,7 +582,6 @@ function planEntry(p){
  return `<li class="plan-entry"><button type="button" class="money-card" data-action="edit-plan" data-id="${esc(p.id)}">${planFields(p,true)}</button></li>`;
 }
 function plan(planned){
- const summary=`<section class="financial-table-section" aria-label="סיכום התכנון"><div class="table-scroll"><table class="financial-table plan-summary"><thead><tr><th scope="col">תנועה</th><th scope="col">תכנון</th></tr></thead><tbody>${['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num ${type}">${money(planned[type])}</td></tr>`).join('')}</tbody></table></div></section>`;
  const sections=['income','expenses','savings'].map(type=>{
   const items=M.list(db,'planned').filter(p=>p.type===type&&p.month===month).sort(M.comparePlannedRecords);
   const later=upcomingActivityPlans(type,month>M.monthNow()?month:M.monthNow());
@@ -592,7 +590,7 @@ function plan(planned){
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
    <div class="section-head plan-section-head">${action('new-plan','הוספה',`data-type="${type}" aria-label="הוספת תכנון ${labels[type]}"`)}<button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${money(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button></div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${entries.length?`<ul class="plan-cards" aria-label="תכנון ${labels[type]}">${entries.map(planEntry).join('')}</ul>`:'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}${type==='expenses'?action('limit','תקציב לפי קטגוריה','type="button"','plan-limit'):''}</div></section>`;
  }).join('');
- return `${monthlyPie(planned,true)}${summary}<div class="plan-sections">${sections}</div>`;
+ return `${monthlyPie(planned,true)}<div class="plan-sections">${sections}</div>`;
 }
 function activitySection(title,rows){
  return rows.length?`<div class="section-head section-divider"><h3>${title}</h3></div>${rows.map(p=>plannedRow(p,{laterMonth:p.month>month})).join('')}`:'';

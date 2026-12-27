@@ -1011,7 +1011,6 @@ dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
 .monthly-pie {
  border:1px solid var(--section-rule); border-radius:20px; padding:12px;
  background:white; text-align:center; font-variant-numeric:tabular-nums;
- container-type:inline-size
 }
 .page .monthly-pie .page-head { margin:0 3px 8px; align-items:center; gap:4px }
 .monthly-pie .page-head h2 { font-size:19px }
@@ -1039,15 +1038,6 @@ dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
 .pie-keys button[aria-pressed=true] { background:var(--surface); border-radius:9px }
 .pie-keys span { display:flex; gap:5px; align-items:center; font-size:14px }
 .pie-keys i { background:currentColor; width:9px; height:9px; border-radius:50% }
-.pie-keys b { font-weight:600; font-size:clamp(15px,5cqi,18px) }
-.pie-income { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; border-top:1px solid var(--section-rule); padding:9px 2px 0; margin-top:10px }
-.pie-income bdi { font-weight:500 }
-@container (max-width:440px) {
- .pie-keys:has(.long-money,.wide-money) { grid-template-columns:minmax(0,1fr) }
- .pie-keys:has(.long-money,.wide-money) button { grid-template-columns:auto minmax(0,1fr) auto; width:100%; border:none; justify-items:start }
- .pie-keys:has(.long-money,.wide-money) b { justify-self:center; font-size:14px }
- .pie-keys:has(.long-money,.wide-money) small { justify-self:end }
-}
 @media(prefers-reduced-motion:reduce) {
  .pie-ring svg,.pie-info:not([hidden]) { animation:none }
 }
