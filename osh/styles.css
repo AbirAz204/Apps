@@ -748,11 +748,9 @@ dialog header h3, .section-head h3, .settings-group h4 { line-height: 1.3; }
  .financial-table .num { font-variant-numeric:tabular-nums }
 }
 
-.compact-head,.quick-text { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.compact-head { display:flex; align-items:center; justify-content:space-between; gap:8px }
 .compact-head h3 { margin:0; line-height:1.3 }
-.compact-head button,.quick-text button { padding:6px 11px; flex:none; min-height:42px; font-size:14px }
-.quick-text { margin:8px 0 12px; padding:6px; background:var(--selected-wash); border-radius:12px }
-.quick-text input { flex:1; min-width:0; margin:0; background:transparent; border:0; font-size:16px; padding-inline:6px }
+.compact-head button { padding:6px 11px; flex:none; min-height:42px; font-size:14px }
 .limit-row { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px; border:0; border-bottom:1px solid var(--section-rule); padding:9px 2px; border-radius:0; text-align:start; font-size:15px; min-height:46px; background:transparent }
 .limit-row b { overflow-wrap:anywhere; font-weight:500 }
 .limit-row progress,.limit-row small { grid-column:1/-1; width:100% }
@@ -818,7 +816,6 @@ dialog.quick-entry .entry-editor { min-height:0 }
 .entry-editor [data-start-label]:has(+ [hidden]) { grid-column:1/-1!important }
 .entry-editor .scope-options p,.period-presets { grid-column:1/-1 }
 .entry-editor input:not([type=radio]),.entry-editor select { padding:7px 8px; font-size:16px; font-weight:400; min-height:44px; max-width:100% }
-.entry-editor .quick-text { padding:2px 4px }
 .entry-editor .edit-actions { padding-top:3px; margin-bottom:0 }
 .period-presets,.entry-date { display:flex; gap:5px; align-items:end }
 .period-presets button,.entry-date label { flex:1 }
@@ -861,9 +858,7 @@ dialog.quick-entry:has(.entry-editor)>.dialog-body { flex:0 1 auto }
 .entry-editor select.inferred { border-color:#7fab92; background-color:#f1faf5; color:#26593e }
 .entry-editor .entry-money { grid-template-columns:minmax(0,1fr) 68px }
 .entry-money select { background:var(--surface); text-align:center; font-weight:600 }
-dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-start:auto; background:transparent; border:0; color:#645334; padding:4px; font-size:14px }
-.quick-toggle .icon,.compact-head .icon { width:17px; height:17px }
-.quick-toggle[aria-expanded=true] { background:#fff0cf }
+.compact-head .icon { width:17px; height:17px }
 .entry-editor .entry-suggestions { display:flex; flex-wrap:wrap; gap:4px }
 .entry-suggestions button { max-width:100%; overflow-wrap:anywhere; padding:6px 10px; font-size:14px; background:#fff7e7; border:1px solid #eed7ab; border-radius:14px }
 .entry-editor [data-plan-duration] { display:flex; flex-wrap:wrap; gap:5px }
@@ -878,11 +873,9 @@ dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-
 .page .activity-summary { margin-top:9px; border:1px solid var(--panel-rule); border-radius:16px; padding:12px 14px; background:linear-gradient(120deg,#fffaf0,#f7f8f9) }
 .page .compact-head { margin:9px 0 5px }
 .expense-category .limit-row { border:0; background:#f6f6f3; padding:9px 10px; border-radius:12px; color:var(--action-ink) }
-.limit-row b::after { content:' ✎'; color:#796039 }
+
 @media(max-width:380px){
  .entry-editor [data-plan-duration] label:not(.scope-option) { flex-basis:100% }
- dialog:has(.quick-toggle) header { gap:3px; padding-inline:9px }
- dialog:has(.quick-toggle) h3 { font-size:17px }
 }
 @media(prefers-reduced-motion:no-preference){
  .nav button.active .icon { animation:osh-rise .22s ease-out }
@@ -890,8 +883,6 @@ dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-
  .entry-editor .primary:active,.header-actions .add:active { transform:scale(.97) }
 }
 
-.category-icon { display:inline-grid; place-items:center; width:30px; height:30px; background:var(--surface); border-radius:10px; font-size:17px; margin-inline-end:5px; flex:none }
-.transaction:has(.category-icon) { gap:3px }
 .smart-card { margin:10px 0; background:var(--surface); border-radius:15px; padding:0 12px; border:1px solid var(--panel-rule) }
 .smart-card summary { padding:11px 0; cursor:pointer; font-weight:600; min-height:44px }
 .smart-card p { font-size:14px; padding:6px 0; border-top:1px solid var(--section-rule) }
@@ -926,8 +917,6 @@ dialog .quick-toggle { display:flex; align-items:center; gap:4px; margin-inline-
 
 /* Hebrew typography and mixed-direction transaction details */
 :root { --type-meta:14px; --type-body:16px; --type-item:16px; --type-action:15px; --type-action-small:14px }
-.row.record.transaction:has(>.category-icon) { grid-template-columns:32px minmax(0,1fr); gap:6px; align-items:center }
-.row.record.transaction .category-icon { margin:0 }
 .row .record-details { white-space:normal; line-height:1.45; overflow-wrap:anywhere }
 .record-details bdi { display:inline-block; max-width:100%; vertical-align:top }
 .record .record-body>b,.dialog-title h3,.page-head h2 { line-height:1.4; letter-spacing:normal }
@@ -972,3 +961,95 @@ body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-heigh
 .entry-match { min-width:0; overflow-wrap:anywhere }
 .entry-match label { min-width:0 }
 .scope-option input[name=budget] { width:20px; height:20px; min-height:20px; flex:none }
+
+/* Keep each planned item in two lines without a horizontal viewport. */
+.plan-section .plan-section-head { position:relative; padding:6px 10px; gap:0 }
+.plan-section .plan-section-head [data-action=new-plan] { position:absolute; inset-inline-start:9px; z-index:1; padding-inline:9px }
+.plan-section .plan-section-toggle { position:relative; justify-content:center; padding-inline:65px; gap:7px }
+.plan-section .plan-section-label { flex:0 1 auto; justify-content:center; text-align:center; overflow-wrap:anywhere }
+.plan-section .plan-section-chevron { position:absolute; inset-inline-end:5px }
+.plan-section .plan-items-table,.plan-items-table tbody { display:block; min-width:0; width:100%; max-width:100% }
+.plan-items-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.plan-items-table tr.plan-entry {
+ display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);
+ grid-template-areas:"name place amount" "day frequency frequency"; align-items:center;
+ gap:0 8px; padding:4px 10px 9px; border-bottom:1px solid var(--section-rule)
+}
+.plan-items-table tr.plan-entry:last-child { border:0 }
+.plan-items-table tr.plan-entry td { min-width:0; display:flex; align-items:center; border:none; padding:0; font-size:15px; overflow-wrap:anywhere; text-align:start; direction:rtl; gap:4px }
+.plan-items-table tr.plan-entry td:first-child { grid-area:name; flex-direction:column; align-items:stretch; gap:0 }
+.plan-items-table tr.plan-entry td:nth-child(2) { grid-area:place; color:var(--muted-text) }
+.plan-items-table tr.plan-entry td:nth-child(3) { grid-area:amount; font-size:16px; justify-content:end; text-align:end; unicode-bidi:isolate }
+.plan-items-table tr.plan-entry td:nth-child(4) { grid-area:day; justify-content:start; flex-wrap:wrap }
+.plan-items-table tr.plan-entry td:last-child { grid-area:frequency; flex-direction:row; flex-wrap:wrap; margin:0; padding:0; border:0 }
+.plan-items-table tr.plan-entry td::before { display:none }
+.plan-items-table tr.plan-entry td:nth-child(4)::before { display:inline; content:"יום" }
+.plan-items-table tr.plan-entry td:nth-child(n+4) { color:var(--muted-text); font-size:14px; line-height:1.4; flex-direction:row }
+.plan-items-table .plan-entry button.plan-place { font-size:16px; font-weight:600; text-decoration:none; padding:4px 0; line-height:1.25 }
+.plan-section .plan-limit { display:block; margin:4px 10px 10px; color:var(--plan-ink); border-color:var(--plan-border) }
+.page .overdue-section { margin-top:12px; background:transparent; padding:0; border:0 }
+.overdue-section h3 { color:var(--ink) }
+.page .overdue-section .row.record { margin-top:6px; background:var(--expenses-wash); border:1px solid var(--expenses-edge); padding:9px 10px; border-radius:14px }
+.page .activity-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; align-items:start }
+.activity-summary>div:nth-child(2) { border-inline-start:1px solid var(--panel-rule); padding-inline-start:12px }
+.page .activity-summary .expense-groups { grid-column:1/-1; margin:0; gap:6px 12px; border-top:1px solid var(--panel-rule); padding-top:9px }
+.activity-summary .spend-bar { grid-column:1/-1; height:7px; background:#dca348; border-radius:8px; display:flex; overflow:hidden }
+.spend-bar i { background:#31776e }
+.page .activity-summary .expense-group { padding:0; margin:0; background:transparent; border:0; display:flex; gap:3px 6px; align-items:baseline; flex-wrap:wrap }
+.expense-group span::before { content:""; display:inline-block; width:8px; height:8px; margin-inline-end:5px; border-radius:50%; background:#31776e }
+.expense-group[data-expense-group="leisure"] span::before { background:#dca348 }
+.activity-summary .expense-group strong.num { font-size:16px }
+dialog:has(.settings-profile) header { padding-block:8px }
+dialog:has(.settings-profile) .dialog-body { padding-top:0 }
+dialog .settings-profile { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:10px; padding:2px 0 9px }
+.settings-profile .profile-avatar { width:36px; height:36px }
+.settings-profile .settings-profile-info { display:flex; align-items:center; gap:3px 10px; flex-wrap:wrap; text-align:start }
+.settings-profile-info .sync-badge { margin:0 }
+dialog .settings-group { margin:10px 0 0; padding-top:0 }
+dialog .settings-group h4 { font-size:15px; margin-bottom:4px }
+dialog .settings-group:has(.setting-button) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+dialog .settings-group .setting-button { min-width:0; margin:0; padding:6px; gap:5px; font-size:15px }
+dialog .settings-group .setting-button .setting-icon { width:28px; height:28px }
+dialog .notifications { padding:0 10px; border:1px solid var(--panel-rule); border-radius:14px }
+.notifications summary { cursor:pointer; padding:12px 0; font-weight:600 }
+.notifications summary small { float:inline-end; color:var(--muted-text); font-weight:400 }
+.notifications[open] { padding-bottom:10px }
+dialog .update-card { padding:7px 10px }
+dialog .settings-export { margin-top:4px }
+dialog.quick-entry:has(.entry-editor)[open],dialog[open]:has(.entry-editor [data-plan-duration]) {
+ height:min(508px,calc(100dvh - 18px)); max-height:calc(100dvh - 18px); display:flex; flex-direction:column; overflow:hidden
+}
+dialog[open]:has(.entry-editor [data-plan-duration]) { height:min(660px,calc(100dvh - 18px)) }
+dialog[open]:has(.entry-editor)>header { flex:none }
+dialog[open]:has(.entry-editor)>.dialog-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable }
+dialog[open] .entry-editor { min-height:100%; display:flex; flex-direction:column }
+dialog[open] .entry-editor>* { flex-shrink:0 }
+dialog[open] .entry-editor>.edit-actions { margin-top:auto }
+.entry-editor .entry-pair:has(> [hidden]) { grid-template-columns:1fr }
+.entry-editor .tabs { position:sticky; top:0; z-index:2 }
+@media(prefers-reduced-motion:no-preference){
+ .entry-editor .tabs button { transition:color .16s,background-color .16s }
+ .entry-editor>.entry-pair,.entry-editor>.form-grid { animation:entry-reveal .15s ease-out }
+ @keyframes entry-reveal { from { opacity:.72; transform:translateY(2px) } }
+}
+
+.month-picker-actions [data-action=annual] { grid-column:1/-1 }
+dialog .notifications summary { background:transparent; margin:0; border:0; border-radius:0; padding:12px 0 }
+dialog .settings-group.notifications { padding-block:0; background:var(--surface) }
+dialog .settings-group.notifications[open] { padding-bottom:10px }
+dialog .settings-group:has([data-action=integrity]) { display:grid; gap:6px }
+dialog .settings-group:has([data-action=integrity]) h4 { margin:0 }
+.entry-editor label:has(> input[name=budget]) { display:flex; align-items:center; gap:8px; padding:5px 8px; min-height:42px }
+.entry-editor label input[name=budget] { min-height:20px; height:20px; width:20px }
+
+dialog .settings-profile-info { justify-content:center }
+dialog .settings-group + .settings-group { margin-block-start:10px; padding-block-start:8px }
+dialog .settings-group + .notifications { padding-block-start:0 }
+dialog .settings-profile { grid-template-columns:54px minmax(0,1fr) 60px }
+dialog .settings-profile .settings-logout { padding-inline:3px }
+dialog .settings-profile .settings-profile-info { gap:2px 8px }
+dialog .settings-profile .settings-profile-info .sync-badge { font-size:13px }
+dialog .settings-group .update-card { padding-block:4px }
+dialog .entry-editor [data-plan-period-preview] { margin:0; padding:4px 6px; line-height:1.35 }
+dialog .entry-editor .edit-actions { position:sticky; bottom:0; background:var(--surface); z-index:1; padding-top:6px }
+dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }

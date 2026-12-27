@@ -1,6 +1,6 @@
 // Device-side push setup. Inert until VAPID_PUBLIC is set and the user turns notifications on.
-import {github} from './sync.js?v=1.17.26';
-import {b64,unb64} from './vault.js?v=1.17.26';
+import {github} from './sync.js?v=1.17.27';
+import {b64,unb64} from './vault.js?v=1.17.27';
 
 // Public application server key. Empty keeps the whole feature hidden.
 export const VAPID_PUBLIC='BP983-RdOHW6FfZnzKtsLqfiHHDJP0J4owkd1187rhMqFua5j0TWqHoY9_g8GDckE0mXdNu26bSuWx0BMdMK66E';
@@ -30,10 +30,11 @@ export async function sealToken(deviceKey,token){
 // Read, change and write push.json, retrying when another device wrote first.
 async function updateSettings(connection,change){
  for(let attempt=0;attempt<3;attempt++){
-  const file=await github(connection,filePath(connection,'push.json')),current=file?{...DEFAULT,...decode(file)}:{...DEFAULT};
+  const file=await github(connection,filePath(connection,'push.json'),{cache:'no-store'}),current=file?{...DEFAULT,...decode(file)}:{...DEFAULT};
   const next=change(current);
   try{
-   await github(connection,filePath(connection,'push.json'),{method:'PUT',body:JSON.stringify({message:'Osh notification settings',content:encode(next),...(file?{sha:file.sha}:{})})});
+   const written=await github(connection,filePath(connection,'push.json'),{method:'PUT',body:JSON.stringify({message:'Osh notification settings',content:encode(next),...(file?{sha:file.sha}:{})})});
+   if(!written?.content?.sha)throw Error('לא התקבל אישור לשמירת ההתראות');
    return next;
   }catch(error){if(attempt===2||(error.status!==409&&error.status!==422))throw error}
  }
@@ -43,11 +44,13 @@ export async function status(connection){
  const saved=await idb('readonly',store=>store.get(KEY)).catch(()=>null);
  const registration=await navigator.serviceWorker.getRegistration();
  const subscription=await registration?.pushManager.getSubscription();
- let hour=8;
- if(saved&&subscription&&connection?.token){try{const file=await github(connection,filePath(connection,'push.json'));if(file)hour=decode(file).hour??8}catch{}}
- return {supported:true,permission:Notification.permission,enabled:Boolean(saved&&subscription&&saved.user===userOf(connection)&&saved.repo===connection?.repo),hour};
+ const matched=saved&&subscription&&saved.user===userOf(connection)&&saved.repo===connection?.repo;
+ const file=matched&&connection?.token?await github(connection,filePath(connection,'push.json'),{cache:'no-store'}):null;
+ const remote=file?decode(file):null;
+ const enabled=Boolean(remote?.enabled&&remote.subscriptions?.some(s=>s.endpoint===subscription.endpoint));
+ return {supported:true,permission:Notification.permission,enabled,hour:remote?.hour??8};
 }
-export async function enable(connection,hour=8){
+export async function enable(connection,hour){
  if(!available(connection))throw Error('התראות זמינות רק לחשבון מחובר');
  const permission=await Notification.requestPermission();
  if(permission!=='granted')throw Error('ההרשאה להתראות לא אושרה. אפשר לשנות אותה בהגדרות המכשיר.');
@@ -57,7 +60,7 @@ export async function enable(connection,hour=8){
  const deviceKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  const tokenBox=await sealToken(deviceKey,connection.token);
  await idb('readwrite',store=>store.put({deviceKey,tokenBox,repo:connection.repo,user:userOf(connection)},KEY));
- await updateSettings(connection,current=>({...current,enabled:true,hour,subscriptions:[...current.subscriptions.filter(s=>s.endpoint!==json.endpoint),{endpoint:json.endpoint,keys:json.keys,added:new Date().toISOString()}]}));
+ await updateSettings(connection,current=>({...current,enabled:true,hour:hour??current.hour,subscriptions:[...current.subscriptions.filter(s=>s.endpoint!==json.endpoint),{endpoint:json.endpoint,keys:json.keys,added:new Date().toISOString()}]}));
 }
 export async function disable(connection){
  const registration=await navigator.serviceWorker.getRegistration(),subscription=await registration?.pushManager.getSubscription();
