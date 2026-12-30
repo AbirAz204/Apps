@@ -979,28 +979,48 @@ dialog[open]:has(.entry-editor)>.dialog-body { scroll-padding-block:56px 65px }
  .app-header .brand-name small { font-size:11px }
 }
 
-/* Shared Hebrew financial cards. Only the field contents change direction. */
-.plan-cards { list-style:none; padding:0; margin:0 }
-.plan-cards li+li { border-top:1px solid var(--section-rule) }
-.plan-entry .money-card { border:0; border-radius:0; background:transparent; padding:10px 12px }
-.plan-entry .money-card:focus-visible { outline-offset:-3px }
+/* Rubik is scoped to the financial cards. */
+@font-face { font-family:Rubik; src:url('./fonts/rubik-hebrew-wght-normal.woff2') format('woff2'); font-weight:300 900; font-display:swap; unicode-range:U+0590-05FF,U+20AA }
+@font-face { font-family:Rubik; src:url('./fonts/rubik-latin-wght-normal.woff2') format('woff2'); font-weight:300 900; font-display:swap; unicode-range:U+0000-00FF,U+2000-206F }
+.plan-cards { list-style:none; padding:6px; margin:0; display:grid; gap:7px; grid-template-columns:minmax(0,1fr) }
 .money-card,.row.money-card {
  display:grid; width:100%; min-width:0; grid-template-columns:minmax(0,1fr);
- direction:rtl; text-align:right; gap:3px; font-size:15px; font-weight:400;
- line-height:1.4; font-variant-numeric:tabular-nums; color:var(--muted-text)
+ direction:rtl; text-align:right; gap:6px; font:400 16px/1.4 Rubik,var(--app-font);
+ font-variant-numeric:tabular-nums; color:#525c58
 }
-.money-card .card-line { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:baseline }
-.card-line>span { min-width:0; overflow-wrap:anywhere }
+.plan-entry .money-card,.page .row.record.transaction.money-card,.search-list .money-card {
+ border:1px solid #dedfd9; border-radius:17px; background:white; padding:12px 14px;
+ box-shadow:0 2px 4px #25281605; margin:0
+}
+.page .row.record.transaction.money-card,.search-list .money-card { margin-block:8px }
+.plan-entry .money-card:focus-visible { outline-offset:-3px }
+.money-card .card-line { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; align-items:baseline }
+.card-line>span { min-width:0; max-width:100%; overflow-wrap:anywhere }
 .card-line>span+span { text-align:left }
-.money-card .card-title { display:flex; flex-wrap:wrap; gap:0 8px; color:var(--ink) }
-.money-card .card-title>span:first-child { flex:1 1 6em }
-.money-card .card-title>span+span { margin-inline-start:auto; max-width:100% }
-.money-card .card-name,.money-card .record-value.amount { font-size:17px; font-weight:600; line-height:1.4 }
-.money-card .card-location { color:var(--ink) }
-.money-card .card-end { display:block }
-.page .row.record.transaction.money-card { padding:9px 11px }
-.money-card .card-frequency { display:flex; justify-content:space-between; flex-wrap:wrap; row-gap:2px }
+.money-card .card-title { color:#202626; gap:0 8px }
+.money-card .card-title>span:first-child,.money-card .card-location>span:first-child { flex:1 1 5em }
+.money-card .card-title>span+span { margin-inline-start:auto }
+.money-card .card-name,.money-card .record-value.amount { font-size:18px; font-weight:600; line-height:1.4 }
+.money-card .record-value.amount { font-size:20px }
+.money-card .amount.expenses { color:#b13e36 }
+.money-card .amount.income { color:#117456 }
+.money-card .amount.savings { color:#916008 }
 .money-card .record-value .num { font-size:inherit }
+.money-card .card-location { margin-top:-3px }
+.money-card .card-location>span+span { max-width:55% }
+.money-card .card-location+.card-tags { border-top:1px solid #e8e9e5; padding-top:10px; margin-top:4px }
+.money-card .card-tags { align-items:center; font-size:14px; font-weight:500; color:#202626 }
+.card-tags>span:empty { display:none }
+.card-tags>span+span { margin-inline-start:auto }
+.card-tag { display:flex; align-items:center; gap:5px; border-radius:8px; padding:5px 8px; background:#f1f2ef }
+.card-tag>span { min-width:0 }
+.card-tag .icon { width:16px; height:16px }
+.card-linked { background:#e5f5ed; color:#126a54 }
+.card-cycle { background:#fff3d5; color:#79540c }
+@media(max-width:350px){
+ .plan-entry .money-card,.page .row.record.transaction.money-card,.search-list .money-card { padding:11px 10px }
+ .card-tag { padding:5px 6px }
+}
 .money-card .record-actions { display:flex; width:100%; margin:5px 0 0; gap:6px }
 .money-card .record-actions button { flex:1; padding-inline:3px }
 .money-card .budget-progress .track { display:block; margin:5px 0 6px }
