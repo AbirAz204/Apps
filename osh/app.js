@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.33';
-import * as M from './model.js?v=1.17.33';
-import {xlsx} from './xlsx.js?v=1.17.33';
-import * as V from './vault.js?v=1.17.33';
-import * as S from './sync.js?v=1.17.33';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.33';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.33';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.33';
-import {startUpdates} from './updates.js?v=1.17.33';
-import * as P from './push.js?v=1.17.33';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.34';
+import * as M from './model.js?v=1.17.34';
+import {xlsx} from './xlsx.js?v=1.17.34';
+import * as V from './vault.js?v=1.17.34';
+import * as S from './sync.js?v=1.17.34';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.34';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.34';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.34';
+import {startUpdates} from './updates.js?v=1.17.34';
+import * as P from './push.js?v=1.17.34';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -261,6 +261,7 @@ function printReport(data){
   for(const index of [11,0,1,13,3,4,5,6,7,8,9,10,12]){
    if(row[index]===''||row[index]==null)continue;
    const item=doc.createElement('div'),term=doc.createElement('dt'),value=doc.createElement('dd');
+   if([0,4,6,7,8,12].includes(index))value.dir='ltr';
    term.textContent=header[index];value.textContent=String(row[index]);item.append(term,value);details.append(item);
   }
   article.append(details);doc.body.append(article);
@@ -1030,7 +1031,7 @@ function bankImport(){
   <label class="bank-picker"><span>בחירת קובץ Excel או CSV</span><input type="file" accept=".xlsx,.xls,.csv"></label>
   <small>הקובץ נקרא במכשיר בלבד. התנועות שתאשרו יישמרו בכספת ויסונכרנו כרגיל.</small>
   <div role="status" class="bank-status"></div><div class="bank-list"></div>
-  <div class="bank-footer" hidden><div class="bank-totals" aria-live="polite"></div>
+  <div class="bank-footer" hidden><small class="bank-review negative"></small><div class="bank-totals" aria-live="polite"></div>
   <button class="primary wide" type="submit" data-progress-label="שומר…"></button></div></form>`);
  const form=modal.querySelector('.bank-import'),picker=form.querySelector('input'),status=form.querySelector('[role=status]');
  const list=form.querySelector('.bank-list'),footer=form.querySelector('.bank-footer'),submit=footer.querySelector('button');
@@ -1042,6 +1043,8 @@ function bankImport(){
   const batch=selected();
   const total=type=>batch.reduce((sum,e)=>sum+(e.transaction.type===type?e.transaction.amount:0),0);
   footer.querySelector('.bank-totals').innerHTML=`<span>הכנסות ${cardMoney(total('income'))}</span><span>הוצאות ${cardMoney(total('expenses'))}</span>`;
+  const possible=entries.filter(e=>e.suspect&&!e.check.checked).length;
+  form.querySelector('.bank-review').textContent=possible?'כפילויות אפשריות שלא סומנו · '+possible:'';
   submit.disabled=!batch.length;
   submit.textContent='ייבוא תנועות ('+batch.length+')';
  }
@@ -1056,7 +1059,7 @@ function bankImport(){
    if(!form.isConnected||session!==key)return;
    if(parsed.items.length>1500)throw Error('יותר מ־1,500 תנועות בחודש. יש לפצל את הדוח.');
    const existing=M.transactions(db,target).filter(t=>M.transactionAccount(db,t)==='bank'&&t.currency!=='USD');
-   const rows=await identify(parsed.items,existing);
+   const rows=await identify(parsed.items,existing,M.list(db,'transaction'));
    if(!form.isConnected||session!==key)return;
    const skipped=rows.filter(e=>e.imported).length;
    entries=rows.filter(e=>!e.imported);
@@ -1087,11 +1090,7 @@ function bankImport(){
   const batch=selected();
   if(!batch.length)return;
   const before=db,next=M.copy(db);
-  const known=new Set(M.list(db,'transaction').map(t=>t.bankKey).filter(Boolean));
-  for(const {transaction:t} of batch){
-   if(known.has(t.bankKey)||t.date.slice(0,7)!==target)throw Error('הנתונים השתנו. יש לבחור שוב את הקובץ.');
-   M.recordEntry(next,{...t,currency:'ILS',account:'bank'});
-  }
+  M.importBankBatch(next,target,batch.map(e=>e.transaction));
   busy=true;picker.disabled=true;db=next;
   try{
    await changed('יובאו '+batch.length+' תנועות ל'+monthLabel(target));

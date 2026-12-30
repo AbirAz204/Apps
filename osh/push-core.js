@@ -204,7 +204,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.33';
+const VERSION='1.17.34';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -725,8 +725,8 @@ function merge(base,local,remote){validate(remote);if(local.id!==remote.id)throw
 function reportRows(db){
  const types={income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'};
  const actual=list(db,'transaction').map(t=>{
-  const amount=ils(t);
-  return [t.date,types[t.type],t.name,db.entities[t.category]?.name||'',t.amount/100,t.currency,amount===null?'':amount/100,
+  const amount=ils(t),sign=t.refundOf?-1:1;
+  return [t.date,types[t.type],t.name,db.entities[t.category]?.name||'',sign*t.amount/100,t.currency,amount===null?'':sign*amount/100,
    t.rate??'',t.rateDate??'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא','בפועל',t.date.slice(0,7),t.place||''];
  });
  const planned=list(db,'planned').map(p=>[
@@ -757,6 +757,24 @@ function planMatches(db,t){
  return list(db,'planned').filter(p=>p.month===month&&p.type===t.type&&accountOf(p)===accountOf(t)
   &&(p.place?normalizeName(p.place)===place:normalizeName(p.name)===name)&&planAwaitsConfirmation(db,p))
   .sort((a,b)=>Number(normalizeName(b.name)===name)-Number(normalizeName(a.name)===name)||comparePlannedRecords(a,b));
+}
+// A stable ID lets the existing three-way merge reconcile the same statement
+// on two devices. Validate the entire selection before adding any records.
+function importBankBatch(db,month,items){
+ const known=new Set(list(db,'transaction').map(t=>t.bankKey).filter(Boolean));
+ const records=items.map(t=>{
+  const id='bank-import:'+t.bankKey;
+  if(!/^[a-f0-9]{64}(:[1-9]\d*)?$/.test(t.bankKey)||known.has(t.bankKey)||
+     (db.entities[id]&&!db.entities[id].deleted)||t.date.slice(0,7)!==month||
+     !['income','expenses'].includes(t.type)||!Number.isSafeInteger(t.amount)||t.amount<=0)
+   throw Error('הנתונים השתנו. יש לבחור שוב את הקובץ.');
+  known.add(t.bankKey);
+  return {id,kind:'transaction',bankKey:t.bankKey,name:t.name,place:t.place,category:t.category||'',
+   date:t.date,amount:t.amount,type:t.type,currency:'ILS',account:'bank',planned:null};
+ });
+ if(!records.length)return;
+ ensureMonth(db,month);
+ for(const record of records)put(db,record);
 }
 function recordEntry(db,t,planId){
  if(!planId)return saveTransaction(db,{...t,planned:null},false);
@@ -925,7 +943,7 @@ function integrityIssues(db,month){
  return [...issues];
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,budgetOptions,allocatePurchase,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,saveTransaction,budgetOptions,allocatePurchase,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();

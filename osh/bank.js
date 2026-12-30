@@ -1,4 +1,4 @@
-import {parseAmountInput} from './amounts.js?v=1.17.33';
+import {parseAmountInput} from './amounts.js?v=1.17.34';
 
 const clean=value=>String(value??'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
 const header=value=>clean(value).toLowerCase().replace(/["״׳'.:()₪\s_/-]/g,'').replace(/(בשח|שח|ils)$/,'');
@@ -35,7 +35,13 @@ function bankDate(value,epoch1904){
  if(new Date(date+'T00:00:00Z').toJSON()?.startsWith(date))return date;
 }
 function amount(value){
- let text=clean(value).replace(/₪|ש["״]?ח|ILS/gi,'').trim().replace(/−/g,'-');
+ // Excel sometimes supplies a binary rounding tail. Reject genuine sub-agorot.
+ if(typeof value==='number'){
+  const scaled=value*100,minor=Math.round(scaled);
+  if(!Number.isSafeInteger(minor)||Math.abs(minor)>1e11||Math.abs(scaled-minor)>Math.abs(scaled)*Number.EPSILON*4)throw Error();
+  return minor;
+ }
+ let text=clean(value).replace(/^(?:₪|ש["״]?ח|ILS)\s*|\s*(?:₪|ש["״]?ח|ILS)$/i,'').trim().replace(/−/g,'-');
  if(!text||text==='-')return 0;
  text=text.replace(/^\((.+)\)$/,'-$1').replace(/^(.+)-$/,'-$1').replace(/^\+/,'');
  return parseAmountInput(text,-1e11);
@@ -70,18 +76,25 @@ export function bankRows({rows,epoch1904},month){
 }
 
 // Keep the bank reference out of the transaction and preserve identity across edits.
-export async function identify(items,existing){
- const known=new Set(existing.map(t=>t.bankKey).filter(Boolean)),seen=new Set();
+export async function identify(items,existing,history=existing){
+ // The original key survives edits to the date, account or amount.
+ const known=new Map(),seen=new Map();
+ for(const {bankKey} of history){
+  if(bankKey)known.set(bankKey,(known.get(bankKey)||0)+1);
+ }
  const key=t=>[t.date,t.type==='income'||t.refundOf?'in':'out',t.amount].join('/');
  const amounts=new Set(existing.map(key));
  const encoder=new TextEncoder();
  return Promise.all(items.map(async({ref,...t})=>{
   const id=JSON.stringify([key(t),t.name,t.place,ref]);
-  const repeated=seen.has(id);
-  seen.add(id);
+  const occurrence=(seen.get(id)||0)+1;
+  seen.set(id,occurrence);
   const digest=await crypto.subtle.digest('SHA-256',encoder.encode(id));
-  const bankKey=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
-  return {transaction:{...t,bankKey},imported:known.has(bankKey),suspect:repeated||amounts.has(key(t))};
+  const base=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+  // Older clients used the same key for every identical line.
+  const bankKey=occurrence===1?base:base+':'+occurrence;
+  const imported=known.has(bankKey)||(known.get(base)||0)>=occurrence;
+  return {transaction:{...t,bankKey},imported,suspect:occurrence>1||amounts.has(key(t))};
  }));
 }
 
