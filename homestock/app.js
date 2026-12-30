@@ -469,8 +469,9 @@
     return sha256Hex(pair.full).then(function (hash) {
       if (imageMap[hash]) return hash; // already stored (dedup-on-write)
       var rec = { hash: hash, full: pair.full, thumb: pair.thumb || pair.full };
-      imageMap[hash] = rec;
-      return window.PantryDB.putImage(rec).then(function () {
+      return window.PantryDB.putImage(rec).then(function (saved) {
+        if (!saved) throw new Error('image-storage');
+        imageMap[hash] = rec;
         return hash;
       });
     });
@@ -479,10 +480,10 @@
   // Persist an image given only a FULL data URL: derive a thumb, then dedup.
   function persistFullImage(full) {
     if (!full) return Promise.resolve(null);
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       variantsFromDataUrl(full, function (pair) {
         if (!pair) return resolve(null);
-        storeImagePair(pair).then(resolve);
+        storeImagePair(pair).then(resolve, reject);
       });
     });
   }
@@ -536,19 +537,19 @@
       } catch (e) {}
       return Promise.resolve();
     }
-    var chain = Promise.resolve();
+    var chain = Promise.resolve(), incomplete = false;
     pending.forEach(function (it) {
       chain = chain.then(function () {
         return persistFullImage(it.image).then(function (hash) {
-          // Only drop the inline copy once it is safely deduped — never lose it.
-          if (!hash) return;
-          it.imageHash = hash;
-          it.image = null;
-          return window.PantryDB.put(it);
-        });
+          // Keep the original untouched until both image and item writes succeed.
+          if (!hash) { incomplete = true; return; }
+          var updated=Object.assign({},it,{imageHash:hash,image:null});
+          return window.PantryDB.put(updated).then(function(){Object.assign(it,updated);});
+        }).catch(function(){incomplete=true;});
       });
     });
     return chain.then(function () {
+      if (incomplete) return;
       try {
         localStorage.setItem(FLAG, '1');
       } catch (e) {}
@@ -1493,7 +1494,7 @@
       if(!Number.isInteger(quantity)||quantity<1){error.textContent='הזינו מספר אריזות שלם וחיובי.';return;}
       try{cost=price.read();}catch(e){return;}
       busy=true;save.disabled=true;error.textContent='';
-      var image=!adding&&state.imageFull?storeImagePair({full:state.imageFull,thumb:state.imageThumb}):Promise.resolve(null);
+      var image=state.imageFull?storeImagePair({full:state.imageFull,thumb:state.imageThumb}):Promise.resolve(null);
       image.then(function(hash){
         var record=Object.assign({},existing||{},{name:name.value.trim(),nameHe:name.value.trim(),quantity:quantity,unit:unit.value,unitPriceAgorot:cost,imageHash:hash,categoryId:state.categoryId});
         return editing?queueShoppingWrite(function(){return window.PantryDB.putShopping(record).then(function(){return window.PantryDB.getAllShopping();}).then(reconcileShopping).then(function(rows){shoppingItems=rows;return null;});}):addToShoppingList(record);
@@ -1816,9 +1817,10 @@
         h('small',{class:'brand-version','data-app-version':'',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')}))));
     page.appendChild(h('h1',{class:'home-page-title',text:'בית'}));
     var overview=h('section',{class:'home-location-overview','aria-label':'מוצרים לפי מקום'},h('h2',{text:'מוצרים לפי מקום'}));
-    var places=h('div',{class:'home-location-grid'});
+    var places=h('div',{class:'home-location-grid'}),placeCounts=Object.create(null);
+    items.forEach(function(item){placeCounts[item.location]=(placeCounts[item.location]||0)+1;});
     LOCATIONS.forEach(function(place){
-      var count=items.filter(function(item){return item.location===place.id;}).length;
+      var count=placeCounts[place.id]||0;
       places.appendChild(h('button',{type:'button',class:'home-location-card',onclick:function(){
         stockLocation=place.id;stockQuery='';try{localStorage.setItem(stockLocationKey(),place.id);}catch(e){}renderStockTable();window.scrollTo({top:0,behavior:'auto'});
       }},h('span',{text:place.id==='House'?'כללי':t('locations.'+place.id)}),h('strong',{text:String(count)}),h('small',{text:'מוצרים'})));
@@ -4145,7 +4147,7 @@
         showToast(githubSync.status().phase==='synced'?'המכשיר מחובר. הנתונים יתעדכנו אוטומטית.':'החיבור נשמר במכשיר. הסנכרון מתבצע ברקע.');
       }).catch(function(e){
         error.textContent=e.message==='token-format'?'הדביקו מפתח אישי מוגבל שמתחיל ב־github_pat_.':e.message==='public'?'מאגר הנתונים חייב להיות פרטי כדי להמשיך.':'החיבור לא הושלם. בדקו שהמפתח בתוקף ושיש לו גישה למאגר הנתונים עם הרשאת Contents לקריאה וכתיבה.';
-      }).then(function(){busy=false;connect.disabled=false;closeButton.disabled=false;});
+      }).then(function(){busy=false;connect.disabled=!!(confirmFresh&&!confirmFresh.checked);closeButton.disabled=false;});
     }},'חיבור ושמירה אוטומטית');
     // GitHub requires its account owner to issue this restricted credential.
     // Never use the development CLI token or put a token in a URL/QR.
@@ -4343,7 +4345,7 @@
         var url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
         var link=h('a',{href:url,download:'HomeStock-backup-'+ym()+'.json'});document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
         showToast('הגיבוי נוצר. שמרו אותו במקום פרטי.');
-      }catch(error){showToast(error.message==='missing-images'?'חסרות תמונות במכשיר. המתינו להשלמת הסנכרון לפני יצירת גיבוי.':'לא ניתן ליצור גיבוי מלא כרגע.');}
+      }catch(error){showToast(error.message==='missing-images'?'חסרות תמונות במכשיר. המתינו להשלמת הסנכרון לפני יצירת גיבוי.':error.message==='changed-during-backup'?'הנתונים השתנו בזמן הגיבוי. נסו שוב.':'לא ניתן ליצור גיבוי מלא כרגע.');}
       finally{backupButton.disabled=false;}
     }});
     var backupPreview=h('p',{class:'settings-help',role:'status'});

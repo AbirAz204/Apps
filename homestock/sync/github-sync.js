@@ -155,10 +155,10 @@
     }
     async function downloadImages(doc,token){
       var hashes={};rows(doc,'items').concat(rows(doc,'shopping'),rows(doc,'barcodes')).forEach(function(item){if(item.imageHash)hashes[item.imageHash]=true;});
-      var pending=Object.keys(hashes);
+      var pending=Object.keys(hashes),next=0;
       var changed=false,missing=0;
       async function download(){
-        for(var hash=pending.shift();hash&&!stopped;hash=pending.shift()){
+        for(var hash=pending[next++];hash&&!stopped;hash=pending[next++]){
           if(!/^[a-f0-9]{64}$/.test(hash)){if(options.backgroundPhotos)missing++;continue;}
           if(await db.getImage(hash))continue;
           var image;
@@ -232,7 +232,7 @@
       }finally{running=false;}
     }
     function schedule(){clearTimeout(timer);timer=setTimeout(function(){queue(sync);},1800);}
-    function mutation(){queue(async function(){await readMeta();await captureNow();if(connected)emit('pending');}).then(schedule).catch(function(){emit('storage');});}
+    function mutation(){queue(async function(){await readMeta();await captureNow();if(connected&&['auth','access','missing','public','invalid-data'].indexOf(status.phase)<0)emit('pending');}).then(schedule).catch(function(){emit('storage');});}
     async function start(){
       if(!household&&uid!=='sigal'&&!await store.get(credentialKey)){var legacy=await store.get('credential');if(legacy)await store.set(credentialKey,legacy);}
       device=await store.get('device');if(!device){device=crypto.randomUUID();await store.set('device',device);}
@@ -241,7 +241,7 @@
       if(options.auto!==false){poll=setInterval(function(){if(!root.document||root.document.visibilityState!=='hidden')queue(sync);},60000);root.addEventListener('online',wake);root.addEventListener('focus',wake);if(root.document)root.document.addEventListener('visibilitychange',wake);wake();}
       return apiObject;
     }
-    function wake(){if(!root.document||root.document.visibilityState!=='hidden')queue(sync);}
+    function wake(event){if(event&&event.type==='online'&&status.phase==='offline')status.retryAt=0;if(!root.document||root.document.visibilityState!=='hidden')queue(sync);}
     var apiObject={
       exportState:function(){return queue(async function(){await readMeta();await captureNow();return {doc:clone(meta.doc),observed:clone(meta.observed)};});},
       checkPush:function(subscription){return queue(async function(){

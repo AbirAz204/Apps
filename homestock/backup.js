@@ -21,7 +21,12 @@
     var state=await sync.exportState();
     var barcodes=await Promise.all((state.observed.barcodes||[]).map(function(row){return db.getBarcode(row.barcode);}));
     if(barcodes.some(function(row){return !row;}))throw new Error('barcode-read');
-    var data={format:'homestock-backup',version:1,household:household,createdAt:new Date().toISOString(),sync:state,barcodes:barcodes,images:await db.getAllImages()};
+    var equal=root.GitHubSync.internals.equal;
+    if(barcodes.some(function(row,index){var metadata=Object.assign({},row);delete metadata.image;return !equal(metadata,state.observed.barcodes[index]);}))throw new Error('changed-during-backup');
+    var images=await db.getAllImages();
+    var after=await sync.exportState();
+    if(!equal(state,after))throw new Error('changed-during-backup');
+    var data={format:'homestock-backup',version:1,household:household,createdAt:new Date().toISOString(),sync:state,barcodes:barcodes,images:images};
     var summary=inspect(data,household);if(summary.missingImages)throw new Error('missing-images');
     return data;
   }

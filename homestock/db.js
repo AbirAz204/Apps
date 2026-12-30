@@ -445,20 +445,18 @@
       // Dedup-on-write: only store once per hash.
       if (!map[rec.hash]) {
         map[rec.hash] = rec;
-        imgLsWrite(map);
+        try { localStorage.setItem(IMG_LS_KEY, JSON.stringify(map)); }
+        catch (e) { return Promise.reject(e); }
       }
       return Promise.resolve(rec);
     }
-    return tx('readwrite', IMG_STORE).then(function (store) {
-      return new Promise(function (resolve) {
-        // put() keyed by hash overwrites identical content harmlessly (dedup).
-        var req = store.put(rec);
-        req.onsuccess = function () {
-          resolve(rec);
-        };
-        req.onerror = function () {
-          resolve(null);
-        };
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var transaction=db.transaction(IMG_STORE, 'readwrite');
+        transaction.objectStore(IMG_STORE).put(rec);
+        // A successful request can still be rolled back before commit.
+        transaction.oncomplete=function(){resolve(rec);};
+        transaction.onerror=transaction.onabort=function(){reject(transaction.error || new Error('image-storage'));};
       });
     });
   }
