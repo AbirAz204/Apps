@@ -367,7 +367,7 @@ main {
   background: var(--panel);
   box-shadow: var(--shadow);
 }
-.table-scroll { overflow: auto; }
+.table-scroll { position: relative; overflow: auto; }
 .table-scroll:focus-visible { outline-offset: -4px; }
 .table-scroll-hint {
   display: none;

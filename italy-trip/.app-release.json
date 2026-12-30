@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "app": "italy-trip",
-  "version": "1.0.22",
-  "sourceCommit": "304b394617d2f63aa7fad4db515d5f0a980d642a",
+  "version": "1.0.23",
+  "sourceCommit": "6b7a3320db7adcd721d6f22c1c259d4c4624b8fe",
   "files": {
-    "index.html": "75e989c4bd5e8db64df628555aafb29bc428a0dfb69fd46eef55e8946fde5955",
-    "flights/index.html": "2629475235c34a8026087d6660e45fb1049fccbea539ec980bfc377fcf4d43a8",
-    "hotels/index.html": "6764b0d0b089030c572d5acf5cd5c8768875b72b68741083fe45e9ec06dae4c2",
-    "attractions/index.html": "98132d84e66a3a25694b9988b05b8de3fbb1c33927aaac3b1b71fcccd0481896",
+    "index.html": "775f45364cbd66afe7322b52eef213ff4b6ce0ff5667eada33dbd7a89a3434ce",
+    "flights/index.html": "1f34048f6416ea2d8e77cb5b9811ad01bfc0d231fc8c83e820ae43f5281158d2",
+    "hotels/index.html": "1f1cfaa2d1fe6ef2c3668bbfc329285355de6c64b4a5ed205352bb3b2125568b",
+    "attractions/index.html": "0d8ec5b080ce14792e28726a77d2ad82aebc6a0af4cd20841f883a66f1070dd8",
     "flights.html": "06f943b7110773dd788e68ba722ccf7f5d49c5884020fa78ffccf714d899467c",
     "dashboard.html": "28c459cb653c77f8fc165bbbe895058ef85bb6a54f32ee7a0f2cadcc24563d83",
     "may-june.html": "aa5cf3d78734e683a857cc294e3d2d6d938aec8ec94743243d99c7929081abee",
-    "site.css": "b190141736222054599c3a271930b629cb165cdfa9afded000d0320797a8e059",
+    "site.css": "f152d141559fc080331cec154a732bc4560f87514c400c9be74a7d96de3ad6eb",
     "dashboard.css": "f3dc6c418b944cae351774a6083189785a43ce24821726d537200c0f9a62cc8e",
     "flights.css": "8d2bcc62e77f8dada87d4349897486b5fe0b540c5d4bc3c663d95cdc658d5837",
     "hotels.css": "b4c80f0a6ef89c020e5a0346ad5066ed86590b2b1320b775e14ac18171b84f6b",
     "placeholder.css": "a43e2181aad9f7a5df0a25cf65a5f2201c06371561ec3b36beede70fda74f913",
-    "site.js": "0e1e3c72a495598481d9c3cc6cbd751ff86ff2853029a769c8d9f3bfe9b86515",
+    "site.js": "694aa7837cb6511863f037b7f17c7b5de6f58b53f95854f10fa256fdf86d678f",
     "dashboard.js": "4faa3d20ce5bdffd4e386f8e02a7c81ef06220ea589977fd88ca9752b6b654c7",
     "trip-flight.js": "784237389c127835f8bf74e3bc2ec9304a7d37f91c5006c0b94293a0e052fdda",
     "trip-cost.js": "492ceb73c790b6b4c5210ffbc5ace9a2cba66104afe7b1e109dd1481d7cfbbd9",
-    "hotels.js": "11826273046a43e86b59b70b67d6a97bf561652e9e9061044fbdf3c5cf3f1e09",
+    "hotels.js": "7b307b408776653aed5e392e529ed5a2fa0380b236c97582982a01c7733c1768",
     "redirect.js": "0839d4452f0abbbf9810ed78bb15a9c7b498119fd25c4143b07a00264672ee90",
     "sw.js": "3625e71ee8cf537cae56231d48717a09e2b8dbbf1315c75ca2188937259a503b",
     "manifest.webmanifest": "3509da1ea00acbdd86087dfaa928721077d3278227dab93a9eec7de88c8735a3",
@@ -30,6 +30,6 @@
     "assets/como-cover.jpg": "d01b68d86099c9789496b5fafa4e3e5cfdcc8c25f7658909e4f3c47a7a8a22ba",
     "data/flights.json": "a3875c0598d95c0a3100f4c22b374cdad6ad58da222def4a344d914797dfd13d",
     "data/hotels.json": "99d48296e108d0b20bdaae7a4e28eef28e554df55ed9b02d726216a12cc08ce4",
-    "version.txt": "a2e1300378b78f70c6c47361a4c6913080185b5ae567ccb836a5e7b31daf16ee"
+    "version.txt": "5727aff81a69854d51136e9ec091049d35351a0cf6e8b7a40ec5fb51086f36cb"
   }
 }

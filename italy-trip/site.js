@@ -8,8 +8,11 @@ const SITE_PAGES = [
 const siteRoot = document.documentElement.dataset.siteRoot || ".";
 const siteUrl = (path = "") => `${siteRoot.replace(/\/$/, "")}/${path}`;
 const buildVersionKey = "italy-trip-apps-build-version";
-let pageBuildVersion = localStorage.getItem(buildVersionKey) || "";
-const updateChannel = "BroadcastChannel" in window ? new BroadcastChannel("italy-trip-apps-updates") : null;
+const readStorage = (storage, key) => { try { return window[storage].getItem(key); } catch { return null; } };
+const writeStorage = (storage, key, value) => { try { window[storage].setItem(key, value); return true; } catch { return false; } };
+let pageBuildVersion = readStorage("localStorage", buildVersionKey) || "";
+let updateChannel = null;
+try { if ("BroadcastChannel" in window) updateChannel = new BroadcastChannel("italy-trip-apps-updates"); } catch { /* Optional cross-tab updates. */ }
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -68,9 +71,10 @@ buildSiteHeader();
 function reloadForVersion(version) {
   if (!/^[a-f0-9]{40}$/i.test(version) || version === pageBuildVersion) return;
   const reloadKey = `italy-trip-apps-reload-${version}`;
-  if (sessionStorage.getItem(reloadKey)) return;
-  sessionStorage.setItem(reloadKey, "1");
-  localStorage.setItem(buildVersionKey, version);
+  if (readStorage("sessionStorage", reloadKey)) return;
+  // Without persistent storage a reload would repeat forever on every page load.
+  if (!writeStorage("localStorage", buildVersionKey, version)) return;
+  writeStorage("sessionStorage", reloadKey, "1");
   const url = new URL(window.location.href);
   url.searchParams.set("site-version", version.slice(0, 8));
   window.location.replace(url);
@@ -85,7 +89,7 @@ async function checkForSiteUpdate() {
     if (!/^[a-f0-9]{40}$/i.test(deployedVersion)) return;
     if (!/^[a-f0-9]{40}$/i.test(pageBuildVersion)) {
       pageBuildVersion = deployedVersion;
-      localStorage.setItem(buildVersionKey, deployedVersion);
+      writeStorage("localStorage", buildVersionKey, deployedVersion);
       return;
     }
     if (deployedVersion !== pageBuildVersion) {

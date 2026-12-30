@@ -1,4 +1,5 @@
 const numberILS = new Intl.NumberFormat('he-IL');
+const distanceFormat = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 2 });
 
 function hotelDate(isoDate) {
   const date = new Date(`${isoDate}T00:00:00Z`);
@@ -38,8 +39,10 @@ async function loadHotels() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     let index = 0;
+    const rows = document.createDocumentFragment();
 
-    data.destinations.filter(destination => destination.name !== 'ונציה').forEach((destination) => {
+    const displayedDestinations = data.destinations.filter(destination => destination.id === 'milan' || destination.id === 'como');
+    displayedDestinations.forEach((destination) => {
       destination.hotels.forEach((hotel) => {
         index += 1;
         const row = document.createElement('tr');
@@ -85,7 +88,7 @@ async function loadHotels() {
 
         const distance = document.createElement('bdi');
         distance.dir = 'ltr';
-        distance.textContent = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 2 }).format(hotel.distanceFromCenterKm);
+        distance.textContent = distanceFormat.format(hotel.distanceFromCenterKm);
         const distanceCell = addCell(row, 'hotel-distance', distance);
         distanceCell.append(' ק״מ');
 
@@ -112,16 +115,17 @@ async function loadHotels() {
         duration.textContent = `${destination.nights} לילות · לזוג`;
         priceCell.append(duration);
 
-        body.append(row);
+        rows.append(row);
       });
     });
 
+    body.replaceChildren(rows);
     const checkedAt = document.getElementById('hotels-checked-at');
     if (checkedAt) checkedAt.textContent = `${hotelDate(data.checkedAt)}/${data.checkedAt.slice(0, 4)}`;
     const dateRangeHeading = document.getElementById('hotel-date-range');
-    if (dateRangeHeading && data.destinations.length) {
-      const firstArrival = data.destinations.reduce((earliest, destination) => destination.arrival < earliest ? destination.arrival : earliest, data.destinations[0].arrival);
-      const lastDeparture = data.destinations.reduce((latest, destination) => destination.departure > latest ? destination.departure : latest, data.destinations[0].departure);
+    if (dateRangeHeading && displayedDestinations.length) {
+      const firstArrival = displayedDestinations.reduce((earliest, destination) => destination.arrival < earliest ? destination.arrival : earliest, displayedDestinations[0].arrival);
+      const lastDeparture = displayedDestinations.reduce((latest, destination) => destination.departure > latest ? destination.departure : latest, displayedDestinations[0].departure);
       const dateRange = document.createElement('bdi');
       dateRange.dir = 'ltr';
       dateRange.textContent = `${hotelDate(firstArrival)}–${hotelDate(lastDeparture)}`;
@@ -137,7 +141,7 @@ async function loadHotels() {
     cell.className = 'hotel-load-error';
     cell.textContent = 'לא הצלחנו לטעון את המלונות כרגע. כדאי לרענן את העמוד.';
     row.append(cell);
-    body.append(row);
+    body.replaceChildren(row);
   }
 }
 
