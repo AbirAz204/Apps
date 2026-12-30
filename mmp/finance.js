@@ -1,4 +1,5 @@
-export const money = n => new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',maximumFractionDigits:0}).format(n);
+const moneyFormatter=new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',maximumFractionDigits:0});
+export const money = n => moneyFormatter.format(n);
 export function invest({initial=0,monthly=0,years=20,rate=6,assetFee,depositFee=0,feesEnabled=true,fee=.5,tax=25,taxEnabled=true,rowInterval=12}) {
  // The initial balance is already invested. Deposit fees apply to new monthly payments.
  const annualAssetFee=feesEnabled?(assetFee??fee):0;

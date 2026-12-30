@@ -39,17 +39,16 @@ export function equalizePortfolio(state){
  values[n-1]=Number((total-base*(n-1)).toPrecision(14));
  return {...state,rows:state.rows.map((r,i)=>({...r,value:values[i]}))};
 }
+const fundGroupRank=new Map(['sp500','global','nasdaq','bonds','il-bonds','telaviv','emerging','value','other-us','commodities','crypto'].map((key,index)=>[key,index]));
+const fundPriorityRank=new Map(['VOO','IVV','SPY','1159250','1183441','VT','1159235','1209220','1185164','VXUS','1159094','QQQ','QQQM','1159243','1186063','EQQQ'].map((key,index)=>[key,index]));
 export function filterFunds(catalog,{query='',category='all',sort='default',selected=[],distribution='all',domicile='all'}={}){
+ const groupRank=f=>fundGroupRank.get(f.group)??fundGroupRank.size,rank=f=>fundPriorityRank.get(f.id)??fundPriorityRank.size;
  let q=query.trim().toLocaleLowerCase();try{const url=new URL(q);if(url.hostname==='market.tase.co.il'){const match=url.pathname.match(/\/security\/(\d+)/);if(match)q=match[1];}}catch{}const ids=new Set(selected);
  return catalog.filter(f=>(category==='all'||f.group===category||f.category===category)&&(distribution==='all'||f.distribution===distribution)&&(domicile==='all'||f.domicile===domicile)&&(q===''||[f.id,f.name,f.label,f.issuer,f.benchmark,f.exposure,f.isin,f.exchange].some(x=>String(x??'').toLocaleLowerCase().includes(q)))).map((fund,index)=>({fund,index})).sort((a,b)=>{
   const exact=Number(b.fund.id.toLowerCase()===q)-Number(a.fund.id.toLowerCase()===q);if(exact)return exact;
   if(sort==='fee'){const cost=f=>Number.isFinite(f.fee)?f.fee+(Number.isFinite(f.extraFee)?f.extraFee:0):Infinity;return cost(a.fund)-cost(b.fund)||a.fund.id.localeCompare(b.fund.id);}
   if(sort==='name')return a.fund.name.localeCompare(b.fund.name);
   if(sort==='selected')return Number(ids.has(b.fund.id))-Number(ids.has(a.fund.id))||a.index-b.index;
-  const groups=['sp500','global','nasdaq','bonds','il-bonds','telaviv','emerging','value','other-us','commodities','crypto'];
-  const groupRank=f=>{const i=groups.indexOf(f.group);return i<0?groups.length:i;};
-  const priority=['VOO','IVV','SPY','1159250','1183441','VT','1159235','1209220','1185164','VXUS','1159094','QQQ','QQQM','1159243','1186063','EQQQ'];
-  const rank=f=>{const i=priority.indexOf(f.id);return i<0?priority.length:i;};
   return groupRank(a.fund)-groupRank(b.fund)||rank(a.fund)-rank(b.fund)||a.index-b.index;
  }).map(x=>x.fund);
 }

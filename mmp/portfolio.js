@@ -1,20 +1,21 @@
-import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.11';
-import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.11';
-import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.11';
+import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.12';
+import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.12';
+import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.12';
 
-import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.11';
+import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.12';
 
 // Analysis data is requested only when a portfolio action needs it.
 let templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric,ratingMethod,portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup;
 let analyticsPromise,analyticsReady=false;
 function loadAnalytics(){
- if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.11'),import('./portfolio-rating.js?v=1.28.11'),import('./portfolio-risk.js?v=1.28.11')]).then(([insights,rating,risk])=>{
+ if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.12'),import('./portfolio-rating.js?v=1.28.12'),import('./portfolio-risk.js?v=1.28.12')]).then(([insights,rating,risk])=>{
   ({templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric}=insights);
   ({ratingMethod}=rating);({portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup}=risk);analyticsReady=true;
  }).catch(error=>{analyticsPromise=null;throw error;});
  return analyticsPromise;
 }
 
+const siblingListings=new Map(funds.map(f=>[f.id,funds.filter(x=>x.id!==f.id&&x.fundKey===f.fundKey)]));
 const domicileLabel=value=>({'אירלנד':'אירית','ארה״ב':'אמריקאית'}[value]||value);
 const annualFundCost=f=>Number.isFinite(f.fee)?f.fee+(Number.isFinite(f.extraFee)?f.extraFee:0):null;
 const feeSourceURL=f=>f.feeSource||f.source;
@@ -148,7 +149,7 @@ export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSa
   }
   let previousGroup=null;
   find('#portfolioFundGrid').innerHTML=matches.length?`<table class="portfolio-catalog-table"><caption class="sr-only">ספריית קרנות להשוואה ולהוספה לתיק</caption><thead><tr>${['סימול / מספר','שם','עלות בשנה','מדינה','מטבע מסחר','חלוקת דיבידנדים','שיטת עקיבה','פעולות'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${matches.map(f=>{
-   const added=selected.includes(f.id),cost=annualFundCost(f),siblings=funds.filter(x=>x.id!==f.id&&x.fundKey===f.fundKey),group=libraryView==='cards'&&sort==='default'&&previousGroup!==f.group?`<tr class="portfolio-group-heading"><th colspan="8" scope="colgroup">${esc(fundGroups[f.group]||'נוספים')}</th></tr>`:'';previousGroup=f.group;
+   const added=selected.includes(f.id),cost=annualFundCost(f),siblings=siblingListings.get(f.id),group=libraryView==='cards'&&sort==='default'&&previousGroup!==f.group?`<tr class="portfolio-group-heading"><th colspan="8" scope="colgroup">${esc(fundGroups[f.group]||'נוספים')}</th></tr>`:'';previousGroup=f.group;
    return `${group}<tr class="portfolio-catalog-fund"><td class="portfolio-code-cell">${fundIdentity(f)}</td><td data-label="שם" class="portfolio-official-cell"><span dir="${/[א-ת]/.test(f.name)?'rtl':'ltr'}">${esc(f.name)}</span>${siblings.length?`<small>אותה קרן גם ב־<bdi>${siblings.map(x=>esc(x.id)).join(' / ')}</bdi></small>`:''}</td><td data-label="עלות בשנה" class="portfolio-cost-cell">${cost===null?'<span class="portfolio-unverified">לא אומתה</span>':pct(cost)}</td><td data-label="מדינה">${esc(domicileLabel(f.domicile))}</td><td data-label="מטבע מסחר"><bdi>${esc(f.currency)}</bdi></td><td data-label="חלוקת דיבידנדים">${esc(f.distribution)}</td><td data-label="שיטת עקיבה" class="portfolio-method-cell"><span>${esc(f.replication)}</span></td><td class="portfolio-catalog-actions">${fundActions(f,added)}</td></tr>`;
   }).join('')}</tbody></table>`:`<div class="portfolio-empty-search"><h3>לא נמצאו קרנות</h3><button type="button" class="text-button" data-clear-filters>איפוס חיפוש וסינון</button></div>`;
  }

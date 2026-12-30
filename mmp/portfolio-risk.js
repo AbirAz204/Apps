@@ -1,4 +1,4 @@
-import {analyzePortfolio} from './portfolio-model.js?v=1.28.11';
+import {analyzePortfolio} from './portfolio-model.js?v=1.28.12';
 import {riskSnapshot} from './portfolio-risk-data.js?h=9cba5d54284cf81f';
 
 const monthNumber=month=>/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?Number(month.slice(0,4))*12+Number(month.slice(5))-1:NaN;
