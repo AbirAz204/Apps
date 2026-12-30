@@ -897,6 +897,7 @@ body:has(#toast:not(:empty)) .shell .main { margin-bottom:calc(var(--toast-heigh
 }
 .entry-match { min-width:0; overflow-wrap:anywhere }
 .entry-match label { min-width:0 }
+.entry-match small.negative { display:block; font-size:14px; font-weight:600; color:var(--expenses-ink) }
 .scope-option input[name=budget] { width:20px; height:20px; min-height:20px; flex:none }
 
 /* Keep each planned item in two lines without a horizontal viewport. */

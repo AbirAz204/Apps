@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.34';
-export const VERSION='1.17.34';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.35';
+export const VERSION='1.17.35';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -9,7 +9,7 @@ export function put(db,entity){const v={...entity,id:entity.id||uid(),updatedAt:
 // Scope indexes to one synchronous view, so sync and edits never leave stale data.
 const views=new WeakMap();
 export function readView(db,render){
- const byKind=new Map(),byMonth=new Map(),linked=new Set(),allocations=new Set();
+ const byKind=new Map(),byMonth=new Map(),linked=new Set(),allocations=new Set(),progress=new Map();
  for(const x of Object.values(db.entities)){
   if(x.deleted||(x.kind==='category'&&x.archived))continue;
   if(!byKind.has(x.kind))byKind.set(x.kind,[]);
@@ -18,14 +18,22 @@ export function readView(db,render){
    const month=x.date.slice(0,7);
    if(!byMonth.has(month))byMonth.set(month,[]);
    byMonth.get(month).push(x);
-   if(x.type==='expenses'&&!x.refundOf&&x.planned){
-    linked.add(month+'|'+x.planned);
-    if(x.budgetLink)allocations.add(month+'|'+x.planned);
+   if(x.type==='expenses'){
+    const source=x.refundOf?db.entities[x.refundOf]:x;
+    if(!source?.planned)continue;
+    const key=month+'|'+source.planned;
+    if(!x.refundOf){
+     linked.add(key);
+     if(x.budgetLink)allocations.add(key);
+    }
+    if(!progress.has(key))progress.set(key,emptyProgress());
+    addExpense(progress.get(key),x);
    }
   }
  }
- views.set(db,{byKind,byMonth,linked,allocations});
- try{return render()}finally{views.delete(db)}
+ const previous=views.get(db);
+ views.set(db,{byKind,byMonth,linked,allocations,progress});
+ try{return render()}finally{if(previous)views.set(db,previous);else views.delete(db)}
 }
 export function list(db,kind){
  const view=views.get(db);
@@ -55,6 +63,12 @@ export function accountOf(item){
 }
 export function transactionAccount(db,item){
  return accountOf(item.refundOf&&db.entities[item.refundOf]||item);
+}
+// Explicit refund categories take precedence. New refunds follow the purchase
+// until the user assigns a different category.
+export function transactionCategory(db,t){
+ const source=t.refundOf&&db.entities[t.refundOf];
+ return source&&(t.inheritCategory||!t.category)?source.category||'':t.category||'';
 }
 function validateAccount(db,item){
  if(accountOf(item)!=='tenbis'||item.refundOf)return;
@@ -334,7 +348,7 @@ export function spendingGroups(db,month){
  for(const t of transactions(db,month)){
   if(t.type!=='expenses')continue;
   const amount=ils(t);if(amount===null)continue;
-  const category=db.entities[t.category||db.entities[t.refundOf]?.category]||{};
+  const category=db.entities[transactionCategory(db,t)]||{};
   amounts[categoryGroup(category)]+=amount*(t.refundOf?-1:1);
  }
  return amounts;
@@ -375,24 +389,53 @@ export function purchasePlan(db,t,autoMatch=true){
  const plans=list(db,'planned').filter(p=>p.type==='expenses'&&p.month===t.date?.slice(0,7));
  const linked=plans.find(p=>p.id===t.planned);if(linked||!autoMatch)return linked||null;
  const name=normalizeName(t.place||t.name||'');
- const matches=plans.filter(p=>p.status!=='skipped'&&name&&normalizeName(p.place||p.name||'')===name);
+ const matches=plans.filter(p=>p.status!=='skipped'&&accountOf(p)===accountOf(t)&&name&&normalizeName(p.place||p.name||'')===name);
  return matches.length===1?matches[0]:null;
 }
+function emptyProgress(){return {spent:0,pending:0,count:0}}
+function addExpense(progress,t){
+ const amount=ils(t);
+ if(amount===null){progress.pending++;return}
+ progress.spent+=amount*(t.refundOf?-1:1);
+ if(!t.refundOf)progress.count++;
+}
+function progressTotals(p,values){
+ return {...values,remaining:Math.max(0,p.amount-values.spent),over:Math.max(0,values.spent-p.amount)};
+}
 export function expenseProgress(db,p,explicit=false){
- let spent=0,pending=0,count=0;
- for(const t of transactions(db,p.month).filter(t=>t.type==='expenses')){
+ const view=views.get(db);
+ if(explicit&&view){
+  const key=p.month+'|'+p.id;
+  return {...progressTotals(p,view.progress.get(key)||emptyProgress()),allocated:view.allocations.has(key)};
+ }
+ const values=emptyProgress();
+ for(const t of transactions(db,p.month)){
+  if(t.type!=='expenses')continue;
   const source=t.refundOf?db.entities[t.refundOf]:t;
   if(explicit?source?.planned!==p.id:purchasePlan(db,t)?.id!==p.id)continue;
-  const amount=ils(t);if(amount===null){pending++;continue}
-  spent+=amount*(t.refundOf?-1:1);if(!t.refundOf)count++;
+  addExpense(values,t);
  }
- return {...(explicit?{allocated:hasAllocation(db,p)}:{}),spent,pending,count,remaining:Math.max(0,p.amount-spent),over:Math.max(0,spent-p.amount)};
+ return {...progressTotals(p,values),...(explicit?{allocated:hasAllocation(db,p)}:{})};
+}
+// Preview one replacement, including any same-month refunds that move with it.
+// Do not materialize a new transaction or change a plan while the form is open.
+export function previewAllocation(db,p,draft){
+ const values=emptyProgress();
+ for(const t of transactions(db,p.month)){
+  if(t.type!=='expenses'||t.id===draft.id)continue;
+  const source=t.refundOf?db.entities[t.refundOf]:t;
+  if(source?.planned===p.id||(draft.id&&t.refundOf===draft.id))addExpense(values,t);
+ }
+ addExpense(values,draft);
+ return progressTotals(p,values);
 }
 function assertPlanMonth(p,t){
  if(!p||p.deleted||p.type!==t.type||p.month!==t.date?.slice(0,7))throw Error('תאריך התנועה חייב להיות בחודש של הפריט המתוכנן');
 }
 export function saveTransaction(db,values,autoMatch=true){
  const t={...values,kind:'transaction'};
+ if(t.refundOf&&t.inheritCategory&&t.category&&t.category!==transactionCategory(db,db.entities[t.id]||t))
+  t.inheritCategory=false;
  if(t.type==='savings')t.account='bank';
  validateAccount(db,t);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date))throw Error('יש להזין תאריך תקין');
@@ -474,7 +517,7 @@ export function monthlyBalances(db,month){
  }
  return accounts;
 }
-export function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&t.category===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
+export function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&transactionCategory(db,t)===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
 export function confirmationDate(p){return dateFor(p.month,p.type==='expenses'||p.day==null?Number(today().slice(-2)):p.day)}
 export function confirm(db,id,changes={}){
  const p=db.entities[id];
@@ -505,7 +548,7 @@ export function refundableAmount(db,original){
  const returned=list(db,'transaction').filter(t=>t.refundOf===original.id).reduce((sum,t)=>sum+t.amount,0);
  return Math.max(0,original.amount-returned);
 }
-export function refund(db,id,amount,date){const original=db.entities[id];if(!(amount>0)||amount>refundableAmount(db,original))throw Error('ההחזר גדול מיתרת ההוצאה');return put(db,{kind:'transaction',type:'expenses',name:`החזר · ${original.name}`,category:original.category,place:original.place,amount,currency:original.currency,date,refundOf:id})}
+export function refund(db,id,amount,date){const original=db.entities[id];if(!(amount>0)||amount>refundableAmount(db,original))throw Error('ההחזר גדול מיתרת ההוצאה');return put(db,{kind:'transaction',type:'expenses',name:`החזר · ${original.name}`,category:original.category,inheritCategory:true,place:original.place,amount,currency:original.currency,date,refundOf:id})}
 export function validate(db){if(!db||db.schema!==1||typeof db.id!=='string'||!db.entities||typeof db.entities!=='object'||Array.isArray(db.entities)||Object.keys(db.entities).length>100000)throw Error('קובץ נתונים לא תקין');for(const [id,e] of Object.entries(db.entities)){if(e.id!==id||typeof e.kind!=='string'||(e.amount!==undefined&&(!Number.isSafeInteger(e.amount)||e.amount<0)))throw Error('רשומה לא תקינה בקובץ');}return db}
 function orderedValue(value){
  if(Array.isArray(value))return value.map(orderedValue);
@@ -521,7 +564,7 @@ export function reportRows(db){
  const types={income:'הכנסה',expenses:'הוצאה',savings:'חיסכון'};
  const actual=list(db,'transaction').map(t=>{
   const amount=ils(t),sign=t.refundOf?-1:1;
-  return [t.date,types[t.type],t.name,db.entities[t.category]?.name||'',sign*t.amount/100,t.currency,amount===null?'':sign*amount/100,
+  return [t.date,types[t.type],t.name,db.entities[transactionCategory(db,t)]?.name||'',sign*t.amount/100,t.currency,amount===null?'':sign*amount/100,
    t.rate??'',t.rateDate??'',t.estimated?'כן':'לא',t.refundOf?'כן':'לא','בפועל',t.date.slice(0,7),t.place||''];
  });
  const planned=list(db,'planned').map(p=>[
@@ -674,7 +717,7 @@ export function smartReport(db,date=today()){
  const add=(map,k,n)=>map.set(k,(map.get(k)||0)+n);
  for(const t of all){
   if(!t.date.startsWith(month))continue;
-  if(t.type==='expenses'&&ils(t)!==null)add(spent,t.category||db.entities[t.refundOf]?.category,(t.refundOf?-1:1)*ils(t));
+  if(t.type==='expenses'&&ils(t)!==null)add(spent,transactionCategory(db,t),(t.refundOf?-1:1)*ils(t));
   if(t.date>date&&transactionAccount(db,t)==='bank'){
    bank-=balanceMovement(t);add(movements,t.date,balanceMovement(t));
   }
