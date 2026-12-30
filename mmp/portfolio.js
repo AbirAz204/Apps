@@ -1,21 +1,25 @@
-import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.10';
-import {templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric} from './portfolio-insights.js?v=1.28.10';
-import {ratingMethod} from './portfolio-rating.js?v=1.28.10';
-import {portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup} from './portfolio-risk.js?v=1.28.10';
-import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.10';
-import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.10';
+import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.11';
+import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.11';
+import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.11';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const number=(n,digits=2)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:digits}).format(n);
-const riskPct=n=>!Number.isFinite(n)?'—':`<bdi>${number(n,2)}%</bdi>`;
-const pct=n=>!Number.isFinite(n)?'—':`<bdi>${number(n,4)}%</bdi>`;
+import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.11';
+
+// Analysis data is requested only when a portfolio action needs it.
+let templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric,ratingMethod,portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup;
+let analyticsPromise,analyticsReady=false;
+function loadAnalytics(){
+ if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.11'),import('./portfolio-rating.js?v=1.28.11'),import('./portfolio-risk.js?v=1.28.11')]).then(([insights,rating,risk])=>{
+  ({templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric}=insights);
+  ({ratingMethod}=rating);({portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup}=risk);analyticsReady=true;
+ }).catch(error=>{analyticsPromise=null;throw error;});
+ return analyticsPromise;
+}
+
 const domicileLabel=value=>({'אירלנד':'אירית','ארה״ב':'אמריקאית'}[value]||value);
 const annualFundCost=f=>Number.isFinite(f.fee)?f.fee+(Number.isFinite(f.extraFee)?f.extraFee:0):null;
 const feeSourceURL=f=>f.feeSource||f.source;
 const feeSourceLabel=f=>f.feeStatus==='reference'?'זינוק פיננסי':'מקור רשמי';
 const referenceCostNote='דמי ניהול בקרנות ישראליות לפי זינוק. שכר נאמן ועלויות נוספות שלא פורטו במקור אינם כלולים.';
-const returnPct=n=>!Number.isFinite(n)?'—':`<bdi>${number(n,2)}%</bdi>`;
-const reviewDate=value=>value?String(value).split('-').reverse().join('.'):'טרם אומת';
 const info=(key,label)=>`<button type="button" class="help-button" data-portfolio-help="${key}" aria-label="הסבר על ${label}" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v4M10 6.5h.01"/></svg></button>`;
 const help={
  returns:['תשואה שנתית משוערת','ברירת המחדל מבוססת על תשואה היסטורית שנתית מצטברת ממוצעת (CAGR), עד 15 שנה. לכל החזקה מוצגים המקור והתקופה הזמינה. קרן חדשה עשויה להשתמש במדד או במכשיר מייצג; חלק מהתקופות קצרות מ־15 שנה. הנתונים הומרו לשקלים כשהדבר אפשרי; מקור וקירוב חריג מפורטים ליד הערך. זו אינה תחזית לשנה הבאה. 0% מוחרג מהממוצע: מחלקים את סכום משקל כפול תשואה בסך המשקלים שאינם אפס. זהו ממוצע של הנכסים שנכללו, ולא תשואה של כל ההון. אפשר לערוך בין ‎-100% ל־1000%.'],
@@ -91,10 +95,16 @@ export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSa
   root.dataset.portfolioView=tab;root.classList.toggle('is-library',tab==='library');
   all('[data-portfolio-tab]').forEach(button=>{const selected=button.dataset.portfolioTab===tab;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;});
   find('#portfolioView').setAttribute('aria-labelledby',`portfolio-${tab}-tab`);
-  if(tab==='library')renderLibrary();else if(tab==='examples')renderExamples();else if(tab==='compare')renderComparison();else renderBuilder();renderSummary();
+  if(!analyticsReady&&tab!=='library'){
+   find('#portfolioView').innerHTML='<p role="status">טוען נתוני ניתוח…</p>';find('#portfolioSummary').innerHTML='';
+   loadAnalytics().then(()=>{if(root.isConnected)renderView();}).catch(()=>{if(root.isConnected)find('#portfolioView').innerHTML='<p role="alert">לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.</p><button type="button" data-retry-analytics>רענון</button>';});return;
+  }
+  if(tab==='library')renderLibrary();else if(tab==='examples')renderExamples();else if(tab==='compare')renderComparison();else renderBuilder();
+  if(analyticsReady)renderSummary();else find('#portfolioSummary').innerHTML='<p>נתוני הניתוח ייטענו לפי הצורך.</p>';
+
  }
  function renderLibrary(){
-  find('#portfolioView').innerHTML=`<div class="portfolio-library-head"><div class="portfolio-library-title"><h2>${libraryTarget==='comparison'?'מוסיפים לתיק ההשוואה':'ספריית קרנות'}</h2><p>${funds.length} קרנות ומוצרים</p></div>${libraryOrigin==='compare'?'<button type="button" class="text-button" data-back-comparison>חזרה להשוואה</button>':info('catalog','נתוני הספרייה')}</div>
+  find('#portfolioView').innerHTML=`<div class="portfolio-library-head"><div class="portfolio-library-title"><h2>${libraryTarget==='comparison'?'מוסיפים לתיק ההשוואה':'ספריית קרנות'}</h2><p>${funds.length} קרנות ומוצרים · תמונת קטלוג: <bdi>${reviewDate(catalogVersion)}</bdi></p><p>הנתונים אינם בזמן אמת; תאריך המקור מפורט לכל קרן.</p></div>${libraryOrigin==='compare'?'<button type="button" class="text-button" data-back-comparison>חזרה להשוואה</button>':info('catalog','נתוני הספרייה')}</div>
   <div class="portfolio-search-row"><div class="portfolio-view-switch" role="group" aria-label="תצוגת הספרייה"><button type="button" data-library-view="list">רשימה</button><button type="button" data-library-view="cards">כרטיסים</button></div><label class="portfolio-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="sr-only">חיפוש קרנות</span><input type="search" id="portfolioSearch" placeholder="שם, סימול או מדד…" autocomplete="off" value="${esc(query)}"></label><button type="button" class="portfolio-filter-trigger" aria-label="סינון ומיון" data-open-library-filters aria-haspopup="dialog" aria-controls="portfolioDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7Z"/></svg><span>סינון ומיון</span><b data-filter-count hidden></b></button></div>
 
   <div class="sr-only" id="portfolioSearchStatus" role="status"></div><div class="portfolio-library-tools"><div id="portfolioSelectionBar" role="group" aria-label="קרנות שנבחרו להשוואה"></div></div><div id="portfolioFundGrid"></div>`;
@@ -502,6 +512,11 @@ export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSa
  root.addEventListener('click',event=>{
   const piece=event.target.closest('[data-pie-index]');if(piece){const panel=piece.closest('[data-pie-panel]'),same=panel.dataset.piePinned==='true'&&panel.dataset.piePinnedIndex===piece.dataset.pieIndex;panel.dataset.piePinned=String(!same);panel.dataset.piePinnedIndex=same?'':piece.dataset.pieIndex;activatePie(panel,same?null:piece.dataset.pieIndex);return;}
   const button=event.target.closest('button');if(!button||button.disabled)return;
+  if(button.hasAttribute('data-retry-analytics')){location.reload();return;}
+  if(!analyticsReady){
+   button.disabled=true;
+   loadAnalytics().then(()=>{if(!root.isConnected)return;if(button.hasAttribute('data-retry-analytics'))renderView();else{button.disabled=false;renderSummary();if(button.isConnected)button.click();}}).catch(()=>{if(root.isConnected){button.disabled=false;notify('לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.');}});return;
+  }
   if(button.dataset.loadTemplate){const template=templates.find(t=>t.id===button.dataset.loadTemplate);previousState=JSON.parse(JSON.stringify(state));state=percentagePortfolio(portfolioFromTemplate(template));update();setTab('builder',{focus:true});notify('התמהיל נטען. אפשר לערוך את הקרנות והמשקלים.');return;}
   if(button.hasAttribute('data-undo-template')){state=previousState;previousState=null;update();renderBuilder();return;}
   if(button.dataset.templateCompare){const template=templates.find(t=>t.id===button.dataset.templateCompare);useComparison(percentagePortfolio(portfolioFromTemplate(template)));return;}

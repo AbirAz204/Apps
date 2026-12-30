@@ -1,4 +1,4 @@
-import {exposureSnapshots} from './portfolio-exposures.js?v=1.28.10';
+import {exposureSnapshots} from './portfolio-exposures.js?h=86b0e7a41242dd03';
 
 // MMP. policy, not an external rating or an investment suitability score.
 export const ratingVersion='MMP. 1';
