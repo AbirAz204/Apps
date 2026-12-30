@@ -98,7 +98,7 @@
     var base='https://api.github.com/repos/'+owner+'/'+repo;
     var chain=Promise.resolve(),timer,poll,stopped=false,running=false,connected=false,device,meta;
     var downloadingPhotos=false;
-    var status={phase:'local',lastSync:null},listeners=[];
+    var status={phase:'local',lastSync:null,photosPending:0},listeners=[];
     function emit(phase){status.phase=phase;listeners.forEach(function(fn){fn(Object.assign({},status));});}
     function queue(fn){var p=chain.then(function(){
       if(root.navigator && root.navigator.locks)return root.navigator.locks.request('homestock-github:'+namespace,fn);
@@ -156,15 +156,16 @@
     async function downloadImages(doc,token){
       var hashes={};rows(doc,'items').concat(rows(doc,'shopping'),rows(doc,'barcodes')).forEach(function(item){if(item.imageHash)hashes[item.imageHash]=true;});
       var pending=Object.keys(hashes);
-      var changed=false;
+      var changed=false,missing=0;
       async function download(){
         for(var hash=pending.shift();hash&&!stopped;hash=pending.shift()){
-          if(!/^[a-f0-9]{64}$/.test(hash)||await db.getImage(hash))continue;
+          if(!/^[a-f0-9]{64}$/.test(hash)){if(options.backgroundPhotos)missing++;continue;}
+          if(await db.getImage(hash))continue;
           var image;
           try{image=await api(contentPath('images/'+hash+'.json'),token,'GET',null,true);}
-          catch(e){if(e.status===404||options.backgroundPhotos)continue;throw e;}
+          catch(e){if(e.status===404||options.backgroundPhotos){missing++;continue;}throw e;}
           if(image.hash!==hash||!/^data:image\/(webp|jpeg|png);base64,/.test(image.full)||!/^data:image\/(webp|jpeg|png);base64,/.test(image.thumb)){
-            if(options.backgroundPhotos)continue;
+            if(options.backgroundPhotos){missing++;continue;}
             throw new Error('invalid-data');
           }
           if(stopped)return;
@@ -173,6 +174,7 @@
         }
       }
       await Promise.all(Array.from({length:options.backgroundPhotos?4:1},download));
+      if(options.backgroundPhotos){status.photosPending=missing;emit(status.phase);}
       return changed;
     }
     function downloadPhotosInBackground(doc,token){
@@ -180,7 +182,7 @@
       downloadingPhotos=true;
       downloadImages(doc,token).then(function(changed){
         if(changed&&!stopped&&options.onRemote)return options.onRemote();
-      }).catch(function(){}).finally(function(){downloadingPhotos=false;});
+      }).catch(function(){status.photosPending=Math.max(1,status.photosPending);emit(status.phase);}).finally(function(){downloadingPhotos=false;});
     }
     async function sync(){
       if(stopped||running)return;
@@ -236,11 +238,20 @@
       device=await store.get('device');if(!device){device=crypto.randomUUID();await store.set('device',device);}
       await queue(async function(){await readMeta();await captureNow();connected=!!await store.get(credentialKey);status.lastSync=await store.get('lastSync:'+repo+':'+namespace)||null;});
       db.onMutation(mutation);
-      if(options.auto!==false){poll=setInterval(function(){if(!root.document||root.document.visibilityState!=='hidden')queue(sync);},20000);root.addEventListener('online',wake);root.addEventListener('focus',wake);if(root.document)root.document.addEventListener('visibilitychange',wake);wake();}
+      if(options.auto!==false){poll=setInterval(function(){if(!root.document||root.document.visibilityState!=='hidden')queue(sync);},60000);root.addEventListener('online',wake);root.addEventListener('focus',wake);if(root.document)root.document.addEventListener('visibilitychange',wake);wake();}
       return apiObject;
     }
     function wake(){if(!root.document||root.document.visibilityState!=='hidden')queue(sync);}
     var apiObject={
+      exportState:function(){return queue(async function(){await readMeta();await captureNow();return {doc:clone(meta.doc),observed:clone(meta.observed)};});},
+      checkPush:function(subscription){return queue(async function(){
+        var credential=await store.get(credentialKey);if(!credential)throw new Error('not-connected');
+        var file;try{file=await api(contentPath('push/'+device+'.json'),credential.token);}catch(error){if(error.status===404)return false;throw error;}
+        if(!file.content||file.encoding!=='base64')throw new Error('invalid-data');
+        var bytes=Uint8Array.from(atob(file.content.replace(/\s/g,'')),function(c){return c.charCodeAt(0);});
+        var value=JSON.parse(new TextDecoder().decode(bytes));
+        return equal(value.subscription,subscription);
+      });},
       registerPush:function(subscription){return queue(async function(){
         var credential=await store.get(credentialKey);if(!credential)throw new Error('not-connected');
         var path='push/'+device+'.json',existing;

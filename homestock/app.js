@@ -4092,7 +4092,8 @@
       storage:'אין מספיק מקום לשמירה במכשיר', 'invalid-data':'לא ניתן לקרוא את הנתונים המשותפים',
       size:'מאגר הנתונים גדול מדי · הנתונים המקומיים נשמרו',conflict:'מכשיר נוסף עדכן נתונים · מנסה שוב אוטומטית',
       missing:'לא ניתן לגשת למאגר הנתונים · בדקו הרשאות'};
-    return labels[state.phase] || labels.local;
+    var text=labels[state.phase] || labels.local;
+    return state.photosPending?text+' · '+state.photosPending+' תמונות ממתינות להורדה':text;
   }
   function consolidatedHousehold(){
     return (window.HOMESTOCK_CONFIG||{}).SYNC_GENERATION==='consolidated-v1'
@@ -4106,7 +4107,13 @@
       getProfile:function(){return {displayName:window.CurrentUser.displayName(),avatar:window.CurrentUser.avatar()};},
       setProfile:function(value){window.Auth.updateProfile({displayName:value.displayName,avatar:value.avatar});},
       onRemote:function(){return load().then(function(){recomputeShortfall();if(!document.querySelector('.overlay,.profile-inline'))renderCurrentView();});}});
-    githubSync.subscribe(function(){document.querySelectorAll('[data-save-status]').forEach(function(node){node.textContent=githubStatusText();});});
+    var lastConnectionProblem='';
+    githubSync.subscribe(function(state){
+      document.querySelectorAll('[data-save-status]').forEach(function(node){node.textContent=githubStatusText();});
+      var problem=['auth','access','missing'].indexOf(state.phase)>=0?state.phase:'';
+      if(problem&&problem!==lastConnectionProblem&&document.querySelector('#main-content'))showToast(githubStatusText(),openGitHubConnection,'חידוש החיבור');
+      lastConnectionProblem=problem;
+    });
     return githubSync.start().catch(function(){githubSyncError=true;});
   }
   function openGitHubConnection() {
@@ -4266,6 +4273,18 @@
     profile.appendChild(h('div',{class:'settings-profile-line'},avatarEl('lg'),
       h('strong',{dir:'auto',text:cu?cu.displayName():''})));
     content.appendChild(profile);
+    var syncProblem=h('section',{class:'settings-section settings-sync-problem',hidden:true},h('h2',{text:'חיבור הסנכרון'}),
+      h('div',{class:'settings-action-row'},h('button',{type:'button',class:'btn settings-action',text:'חידוש החיבור',onclick:openGitHubConnection}),h('span',{class:'settings-help','data-sync-detail':'',text:''})));
+    content.appendChild(syncProblem);
+    function refreshSyncProblem(){var st=githubSync?githubSync.status():{phase:'local'};var needs=['auth','access','missing','local'].indexOf(st.phase)>=0;syncProblem.hidden=!needs;syncProblem.querySelector('[data-sync-detail]').textContent=githubStatusText();}
+    refreshSyncProblem();
+    var photoStatus=h('span',{class:'settings-help',role:'status'});
+    var photoSection=h('section',{class:'settings-section',hidden:true},h('h2',{text:'תמונות'}),
+      h('div',{class:'settings-action-row'},h('button',{type:'button',class:'btn settings-action',text:'ניסיון נוסף',onclick:function(){if(githubSync)githubSync.sync();}}),photoStatus));
+    content.appendChild(photoSection);
+    function refreshPhotoStatus(){var count=githubSync&&githubSync.status().photosPending||0;photoSection.hidden=!count;photoStatus.textContent=count?'ממתינות להורדה '+count+' תמונות. הסנכרון ינסה שוב אוטומטית.':'';}
+    refreshPhotoStatus();
+    if(githubSync){var unsubscribeSettings=githubSync.subscribe(function(){if(!syncProblem.isConnected){unsubscribeSettings();return;}refreshSyncProblem();refreshPhotoStatus();});}
     var notificationsOn=false,notificationCheckFailed=false;
     var notificationStatus=h('span',{class:'settings-help',role:'status',text:'בודק את מצב ההתראות…'});
     var notificationToggle=h('button',{type:'button',class:'btn settings-action',text:'בודק…',disabled:true,onclick:async function(){
@@ -4278,9 +4297,14 @@
         notificationCheckFailed=false;
         var reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(new URL('./',location.href).href);
         var subscription=reg&&reg.pushManager&&await reg.pushManager.getSubscription();
-        notificationsOn=!!subscription&&(!consolidatedHousehold()||subscriptionBelongsToHousehold(subscription))&&window.Notification&&Notification.permission==='granted';
-        notificationStatus.textContent=notificationsOn?'ההתראות פעילות במכשיר הזה.':(window.Notification&&Notification.permission==='denied'?'ההתראות חסומות בהגדרות הדפדפן.':'קבלת התראות על מוצרים שתוקפם מסתיים.');
-        notificationToggle.textContent=notificationsOn?'ביטול התראות':'הפעלת התראות';
+        var localOn=!!subscription&&(!consolidatedHousehold()||subscriptionBelongsToHousehold(subscription))&&window.Notification&&Notification.permission==='granted';
+        notificationsOn=!!localOn;
+        if(localOn){
+          if(!githubSync||!githubSync.status().connected){notificationStatus.textContent='הרשאה קיימת; יש לחדש את חיבור הסנכרון.';}
+          else try{var registered=await githubSync.checkPush(subscription.toJSON());notificationStatus.textContent=registered?'ההתראות רשומות למכשיר הזה.':'יש להשלים את רישום ההתראות.';if(!registered)notificationsOn=false;}
+          catch(e){notificationStatus.textContent='לא ניתן לאמת את רישום ההתראות כרגע.';notificationCheckFailed=true;}
+        }else notificationStatus.textContent=window.Notification&&Notification.permission==='denied'?'ההתראות חסומות בהגדרות הדפדפן.':'קבלת התראות על מוצרים שתוקפם מסתיים.';
+        notificationToggle.textContent=notificationCheckFailed?'בדיקה מחדש':notificationsOn?'ביטול התראות':'הפעלת התראות';
         notificationToggle.setAttribute('aria-pressed',String(!!notificationsOn));notificationToggle.disabled=false;
       }catch(error){notificationCheckFailed=true;notificationStatus.textContent='לא ניתן לבדוק את מצב ההתראות כרגע.';notificationToggle.textContent='בדיקה מחדש';notificationToggle.disabled=false;}
     }
@@ -4312,6 +4336,28 @@
       h('h2',{text:'ייצוא לקובץ'}),h('div',{class:'settings-action-list'},
         h('div',{class:'settings-action-row'},excel,h('span',{class:'settings-help',text:'קובץ CSV הנפתח באקסל.'})),
         h('div',{class:'settings-action-row'},pdf,h('span',{class:'settings-help',text:'בחרו שמירה כ־PDF בחלון ההדפסה.'})))));
+    var backupButton=h('button',{type:'button',class:'btn settings-action',text:'הורדת גיבוי מלא',onclick:async function(){
+      backupButton.disabled=true;
+      try{
+        var backup=await window.HomeStockBackup.create(window.PantryDB,githubSync,consolidatedHousehold());
+        var url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
+        var link=h('a',{href:url,download:'HomeStock-backup-'+ym()+'.json'});document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+        showToast('הגיבוי נוצר. שמרו אותו במקום פרטי.');
+      }catch(error){showToast(error.message==='missing-images'?'חסרות תמונות במכשיר. המתינו להשלמת הסנכרון לפני יצירת גיבוי.':'לא ניתן ליצור גיבוי מלא כרגע.');}
+      finally{backupButton.disabled=false;}
+    }});
+    var backupPreview=h('p',{class:'settings-help',role:'status'});
+    var backupFile=h('input',{type:'file',accept:'.json,application/json',class:'backup-file','aria-label':'בחירת קובץ גיבוי לבדיקה'});
+    backupFile.addEventListener('change',async function(){
+      try{var file=backupFile.files&&backupFile.files[0];if(!file)return;if(file.size>100*1024*1024)throw new Error('size');
+        var summary=window.HomeStockBackup.inspect(JSON.parse(await file.text()),consolidatedHousehold());
+        backupPreview.textContent='הקובץ תקין לבדיקה: '+summary.items+' מוצרים, '+summary.shopping+' פריטי קניות, '+summary.images+' תמונות'+(summary.missingImages?' · חסרות '+summary.missingImages+' תמונות.':'.')+' טרם בוצע שחזור.';
+      }catch(error){backupPreview.textContent=error.message==='household'?'קובץ הגיבוי אינו שייך למשק הבית הזה.':'לא ניתן לקרוא את קובץ הגיבוי.';}
+      backupFile.value='';
+    });
+    content.appendChild(h('section',{class:'settings-section settings-backup-section','aria-label':'גיבוי מלא'},h('h2',{text:'גיבוי מלא'}),
+      h('div',{class:'settings-action-list'},h('div',{class:'settings-action-row'},backupButton,h('span',{class:'settings-help',text:'מכיל נתונים ותמונות. הקובץ פרטי ואינו מוצפן; שחזור ישיר עדיין אינו זמין.'})),
+        h('label',{class:'settings-action-row'},h('span',{text:'בדיקת קובץ גיבוי'}),backupFile),backupPreview)));
     content.appendChild(h('section',{class:'settings-section settings-inventory-section','aria-label':'ניהול המלאי'},h('h2',{text:'מלאי'}),
       h('button',{type:'button',class:'btn settings-delete-link',onclick:openClearInventory},uiIcon('trash'),h('span',{text:'מחיקת המלאי'}))));
     content.appendChild(h('p',{class:'settings-version',id:'version',text:'v.'+String(window.APP_VERSION||'').replace(/^v/,'')}));

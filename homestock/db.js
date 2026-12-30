@@ -406,13 +406,13 @@
       );
     }
     return tx('readonly', IMG_STORE).then(function (store) {
-      return new Promise(function (resolve) {
+      return new Promise(function (resolve, reject) {
         var req = store.getAll();
         req.onsuccess = function () {
           resolve(req.result || []);
         };
         req.onerror = function () {
-          resolve([]);
+          reject(req.error || new Error('image-read'));
         };
       });
     });
