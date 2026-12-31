@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.41';
-import * as M from './model.js?v=1.17.41';
-import {xlsx} from './xlsx.js?v=1.17.41';
-import * as V from './vault.js?v=1.17.41';
-import * as S from './sync.js?v=1.17.41';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.41';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.41';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.41';
-import {startUpdates} from './updates.js?v=1.17.41';
-import * as P from './push.js?v=1.17.41';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.42';
+import * as M from './model.js?v=1.17.42';
+import {xlsx} from './xlsx.js?v=1.17.42';
+import * as V from './vault.js?v=1.17.42';
+import * as S from './sync.js?v=1.17.42';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.42';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.42';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.42';
+import {startUpdates} from './updates.js?v=1.17.42';
+import * as P from './push.js?v=1.17.42';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -189,7 +189,7 @@ modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();reve
 modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissSheet()});
 function dismissSheet(){
  const form=modal.querySelector('form[data-initial]');
- if(!form||form.dataset.initial===draftState(form)){close();return}
+ if(!form||!hasDraftChanges(form)){close();return}
  const prompt=document.createElement('dialog');
  prompt.className='leave-form';
  prompt.setAttribute('aria-labelledby','leave-title');
@@ -200,6 +200,20 @@ function dismissSheet(){
  prompt.oncancel=e=>e.stopPropagation();
  prompt.onclose=()=>prompt.remove();
  prompt.showModal();
+}
+function entryDetails(fields){
+ return {name:fields.name.value,place:fields.place.value,account:fields.account?.value,
+  category:fields.category?.value,matchPlan:fields.matchPlan?.value};
+}
+function hasDraftChanges(form){
+ const state=quickDrafts.get(form);
+ if(!state)return form.dataset.initial!==draftState(form);
+ const {draft,type}=state,fields=form.elements;
+ if(fields.amount.value||fields.currency.value!=='ILS'||fields.date.value!==fields.date.defaultValue)return true;
+ return ['income','expenses','savings'].some(kind=>{
+  const item=kind===type?entryDetails(fields):draft[kind];
+  return item&&(item.name||item.place||item.category||item.account==='tenbis'||item.matchPlan);
+ });
 }
 function draftState(form){
  return JSON.stringify([...new FormData(form)]);
@@ -278,15 +292,42 @@ function heading(title,action=''){return `<div class="page-head"><h2>${title}</h
 function empty(title,text,action=''){return `<div class="empty">${icon('chart')}<h3>${title}</h3><p>${text}</p>${action}</div>`}
 function action(name,label,extra='',cls=''){return `<button class="${cls}" data-action="${name}" ${extra}>${label}</button>`}
 // Chrome's visible viewport can shrink independently of the layout viewport.
+let fieldFrame;
+function revealFocusedField(){
+ cancelAnimationFrame(fieldFrame);
+ fieldFrame=requestAnimationFrame(()=>{
+  const field=document.activeElement;
+  if(!modal.open||!modal.contains(field)||!field.matches('input,select,textarea'))return;
+  const body=field.closest('.dialog-body');
+  if(!body)return;
+  const scroller=body.scrollHeight>body.clientHeight?body:modal;
+  const bounds=scroller.getBoundingClientRect(),box=field.getBoundingClientRect();
+  const stickyHeight=selector=>{
+   const el=modal.querySelector(selector);
+   return el&&getComputedStyle(el).position==='sticky'?el.offsetHeight:0;
+  };
+  const top=bounds.top+stickyHeight(scroller===modal?'header':'.entry-editor .tabs')+6;
+  const bottom=bounds.bottom-stickyHeight('.entry-editor .edit-actions')-6;
+  if(box.bottom>bottom)scroller.scrollTop+=box.bottom-bottom;
+  else if(box.top<top)scroller.scrollTop+=box.top-top;
+ });
+}
 function fitAppViewport(){
  const viewport=window.visualViewport;
- const visibleHeight=viewport&&viewport.scale===1?viewport.height:window.innerHeight;
- document.documentElement.style.setProperty('--app-height',`${Math.floor(visibleHeight)}px`);
+ const visible=viewport&&viewport.scale===1;
+ const height=Math.floor(visible?viewport.height:window.innerHeight);
+ const html=document.documentElement;
+ html.style.setProperty('--app-height',height+'px');
+ html.style.setProperty('--viewport-top',(visible?viewport.offsetTop:0)+'px');
+ html.classList.toggle('short-viewport',height<320);
+ if(modal.open)revealFocusedField();
 }
 fitAppViewport();
+modal.addEventListener('focusin',revealFocusedField);
 window.addEventListener('resize',fitAppViewport);
 window.addEventListener('pageshow',fitAppViewport);
 window.visualViewport?.addEventListener('resize',fitAppViewport);
+window.visualViewport?.addEventListener('scroll',fitAppViewport);
 
 function ringSlice(start,share,tone){
  const attrs=`class="${tone}" data-slice="${tone}"`;
@@ -744,7 +785,7 @@ function entryShortcuts(form,getType){
    seen.add(key);
    const button=document.createElement('button');
    button.type='button';
-   button.textContent=t.place+' · '+t.name+' · '+money(t.amount,t.currency);
+   button.innerHTML=[cardText(t.place),cardText(t.name),cardMoney(t.amount,t.currency)].join(' · ');
    button.onclick=()=>{
     if(!fields.name.value.trim())fields.name.value=t.name;
     fields.place.value=t.place;
@@ -905,11 +946,11 @@ function reviewConfirmation(p){
   close();await changed('אושר ונרשם');
  });
 }
-function suggestPlan(form,type,old=null){
+function suggestPlan(form,type,old=null,initialSelection=''){
  const fields=form.elements;
  const panel=document.createElement('div');
  panel.className='entry-match';
- let selection=old?.planned&&!db.entities[old.planned]?.deleted?'budget:'+old.planned:'';
+ let selection=old?.planned&&!db.entities[old.planned]?.deleted?'budget:'+old.planned:initialSelection;
  let cachedMonth,source,monthItems,duplicateAmounts,previewPlan,previewBase;
  panel.setAttribute('aria-live','polite');
  form.querySelector('.edit-actions').before(panel);
@@ -996,7 +1037,7 @@ bindAccount(entryForm,()=>type,Boolean(old||draft[type]?.account));
 if(type==='expenses')bindPlaceCategory(entryForm,()=>type,Boolean(old||draft[type]?.category));
 if(!old){
  entryShortcuts(entryForm,()=>type);
- suggestPlan(entryForm,type);
+ suggestPlan(entryForm,type,null,draft[type]?.matchPlan);
 }else if(type==='expenses'&&!old.refundOf&&!canUndo)suggestPlan(entryForm,type,old);
 bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
@@ -1524,7 +1565,7 @@ if(a==='change-add-type'){
  if(state&&state.type!==type){
   const fields=form.elements,{draft}=state;
   draft.common={amount:fields.amount.value,currency:fields.currency.value,date:fields.date.value};
-  draft[state.type]={name:fields.name.value,place:fields.place.value,account:fields.account?.value,category:fields.category?.value};
+  draft[state.type]=entryDetails(fields);
   await transactionForm(null,type,draft);
  }
 }
