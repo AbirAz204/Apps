@@ -113,7 +113,7 @@
       }
       if(!meta)meta={doc:empty(),observed:{items:[],shopping:[],monthly:{}}};
     }
-    async function snapshot(){var data=await Promise.all([db.getAll(),db.getAllShopping(),db.getAllBarcodes()]);return {items:data[0],shopping:data[1],barcodes:data[2],profile:options.getProfile?[Object.assign({id:"household"},options.getProfile())]:[],monthly:db.getMonthlyLog()};}
+    async function snapshot(){var data=await Promise.all([db.getAll(),db.getAllShopping(),db.getAllBarcodes()]);return {items:data[0],shopping:data[1],barcodes:data[2],profile:options.getProfile?[Object.assign({id:"household"},options.getProfile())]:[],monthly:db.getMonthlyLogStrict?db.getMonthlyLogStrict():db.getMonthlyLog()};}
     async function captureNow(){capture(meta,await snapshot(),device);await store.set(key,meta);}
     async function api(path,token,method,body,raw){
       var control=new AbortController(),timeout=setTimeout(function(){control.abort();},25000);
@@ -227,6 +227,7 @@
         }
         throw new Error('conflict');
       }catch(e){
+        if(e.message==='invalid-storage')e=new Error('storage');
         status.retryAt=e.message==='auth'?Infinity:Date.now()+Math.max(e.message==='access'?300000:30000,(e.retryAfter||0)*1000);
         emit(['auth','access','public','storage','invalid-data','size','conflict','missing'].indexOf(e.message)>=0?e.message:'offline');
       }finally{running=false;}

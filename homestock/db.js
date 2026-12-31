@@ -140,17 +140,27 @@
   }
 
   // ---- localStorage fallback ----
+  function readLocalJson(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key) || fallback); }
+    catch (error) { throw new Error('invalid-storage'); }
+  }
   function lsRead() {
-    try {
-      return JSON.parse(localStorage.getItem(LS_KEY) || '[]');
-    } catch (e) {
-      return [];
-    }
+    var rows=readLocalJson(LS_KEY, '[]');
+    if(!Array.isArray(rows))throw new Error('invalid-storage');
+    return rows;
   }
   function lsWrite(arr) {
-    try {
-      localStorage.setItem(LS_KEY, JSON.stringify(arr));
-    } catch (e) {}
+    localStorage.setItem(LS_KEY, JSON.stringify(arr));
+  }
+
+  // Resolve and notify synchronization only after the transaction commits.
+  function committedWrite(storeName, method, value, table, opType, record, result) {
+    return openDB().then(function(db){return new Promise(function(resolve,reject){
+      var transaction=db.transaction(storeName,'readwrite');
+      transaction.objectStore(storeName)[method](value);
+      transaction.oncomplete=function(){notifyMutation(table,opType,record);resolve(result);};
+      transaction.onerror=transaction.onabort=function(){reject(transaction.error || new Error('storage'));};
+    });});
   }
 
   function newId() {
@@ -160,11 +170,9 @@
   function getAll() {
     if (!scoped()) return scopeError();
     if (!useIDB) {
-      return Promise.resolve(
-        lsRead().sort(function (a, b) {
-          return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-        })
-      );
+      return Promise.resolve().then(function(){return lsRead().sort(function (a, b) {
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      });});
     }
     return tx('readonly').then(function (store) {
       return new Promise(function (resolve, reject) {
@@ -188,7 +196,7 @@
   // Indexed lookup for queued quantity updates; no inventory-wide scan.
   function getItem(id) {
     if(!scoped())return scopeError();
-    if(!useIDB)return Promise.resolve(lsRead().find(function(item){return item.id===id;})||null);
+    if(!useIDB)return Promise.resolve().then(function(){return lsRead().find(function(item){return item.id===id;})||null;});
     return tx('readonly').then(function(store){return new Promise(function(resolve,reject){
       var req=store.get(id);req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};
     });});
@@ -262,18 +270,7 @@
       notifyMutation('inventoryItems', 'upsert', item);
       return Promise.resolve(item);
     }
-    return tx('readwrite').then(function (store) {
-      return new Promise(function (resolve, reject) {
-        var req = store.put(item);
-        req.onsuccess = function () {
-          notifyMutation('inventoryItems', 'upsert', item);
-          resolve(item);
-        };
-        req.onerror = function () {
-          reject(req.error);
-        };
-      });
-    });
+    return committedWrite(STORE,'put',item,'inventoryItems','upsert',item,item);
   }
 
   function remove(id){return getItem(id).then(function(item){return rememberBarcodePhoto(item);}).then(function(){return removeItemRecord(id);});}
@@ -288,39 +285,25 @@
       notifyMutation('inventoryItems', 'delete', { id: id });
       return Promise.resolve();
     }
-    return tx('readwrite').then(function (store) {
-      return new Promise(function (resolve, reject) {
-        var req = store.delete(id);
-        req.onsuccess = function () {
-          notifyMutation('inventoryItems', 'delete', { id: id });
-          resolve();
-        };
-        req.onerror = function () {
-          reject(req.error);
-        };
-      });
-    });
+    return committedWrite(STORE,'delete',id,'inventoryItems','delete',{id:id});
   }
 
   // ---- Barcode -> product mapping / OFF lookup cache (per user) ----
   function bcLsRead() {
-    try {
-      return JSON.parse(localStorage.getItem(BC_LS_KEY) || '{}') || {};
-    } catch (e) {
-      return {};
-    }
+    var map=readLocalJson(BC_LS_KEY, '{}');
+    if(map===null)map={}; // Legacy versions treated explicit null as empty.
+    if(!map || typeof map!=='object' || Array.isArray(map))throw new Error('invalid-storage');
+    return map;
   }
   function bcLsWrite(map) {
-    try {
-      localStorage.setItem(BC_LS_KEY, JSON.stringify(map || {}));
-    } catch (e) {}
+    localStorage.setItem(BC_LS_KEY, JSON.stringify(map || {}));
   }
 
   function barcodeMetadata(rec){var value=Object.assign({},rec);delete value.image;return value;}
   // Shared catalog exports metadata only. Photos remain in the local cache.
   function getAllBarcodes(){
     if(!scoped())return scopeError();
-    if(!useIDB){var map=bcLsRead();return Promise.resolve(Object.keys(map).map(function(key){return barcodeMetadata(map[key]);}));}
+    if(!useIDB)return Promise.resolve().then(function(){var map=bcLsRead();return Object.keys(map).map(function(key){return barcodeMetadata(map[key]);});});
     return tx('readonly',BC_STORE).then(function(store){return new Promise(function(resolve,reject){
       var req=store.getAll();req.onsuccess=function(){resolve((req.result||[]).map(barcodeMetadata));};req.onerror=function(){reject(req.error);};
     });});
@@ -331,7 +314,7 @@
     if (!code) return Promise.resolve(null);
     code = String(code);
     if (!useIDB) {
-      return Promise.resolve(bcLsRead()[code] || null);
+      return Promise.resolve().then(function(){return bcLsRead()[code] || null;});
     }
     return tx('readonly', BC_STORE).then(function (store) {
       return new Promise(function (resolve) {
@@ -359,22 +342,24 @@
       next.updatedAt=new Date().toISOString();return next;
     }
     if (!useIDB) {
-      var map=bcLsRead(),next=prepare(map[code]);
-      if(!next)return Promise.resolve(map[code]);
-      map[code]=next;bcLsWrite(map);notifyMutation('barcodeMappings','upsert',next);return Promise.resolve(next);
+      return Promise.resolve().then(function(){
+        var map=bcLsRead(),next=prepare(map[code]);
+        if(!next)return map[code];
+        map[code]=next;bcLsWrite(map);notifyMutation('barcodeMappings','upsert',next);return next;
+      });
     }
     // Read the authoritative photo and conditionally write in one transaction.
-    return tx('readwrite', BC_STORE).then(function (store) {
-      return new Promise(function (resolve) {
-        var read=store.get(code);
-        read.onerror=function(){resolve(null);};
+    return openDB().then(function (db) {
+      return new Promise(function (resolve,reject) {
+        var transaction=db.transaction(BC_STORE,'readwrite'),store=transaction.objectStore(BC_STORE);
+        var result=null,changed=false,read=store.get(code);
         read.onsuccess=function(){
           var next=prepare(read.result);
-          if(!next){resolve(read.result);return;}
-          var write=store.put(next);
-          write.onsuccess=function(){notifyMutation('barcodeMappings','upsert',next);resolve(next);};
-          write.onerror=function(){resolve(null);};
+          if(!next){result=read.result;return;}
+          result=next;changed=true;store.put(next);
         };
+        transaction.oncomplete=function(){if(changed)notifyMutation('barcodeMappings','upsert',result);resolve(result);};
+        transaction.onerror=transaction.onabort=function(){reject(transaction.error || new Error('storage'));};
       });
     });
   }
@@ -491,18 +476,20 @@
   //   { id, name, nameEn, nameHe, quantity, unit, categoryId, note,
   //     purchased(bool), createdAt, updatedAt }
   function shopLsRead() {
-    try { return JSON.parse(localStorage.getItem(SHOP_LS_KEY) || '[]') || []; }
-    catch (e) { return []; }
+    var rows=readLocalJson(SHOP_LS_KEY, '[]');
+    if(rows===null)rows=[]; // Preserve the legacy empty value.
+    if(!Array.isArray(rows))throw new Error('invalid-storage');
+    return rows;
   }
   function shopLsWrite(arr) {
-    try { localStorage.setItem(SHOP_LS_KEY, JSON.stringify(arr || [])); } catch (e) {}
+    localStorage.setItem(SHOP_LS_KEY, JSON.stringify(arr || []));
   }
   function getAllShopping() {
     if (!scoped()) return scopeError();
     if (!useIDB) {
-      return Promise.resolve(shopLsRead().slice().sort(function (a, b) {
+      return Promise.resolve().then(function(){return shopLsRead().slice().sort(function (a, b) {
         return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
-      }));
+      });});
     }
     return tx('readonly', SHOP_STORE).then(function (store) {
       return new Promise(function (resolve, reject) {
@@ -525,55 +512,40 @@
     if (!rec.createdAt) rec.createdAt = new Date().toISOString();
     rec.updatedAt = new Date().toISOString();
     if (!useIDB) {
-      var arr = shopLsRead();
-      var idx = arr.findIndex(function (x) { return x.id === rec.id; });
-      if (idx >= 0) arr[idx] = rec; else arr.push(rec);
-      shopLsWrite(arr);
-      notifyMutation('shoppingItems', 'upsert', rec);
-      return Promise.resolve(rec);
-    }
-    return tx('readwrite', SHOP_STORE).then(function (store) {
-      return new Promise(function (resolve, reject) {
-        var req = store.put(rec);
-        req.onsuccess = function () {
-          notifyMutation('shoppingItems', 'upsert', rec);
-          resolve(rec);
-        };
-        req.onerror = function () { reject(req.error); };
+      return Promise.resolve().then(function(){
+        var arr = shopLsRead();
+        var idx = arr.findIndex(function (x) { return x.id === rec.id; });
+        if (idx >= 0) arr[idx] = rec; else arr.push(rec);
+        shopLsWrite(arr);notifyMutation('shoppingItems', 'upsert', rec);return rec;
       });
-    });
+    }
+    return committedWrite(SHOP_STORE,'put',rec,'shoppingItems','upsert',rec,rec);
   }
   function removeShopping(id) {
     if (!scoped()) return scopeError();
     if (!id) return Promise.resolve();
     if (!useIDB) {
-      shopLsWrite(shopLsRead().filter(function (x) { return x.id !== id; }));
+      try { shopLsWrite(shopLsRead().filter(function (x) { return x.id !== id; })); } catch(error) { return Promise.reject(error); }
       notifyMutation('shoppingItems', 'delete', { id: id });
       return Promise.resolve();
     }
-    return tx('readwrite', SHOP_STORE).then(function (store) {
-      return new Promise(function (resolve, reject) {
-        var req = store.delete(id);
-        req.onsuccess = function () {
-          notifyMutation('shoppingItems', 'delete', { id: id });
-          resolve();
-        };
-        req.onerror = function () { reject(req.error); };
-      });
-    });
+    return committedWrite(SHOP_STORE,'delete',id,'shoppingItems','delete',{id:id});
   }
 
   // ---- Monthly restock log (on-device, keyed by YYYY-MM, per user) ----
   //   { "2026-08": { restocked: n, consumed: n, shortfall: [ {name,missing,have,target} ] } }
+  function getMonthlyLogStrict() {
+    var value=readLocalJson(MONTHLY_KEY, '{}');
+    if(value===null)value={}; // Preserve the legacy empty value.
+    if(!value || typeof value!=='object' || Array.isArray(value))throw new Error('invalid-storage');
+    return value;
+  }
   function getMonthlyLog() {
-    try {
-      return JSON.parse(localStorage.getItem(MONTHLY_KEY) || '{}') || {};
-    } catch (e) {
-      return {};
-    }
+    try { return getMonthlyLogStrict(); } catch (e) { return {}; }
   }
   function setMonthlyLog(obj) {
     try {
+      getMonthlyLogStrict(); // Never replace unreadable existing data.
       localStorage.setItem(MONTHLY_KEY, JSON.stringify(obj || {}));
       notifyMutation('monthlyLog', 'upsert', obj || {});
       return true;
@@ -585,6 +557,7 @@
   // transaction: a local edit made during a fetch always survives import.
   function applySyncSnapshot(expected, desired) {
     if (!scoped()) return scopeError();
+    try { getMonthlyLogStrict(); } catch(error) { return Promise.reject(error); }
     var observed = JSON.parse(JSON.stringify(expected));
     var changed = false;
     function same(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -603,7 +576,7 @@
       observed[table]=Object.keys(result).map(function(id){return result[id];});
     }
     function monthly() {
-      var current=getMonthlyLog();
+      var current=getMonthlyLogStrict();
       if(same(current,expected.monthly) && !same(current,desired.monthly)) {
         // Synchronous write: no other mutation can interleave with this check.
         localStorage.setItem(MONTHLY_KEY,JSON.stringify(desired.monthly));
@@ -787,6 +760,7 @@
     putImage: putImage,
     deleteImage: deleteImage,
     getMonthlyLog: getMonthlyLog,
+    getMonthlyLogStrict: getMonthlyLogStrict,
     setMonthlyLog: setMonthlyLog,
     deleteUserData: deleteUserData,
     migrateLegacyInto: migrateLegacyInto,
