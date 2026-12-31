@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.36';
-export const VERSION='1.17.36';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.37';
+export const VERSION='1.17.37';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -21,7 +21,8 @@ export function readView(db,render){
    if(x.type==='expenses'){
     const source=x.refundOf?db.entities[x.refundOf]:x;
     if(!source?.planned)continue;
-    const key=month+'|'+source.planned;
+    const key=expenseKey(db,x,source);
+    if(!key)continue;
     if(!x.refundOf){
      linked.add(key);
      if(x.budgetLink)allocations.add(key);
@@ -410,11 +411,37 @@ function expenseCommitment(db,p){
   return expenseProgress(db,p,true).remaining;
  return planAwaitsConfirmation(db,p)?p.amount:0;
 }
+// Refunds affect the month of receipt. Across months only the same
+// recurring series and payment account can carry the credit.
+function seriesKey(month,template,account){return 'series|'+month+'|'+account+'|'+template}
+function expenseKey(db,t,source){
+ if(!source?.planned||source.deleted)return null;
+ const month=t.date.slice(0,7);
+ if(!t.refundOf||source.date.slice(0,7)===month)return month+'|'+source.planned;
+ const plan=db.entities[source.planned];
+ if(!plan?.template||plan.deleted||plan.status==='skipped'||accountOf(plan)!==accountOf(source))return null;
+ return seriesKey(month,plan.template,accountOf(source));
+}
+function creditKey(p){
+ return p.template&&p.status!=='skipped'&&!p.deleted?seriesKey(p.month,p.template,accountOf(p)):null;
+}
+function countsForBudget(db,t,p){
+ const key=expenseKey(db,t,t.refundOf?db.entities[t.refundOf]:t);
+ return key!==null&&(key===p.month+'|'+p.id||p.budget&&key===creditKey(p));
+}
 // Explicit links take priority; an unlinked purchase matches only one place plan.
 export function purchasePlan(db,t,autoMatch=true){
  if(t.planned===null)return null;
  if(t.type!=='expenses')return null;
- if(t.refundOf){const original=db.entities[t.refundOf];if(!original||original.planned===null)return null;t={...original,date:t.date,planned:original.date?.slice(0,7)===t.date?.slice(0,7)?original.planned:undefined,refundOf:null};}
+ if(t.refundOf){
+  const original=db.entities[t.refundOf];
+  if(!original||original.deleted||original.planned===null)return null;
+  if(original.date.slice(0,7)!==t.date.slice(0,7)){
+   const key=expenseKey(db,t,original);
+   return key?list(db,'planned').find(p=>p.type==='expenses'&&creditKey(p)===key)||null:null;
+  }
+  t=original;
+ }
  const plans=list(db,'planned').filter(p=>p.type==='expenses'&&p.month===t.date?.slice(0,7));
  const linked=plans.find(p=>p.id===t.planned);if(linked||!autoMatch)return linked||null;
  const name=normalizeName(t.place||t.name||'');
@@ -435,26 +462,31 @@ export function expenseProgress(db,p,explicit=false){
  const view=views.get(db);
  if(explicit&&view){
   const key=p.month+'|'+p.id;
-  return {...progressTotals(p,view.progress.get(key)||emptyProgress()),allocated:view.allocations.has(key)};
+  const values={...view.progress.get(key)||emptyProgress()};
+  const credit=p.budget&&view.progress.get(creditKey(p));
+  if(credit){values.spent+=credit.spent;values.pending+=credit.pending}
+  return {...progressTotals(p,values),allocated:view.allocations.has(key)};
  }
  const values=emptyProgress();
  for(const t of transactions(db,p.month)){
   if(t.type!=='expenses')continue;
-  const source=t.refundOf?db.entities[t.refundOf]:t;
-  if(explicit?source?.planned!==p.id:purchasePlan(db,t)?.id!==p.id)continue;
+  if(explicit?!countsForBudget(db,t,p):purchasePlan(db,t)?.id!==p.id)continue;
   addExpense(values,t);
  }
  return {...progressTotals(p,values),...(explicit?{allocated:hasAllocation(db,p)}:{})};
 }
 // Preview one replacement, including any same-month refunds that move with it.
 // Do not materialize a new transaction or change a plan while the form is open.
-export function previewAllocation(db,p,draft){
+export function allocationBase(db,p,id){
  const values=emptyProgress();
  for(const t of transactions(db,p.month)){
-  if(t.type!=='expenses'||t.id===draft.id)continue;
-  const source=t.refundOf?db.entities[t.refundOf]:t;
-  if(source?.planned===p.id||(draft.id&&t.refundOf===draft.id))addExpense(values,t);
+  if(t.type!=='expenses'||t.id===id)continue;
+  if((id&&t.refundOf===id)||countsForBudget(db,t,p))addExpense(values,t);
  }
+ return values;
+}
+export function previewAllocation(db,p,draft,base=allocationBase(db,p,draft.id)){
+ const values={...base};
  addExpense(values,draft);
  return progressTotals(p,values);
 }

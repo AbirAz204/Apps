@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.36';
-import * as M from './model.js?v=1.17.36';
-import {xlsx} from './xlsx.js?v=1.17.36';
-import * as V from './vault.js?v=1.17.36';
-import * as S from './sync.js?v=1.17.36';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.36';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.36';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.36';
-import {startUpdates} from './updates.js?v=1.17.36';
-import * as P from './push.js?v=1.17.36';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.37';
+import * as M from './model.js?v=1.17.37';
+import {xlsx} from './xlsx.js?v=1.17.37';
+import * as V from './vault.js?v=1.17.37';
+import * as S from './sync.js?v=1.17.37';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.37';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.37';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.37';
+import {startUpdates} from './updates.js?v=1.17.37';
+import * as P from './push.js?v=1.17.37';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -566,7 +566,7 @@ function overview(t,planned){
 
 function budgetText(progress){
  const {spent,over,remaining,pending}=progress;
- return 'נוצלו '+money(spent)+' · '+(over?'חריגה של '+money(over):'נותרו '+money(remaining))+(pending?' · ממתין לשער':'');
+ return (spent<0?'זיכוי נטו '+money(-spent):'נוצלו '+money(spent))+' · '+(over?'חריגה של '+money(over):'נותרו '+money(remaining))+(pending?' · ממתין לשער':'');
 }
 function planFields(p,showProgress){
  const target=p.month??p.start,period=M.planPeriod(db,p);
@@ -589,7 +589,7 @@ function planFields(p,showProgress){
   if(r.pending||p.budget||r.allocated){
    const percent=p.amount?Math.max(0,Math.min(100,100*r.spent/p.amount)):0;
    fields+=`<span class="budget-progress ${r.over?'negative':''}"><span class="track" aria-hidden="true"><i style="width:${percent}%"></i></span>`+
-    cardLine('נוצלו '+cardMoney(r.spent),(r.over?'חריגה של ':'נותרו ')+cardMoney(r.over||r.remaining))+(r.pending?'ממתין לשער':'')+'</span>';
+    cardLine(r.spent<0?'זיכוי נטו '+cardMoney(-r.spent):'נוצלו '+cardMoney(r.spent),(r.over?'חריגה של ':'נותרו ')+cardMoney(r.over||r.remaining))+(r.pending?'ממתין לשער':'')+'</span>';
   }
  }
  return fields;
@@ -907,7 +907,7 @@ function suggestPlan(form,type,old=null){
  const panel=document.createElement('div');
  panel.className='entry-match';
  let selection=old?.planned&&!db.entities[old.planned]?.deleted?'budget:'+old.planned:'';
- let cachedMonth,source,monthItems,duplicateAmounts;
+ let cachedMonth,source,monthItems,duplicateAmounts,previewPlan,previewBase;
  panel.setAttribute('aria-live','polite');
  form.querySelector('.edit-actions').before(panel);
  function refresh(){
@@ -957,7 +957,11 @@ function suggestPlan(form,type,old=null){
    const hint=panel.querySelector('small');
    if(p){
     const pendingRate=fields.currency.value==='USD';
-    const progress=amount&&!pendingRate?M.previewAllocation(source,p,{id:old?.id,amount,currency:'ILS'}):null;
+    if(p!==previewPlan){
+     previewPlan=p;
+     previewBase=M.allocationBase(source,p,old?.id);
+    }
+    const progress=amount&&!pendingRate?M.previewAllocation(source,p,{id:old?.id,amount,currency:'ILS'},previewBase):null;
     hint.textContent=(progress?'אחרי השמירה · ':'כעת · ')+budgetText(progress||M.expenseProgress(source,p,true));
     hint.classList.toggle('negative',Boolean(progress?.over));
     if(pendingRate)hint.textContent+=' · הסכום בדולר יחושב לפי השער בשמירה';
