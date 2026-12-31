@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.39';
-export const VERSION='1.17.39';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.40';
+export const VERSION='1.17.40';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -140,12 +140,24 @@ export function setExpenseBudget(db,month,amount,scope='month'){
  put(db,{...m,expenseBudget:amount,expenseBudgetOverride:!future});
 }
 export function ensureMonth(db,month){
- let m=list(db,'month').find(x=>x.month===month);
- if(!m)m=put(db,{id:'month:'+month,kind:'month',month,budgets:list(db,'category').map(c=>({category:c.id,amount:c.budget||0})),expenseBudget:monthlyExpenseBudget(db,month),expenseBudgetOverride:false});
- else if(month<monthNow())return m;
- const index=new Map();
- for(const p of Object.values(db.entities))if(p.kind==='planned'&&p.month===month&&p.template&&!index.has(p.template))index.set(p.template,p);
- for(const t of list(db,'template'))materialize(db,t,month,index);
+ const direct=db.entities['month:'+month],past=month<monthNow();
+ if(past&&direct?.kind==='month'&&!direct.deleted&&direct.month===month)return direct;
+ // Legacy months may have nonstandard IDs. Keep deleted occurrences in
+ // the index so opening a month cannot recreate a removed item.
+ const records=Object.values(db.entities),templates=[],index=new Map();
+ let m;
+ for(const x of records){
+  if(x.kind==='month'&&!x.deleted&&x.month===month)m??=x;
+  if(x.kind==='template'&&!x.deleted)templates.push(x);
+  if(x.kind==='planned'&&x.month===month&&x.template&&!index.has(x.template))index.set(x.template,x);
+ }
+ if(m&&past)return m;
+ if(!m){
+  const budgets=records.filter(c=>c.kind==='category'&&!c.deleted&&!c.archived).map(c=>({category:c.id,amount:c.budget||0}));
+  const expenseBudget=expenseRuleAt(db,month)??budgets.reduce((sum,b)=>sum+b.amount,0);
+  m=put(db,{id:'month:'+month,kind:'month',month,budgets,expenseBudget,expenseBudgetOverride:false});
+ }
+ for(const t of templates)materialize(db,t,month,index);
  return m;
 }
 export function resetMonth(db,month,mode='data'){
@@ -548,7 +560,43 @@ export function addPurchase(db,id,values){
  validateAccount(db,transaction);
  return put(db,transaction);
 }
-export function totals(db,month){let income=0,expenses=0,savings=0,pending=0,estimated=0;for(const t of transactions(db,month)){const n=ils(t);if(n===null){pending++;continue}if(t.estimated)estimated++;if(t.type==='income')income+=n;if(t.type==='expenses')expenses+=t.refundOf?-n:n;if(t.type==='savings')savings+=n}const plans=list(db,'planned').filter(x=>x.month===month),m=list(db,'month').find(x=>x.month===month);let commitments=plans.filter(x=>x.status!=='skipped'&&x.type!=='income').reduce((s,x)=>s+(x.type==='expenses'?expenseCommitment(db,x):x.status==='pending'?x.amount:0),0);return {income,expenses,savings,pending,estimated,remain:income-expenses-savings,available:income-expenses-savings-commitments,commitments,plannedIncome:plans.filter(x=>x.status!=='skipped'&&x.type==='income').reduce((s,x)=>s+x.amount,0),plannedSavings:plans.filter(x=>x.status!=='skipped'&&x.type==='savings').reduce((s,x)=>s+x.amount,0),plannedExpenses:monthlyExpenseBudget(db,month),expenseRemaining:monthlyExpenseBudget(db,month)-expenses,plannedSpecificExpenses:plans.filter(p=>p.type==='expenses'&&p.status!=='skipped').reduce((sum,p)=>sum+p.amount,0)}}
+function actualTotals(db,month){
+ let income=0,expenses=0,savings=0,pending=0,estimated=0;
+ for(const t of transactions(db,month)){
+  const amount=ils(t);
+  if(amount===null){pending++;continue}
+  if(t.estimated)estimated++;
+  if(t.type==='income')income+=amount;
+  if(t.type==='expenses')expenses+=t.refundOf?-amount:amount;
+  if(t.type==='savings')savings+=amount;
+ }
+ return {income,expenses,savings,pending,estimated,remain:income-expenses-savings};
+}
+export function monthlyHistory(db,month,current){
+ const months=new Set(list(db,'month').map(m=>m.month).filter(m=>m<=month));
+ return [...months].sort().slice(-6).map(m=>{
+  const {income,expenses,savings}=m===month&&current?current:actualTotals(db,m);
+  return {month:m,income,expenses,savings};
+ });
+}
+export function totals(db,month){
+ const actual=actualTotals(db,month),plannedExpenses=monthlyExpenseBudget(db,month);
+ let commitments=0,plannedIncome=0,plannedSavings=0,plannedSpecificExpenses=0;
+ for(const p of list(db,'planned')){
+  if(p.month!==month||p.status==='skipped')continue;
+  if(p.type==='income')plannedIncome+=p.amount;
+  if(p.type==='savings'){
+   plannedSavings+=p.amount;
+   if(p.status==='pending')commitments+=p.amount;
+  }
+  if(p.type==='expenses'){
+   plannedSpecificExpenses+=p.amount;
+   commitments+=expenseCommitment(db,p);
+  }
+ }
+ return {...actual,available:actual.remain-commitments,commitments,plannedIncome,plannedSavings,
+  plannedExpenses,expenseRemaining:plannedExpenses-actual.expenses,plannedSpecificExpenses};
+}
 function balanceMovement(t){
  const amount=ils(t)??0;
  return t.type==='income'||t.refundOf?amount:-amount;
@@ -559,10 +607,23 @@ export function setAccountBalance(db,account,date,balance){
  const recorded=transactions(db,month).filter(t=>t.date===date&&transactionAccount(db,t)===account).reduce((sum,t)=>sum+balanceMovement(t),0);
  return put(db,{id:'account-balance:'+account+':'+month,kind:'account-balance',account,date,balance,recorded});
 }
-function carriedBalance(db,account,month){
- const anchor=list(db,'account-balance').filter(x=>x.account===account&&x.date.slice(0,7)<=month).sort((a,b)=>b.date.localeCompare(a.date))[0];
- return list(db,'transaction').filter(t=>(!anchor||t.date>=anchor.date)&&t.date.slice(0,7)<=month&&transactionAccount(db,t)===account)
-  .reduce((sum,t)=>sum+balanceMovement(t),anchor?anchor.balance-anchor.recorded:0);
+function carriedBalances(db,month){
+ const anchors={bank:null,tenbis:null},balances={bank:0,tenbis:0};
+ for(const anchor of list(db,'account-balance')){
+  const {account,date}=anchor;
+  if(!Object.hasOwn(anchors,account)||date.slice(0,7)>month)continue;
+  if(!anchors[account]||date>anchors[account].date){
+   anchors[account]=anchor;
+   balances[account]=anchor.balance-anchor.recorded;
+  }
+ }
+ const end=month+'-31';
+ for(const t of list(db,'transaction')){
+  if(t.date>end)continue;
+  const account=transactionAccount(db,t),anchor=anchors[account];
+  if(!anchor||t.date>=anchor.date)balances[account]+=balanceMovement(t);
+ }
+ return balances;
 }
 export function monthlyBalances(db,month){
  const bank={income:0,expenses:0,savings:0,commitments:0,plannedIncome:0,plannedExpenses:0,plannedSavings:0};
@@ -581,8 +642,9 @@ export function monthlyBalances(db,month){
   if(p.type==='expenses'){bucket.plannedExpenses+=p.amount;bucket.commitments+=expenseCommitment(db,p)}
   if(p.type==='savings'){bucket.plannedSavings+=p.amount;if(p.status==='pending')bucket.commitments+=p.amount}
  }
+ const remaining=carriedBalances(db,month);
  for(const [account,bucket] of Object.entries(accounts)){
-  bucket.remaining=carriedBalance(db,account,month);
+  bucket.remaining=remaining[account];
   bucket.available=bucket.remaining-bucket.commitments;
   bucket.monthlyRemaining=bucket.income-bucket.expenses-bucket.savings;
   bucket.plannedMonthlyRemaining=bucket.plannedIncome-bucket.plannedExpenses-bucket.plannedSavings;

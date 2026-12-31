@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.39';
-import * as M from './model.js?v=1.17.39';
-import {xlsx} from './xlsx.js?v=1.17.39';
-import * as V from './vault.js?v=1.17.39';
-import * as S from './sync.js?v=1.17.39';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.39';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.39';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.39';
-import {startUpdates} from './updates.js?v=1.17.39';
-import * as P from './push.js?v=1.17.39';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.40';
+import * as M from './model.js?v=1.17.40';
+import {xlsx} from './xlsx.js?v=1.17.40';
+import * as V from './vault.js?v=1.17.40';
+import * as S from './sync.js?v=1.17.40';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.40';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.40';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.40';
+import {startUpdates} from './updates.js?v=1.17.40';
+import * as P from './push.js?v=1.17.40';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -526,11 +526,10 @@ function transactionRow(t,searching=false){
  }
  return `<button class="row record transaction money-card" data-action="transaction" data-id="${esc(t.id)}">${fields}</button>`;
 }
-function history(){
- const months=M.list(db,'month').map(x=>x.month).sort().slice(-6);
- if(months.length<2)return '';
+function history(current){
+ const data=M.monthlyHistory(db,month,current);
+ if(data.length<2)return '';
  const series={income:'var(--income-fill)',expenses:'var(--expenses-fill)',savings:'var(--savings-fill)'};
- const data=months.map(month=>({month,...M.totals(db,month)}));
  const positive=amount=>Math.max(0,amount);
  const max=Math.max(1,...data.map(t=>Math.max(t.income,positive(t.expenses)+positive(t.savings))));
  const bar=(t,type)=>`<i data-series="${type}" ${t[type]<=0?'hidden':''} title="${labels[type]} ${money(t[type])}" style="height:${positive(t[type])/max*100}%;background:${series[type]}"></i>`;
@@ -562,7 +561,7 @@ function overview(t,planned){
  const pending=currentMonth?M.pendingPlansForDate(db,homeDate):[];
  const overdue=currentMonth?M.overduePlans(db,homeDate):[];
  const balances=M.monthlyBalances(db,month);
- return `<section>${monthlyPie(t)}${overviewTables(t,planned,balances)}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history()}`}
+ return `<section>${monthlyPie(t)}${overviewTables(t,planned,balances)}${t.pending||t.estimated?`<div class="note warning">${t.pending?`${t.pending} תנועות בדולר ממתינות לשער ואינן כלולות בסכומים. `:''}${t.estimated?`${t.estimated} תנועות מחושבות בשער משוער. נעדכן בחיבור לרשת.`:''}</div>`:''}</section>${currentMonth?`<div class="section-head section-divider"><h3>מתוכנן להיום</h3></div>${pending.length?pending.map(p=>plannedRow(p,{showType:true})).join(''):'<p class="note">אין פריטים שממתינים לאישור להיום.</p>'}`:''}${overdueSection(overdue.filter(p=>p.month===month),'overdue-title','באיחור')}${overdueSection(overdue.filter(p=>p.month<month),'past-overdue-title','באיחור מחודשים קודמים',true)}${history(t)}`}
 
 function budgetText(progress){
  const {spent,over,remaining,pending}=progress;
