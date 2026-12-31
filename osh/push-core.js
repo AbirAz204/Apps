@@ -204,7 +204,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.35';
+const VERSION='1.17.36';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -563,6 +563,35 @@ function planAwaitsConfirmation(db,p){
  if(p.type!=='expenses')return true;
  if(views.has(db))return !views.get(db).linked.has(p.month+'|'+p.id);
  return !transactions(db,p.month).some(t=>t.type==='expenses'&&!t.refundOf&&t.planned===p.id);
+}
+// Preview only series not already active in the displayed period. Never
+// materialize future months just to render a card.
+function upcomingPlans(db,cutoff){
+ const later=[],byTemplate=new Map();
+ const visible=p=>!p.deleted&&p.status==='pending'&&(p.budget||planAwaitsConfirmation(db,p));
+ for(const p of Object.values(db.entities)){
+  if(p.kind!=='planned'||p.month<=cutoff)continue;
+  if(!p.template){if(visible(p))later.push(p);continue}
+  if(!byTemplate.has(p.template))byTemplate.set(p.template,new Map());
+  byTemplate.get(p.template).set(p.month,p);
+ }
+ for(const template of list(db,'template')){
+  if(templateAt(template,cutoff))continue;
+  const records=byTemplate.get(template.id);
+  let target=nextRecurringMonth(template,cutoff);
+  while(target){
+   const p=records?.get(target);
+   if(!p||p.recurrenceStopped){
+    later.push({...templateAt(template,target),month:target,status:'pending'});
+    break;
+   }
+   if(visible(p)){later.push(p);break}
+   if(target>='9999-12')break;
+   const next=nextMonth(target);
+   target=templateAt(template,next)?next:nextRecurringMonth(template,target);
+  }
+ }
+ return later;
 }
 function pendingPlansForDate(db,date){
  const month=date.slice(0,7);
@@ -986,7 +1015,7 @@ function integrityIssues(db,month){
  return [...issues];
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,upcomingPlans,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();
