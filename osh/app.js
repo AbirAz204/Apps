@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.37';
-import * as M from './model.js?v=1.17.37';
-import {xlsx} from './xlsx.js?v=1.17.37';
-import * as V from './vault.js?v=1.17.37';
-import * as S from './sync.js?v=1.17.37';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.37';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.37';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.37';
-import {startUpdates} from './updates.js?v=1.17.37';
-import * as P from './push.js?v=1.17.37';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.38';
+import * as M from './model.js?v=1.17.38';
+import {xlsx} from './xlsx.js?v=1.17.38';
+import * as V from './vault.js?v=1.17.38';
+import * as S from './sync.js?v=1.17.38';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.38';
+import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.38';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.38';
+import {startUpdates} from './updates.js?v=1.17.38';
+import * as P from './push.js?v=1.17.38';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -997,7 +997,14 @@ if(!old){
 }else if(type==='expenses'&&!old.refundOf&&!canUndo)suggestPlan(entryForm,type,old);
 bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
-if(currency==='USD')Object.assign(transaction,await S.rateFor(db,date));else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
+if(currency==='USD'){
+ if(old?.currency!=='USD'||old.date!==date||!old.rate||old.estimated){
+  const epoch=uiEpoch,rate=await S.rateFor(db,date);
+  if(epoch!==uiEpoch||!entryForm.isConnected)return;
+  if(old&&db.entities[old.id]?.rev!==old.rev)throw Error('התנועה השתנתה. יש לפתוח אותה מחדש');
+  Object.assign(transaction,rate);
+ }
+}else{delete transaction.rate;delete transaction.rateDate;delete transaction.estimated}
 const match=f.get('matchPlan');
 if(match?.startsWith('budget:')||old&&match===''){
  M.ensureMonth(db,date.slice(0,7));
@@ -1006,7 +1013,17 @@ if(match?.startsWith('budget:')||old&&match===''){
 else M.recordEntry(db,transaction,match);
 if(type==='expenses'&&place&&!findPlace(places,place))M.put(db,{kind:'place',name:place,category});
 M.ensureMonth(db,date.slice(0,7));month=date.slice(0,7);close();await changed('התנועה נשמרה')})}
-function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: <span class="num">${money(remaining,t.currency||'ILS')}</span>.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">שמירה</button></form>`);bindForm(async f=>{const r=M.refund(db,id,parseAmountInput(f.get('amount')),f.get('date'));if(r.currency==='USD')M.put(db,{...r,...await S.rateFor(db,r.date)});M.ensureMonth(db,r.date.slice(0,7));month=r.date.slice(0,7);close();await changed('ההחזר נרשם')})}
+function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,t);if(!remaining)throw Error('אין יתרה להחזר');sheet('החזר · '+t.name,`<form><p class="note">ההחזר יפחית הוצאות בחודש שבו התקבל. נותר להחזר: <span class="num">${money(remaining,t.currency||'ILS')}</span>.</p><label>סכום ההחזר${numberInput('amount',remaining/100)}</label><label>תאריך קבלת ההחזר<input type="date" name="date" value="${M.today()}" required></label><button class="primary wide">שמירה</button></form>`);const form=modal.querySelector('form');
+ bindForm(async f=>{
+  const amount=parseAmountInput(f.get('amount')),date=f.get('date'),epoch=uiEpoch;
+  const rate=t.currency==='USD'?await S.rateFor(db,date):null;
+  if(epoch!==uiEpoch||!form.isConnected)return;
+  if(db.entities[id]?.rev!==t.rev)throw Error('התנועה השתנתה. יש לפתוח אותה מחדש');
+  const r=M.refund(db,id,amount,date);
+  if(rate)M.put(db,{...r,...rate});
+  month=date.slice(0,7);M.ensureMonth(db,month);close();await changed('ההחזר נרשם');
+ });
+}
 function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async()=>{try{await fn();close()}catch(e){err(e)}}}
 function syncStatus(){
   if(!db?.connection)return {tone:'',label:'לא מחובר'};
@@ -1399,7 +1416,35 @@ async function unlockBiometric(button){
 }
 async function lock({forget=true}={}){uiEpoch++;baseline=null;toast('');clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
-async function refreshRates(){if(!db||!key)return;const epoch=uiEpoch;for(const t of M.list(db,'transaction').filter(t=>t.currency==='USD'&&(!t.rate||t.estimated))){const rate=await S.rateFor(db,t.date);if(epoch!==uiEpoch||!db)return;if(db.entities[t.id]?.rev!==t.rev)continue;if(rate.rate&&(!t.rate||rate.rate!==t.rate||rate.estimated!==t.estimated)){M.put(db,{...t,...rate});await save();render()}}}
+let refreshingEpoch=null;
+async function refreshRates(){
+ if(!db||!key||refreshingEpoch===uiEpoch)return;
+ const epoch=refreshingEpoch=uiEpoch;
+ try{
+  const groups=new Map();
+  for(const t of M.list(db,'transaction')){
+   if(t.currency!=='USD'||(t.rate&&!t.estimated))continue;
+   if(!groups.has(t.date))groups.set(t.date,[]);
+   groups.get(t.date).push(t);
+  }
+  for(const [date,items] of groups){
+   const rate=await S.rateFor(db,date);
+   if(epoch!==uiEpoch||!db)return;
+   if(!rate.rate)continue;
+   let updated=false;
+   for(const t of items){
+    if(db.entities[t.id]?.rev!==t.rev)continue;
+    if(rate.rate===t.rate&&rate.rateDate===t.rateDate&&rate.estimated===t.estimated)continue;
+    M.put(db,{...t,...rate});updated=true;
+   }
+   if(updated){
+    await save();
+    if(epoch!==uiEpoch||!db)return;
+    render();
+   }
+  }
+ }finally{if(refreshingEpoch===epoch)refreshingEpoch=null}
+}
 function monthPicker(origin){
  const year=Number(month.slice(0,4)),current=M.monthNow();
  const firstYear=Math.min(1900,year),lastYear=Math.max(2200,year);

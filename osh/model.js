@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.37';
-export const VERSION='1.17.37';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.38';
+export const VERSION='1.17.38';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -342,7 +342,18 @@ export function deletePlan(db,month,id,scope='month'){
  if(scope==='future'&&t&&!t.deleted)changeSchedule(db,t,nextMonth(month),t,false);
 }
 export function updateTemplate(db,t,current=monthNow()){const saved=put(db,{...t,kind:'template',start:t.start||nextMonth(current)});for(const m of list(db,'month').filter(x=>x.month>current)){let p=list(db,'planned').find(x=>x.month===m.month&&x.template===saved.id);if(p&&p.status==='pending')put(db,{...p,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null});else if(!p&&!t.deleted&&m.month>=saved.start)put(db,{id:'planned:'+m.month+':'+saved.id,kind:'planned',month:m.month,type:t.type,name:t.name,category:t.category||'',place:t.place||'',amount:t.amount,day:t.day??null,template:saved.id,status:'pending'});}return saved}
-export function ils(t){if(t.currency==='USD')return t.rate?Math.round(t.amount*t.rate):null;return t.amount}
+export function ils(t){
+ if(t.currency!=='USD')return t.amount;
+ if(!Number.isFinite(t.rate)||t.rate<=0)return null;
+ const product=t.amount*t.rate;
+ // Near half an agora, binary multiplication can round a decimal tie down.
+ if(Math.abs(product%1-0.5)>Number.EPSILON*product||!Number.isSafeInteger(t.amount))return Math.round(product);
+ const [digits,exp='0']=String(t.rate).split('e');
+ const places=(digits.split('.')[1]?.length||0)-Number(exp);
+ if(places<=0)return Math.round(product);
+ const scale=10n**BigInt(places);
+ return Number((BigInt(t.amount)*BigInt(digits.replace('.',''))+scale/2n)/scale);
+}
 export function transactions(db,month){const view=views.get(db);if(view)return (view.byMonth.get(month)||[]).slice();return list(db,'transaction').filter(x=>x.date.slice(0,7)===month)}
 export function spendingGroups(db,month){
  const amounts={living:0,leisure:0};
