@@ -1,6 +1,6 @@
 const CACHE_PREFIX='monpeak:'+new URL(self.registration.scope).pathname+':v';
-const CACHE=CACHE_PREFIX+'1.28.13';
-const ASSETS=['./backup.js?v=1.28.13','./input-updates.js?v=1.28.13','./','./index.html','./app.js?v=1.28.13','./finance.js?v=1.28.13','./portfolio.js?v=1.28.13','./portfolio-format.js?v=1.28.13','./fund-catalog.js?v=1.28.13','./portfolio-model.js?v=1.28.13','./portfolio-insights.js?v=1.28.13','./portfolio-scoring.js?v=1.28.13','./portfolio-rating.js?v=1.28.13','./portfolio-risk.js?v=1.28.13','./help-content.js?v=1.28.13','./style.css?v=1.28.13','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./fonts/Rubik.ttf'];
+const CACHE=CACHE_PREFIX+'1.28.14';
+const ASSETS=['./backup.js?v=1.28.14','./input-updates.js?v=1.28.14','./','./index.html','./app.js?v=1.28.14','./finance.js?v=1.28.14','./portfolio.js?v=1.28.14','./portfolio-format.js?v=1.28.14','./fund-catalog.js?v=1.28.14','./portfolio-model.js?v=1.28.14','./portfolio-insights.js?v=1.28.14','./portfolio-scoring.js?v=1.28.14','./portfolio-rating.js?v=1.28.14','./portfolio-risk.js?v=1.28.14','./help-content.js?v=1.28.14','./style.css?v=1.28.14','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./fonts/Rubik.ttf'];
 // Content-addressed snapshots can be reused across releases only when their hashes match.
 const SNAPSHOTS=['./portfolio-exposures.js?h=86b0e7a41242dd03','./portfolio-risk-data.js?h=9cba5d54284cf81f'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{

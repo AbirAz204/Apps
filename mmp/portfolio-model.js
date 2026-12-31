@@ -1,6 +1,6 @@
 export function parsePortfolioNumber(value){
  const raw=String(value??'').replace(/[,\s\u200e\u200f\u202a-\u202e\u2066-\u2069₪]/g,'');
- return /^\d+(?:\.\d*)?$/.test(raw)&&Number.isFinite(Number(raw))?Number(raw):NaN;
+ return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)&&Number.isFinite(Number(raw))?Number(raw):NaN;
 }
 export function normalizePortfolio(raw={}){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))raw={};

@@ -1,14 +1,14 @@
-import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.13';
-import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.13';
-import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.13';
+import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.14';
+import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.14';
+import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.14';
 
-import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.13';
+import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.14';
 
 // Analysis data is requested only when a portfolio action needs it.
 let templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric,ratingMethod,portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup;
 let analyticsPromise,analyticsReady=false;
 function loadAnalytics(){
- if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.13'),import('./portfolio-rating.js?v=1.28.13'),import('./portfolio-risk.js?v=1.28.13')]).then(([insights,rating,risk])=>{
+ if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.14'),import('./portfolio-rating.js?v=1.28.14'),import('./portfolio-risk.js?v=1.28.14')]).then(([insights,rating,risk])=>{
   ({templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric}=insights);
   ({ratingMethod}=rating);({portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup}=risk);analyticsReady=true;
  }).catch(error=>{analyticsPromise=null;throw error;});
