@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.42';
-import * as M from './model.js?v=1.17.42';
-import {xlsx} from './xlsx.js?v=1.17.42';
-import * as V from './vault.js?v=1.17.42';
-import * as S from './sync.js?v=1.17.42';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.42';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.42';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.42';
-import {startUpdates} from './updates.js?v=1.17.42';
-import * as P from './push.js?v=1.17.42';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.43';
+import * as M from './model.js?v=1.17.43';
+import {xlsx} from './xlsx.js?v=1.17.43';
+import * as V from './vault.js?v=1.17.43';
+import * as S from './sync.js?v=1.17.43';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.43';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.43';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.43';
+import {startUpdates} from './updates.js?v=1.17.43';
+import * as P from './push.js?v=1.17.43';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -24,7 +24,59 @@ function rememberScroll(main=root.querySelector('#main')){
 }
 const labels={overview:'בית',plan:'תכנון',income:'הכנסות',expenses:'הוצאות',savings:'חסכונות'};
 const pageStateKey='osh.page.v1';
+// Browser history contains only a per-session marker and navigation state.
+// Drafts, search terms and transaction IDs stay out of the history entries.
+const routes=window.history;
+let routeSession='',returning=false;
+// Some mobile browsers throttle history writes during rapid taps. Keep
+// navigation working even when a history entry cannot be recorded.
+function recordRoute(state,replace=false){
+ try{
+  if(replace)routes.replaceState(state,'');
+  else routes.pushState(state,'');
+ }catch(error){if(error.name!=='SecurityError')throw error}
+}
+function routePage(){
+ if(!db||!key||!routeSession||returning)return;
+ const current=routes.state;
+ if(current?.osh===routeSession&&(current.sheet||current.view===view&&current.month===month))return;
+ const state={osh:routeSession,view,month};
+ recordRoute(state,current?.osh!==routeSession);
+}
+function markSheet(){
+ if(!key||!db||!routeSession||returning||routes.state?.sheet)return;
+ routePage();
+ if(routes.state?.osh===routeSession)recordRoute({...routes.state,sheet:true});
+}
+function leaveSheet(){
+ if(!returning&&routes.state?.osh===routeSession&&routes.state.sheet){
+  returning=true;
+  routes.back();
+ }
+}
+window.addEventListener('popstate',event=>{
+ const consumed=returning;
+ returning=false;
+ if(!key||!db)return;
+ if(consumed){
+  routePage();
+  if(modal.open)markSheet();
+  return;
+ }
+ if(modal.open){
+  const prompt=modal.querySelector('.leave-form[open]');
+  if(prompt)prompt.close();
+  else dismissSheet(true);
+  if(modal.open)markSheet();
+  return;
+ }
+ const state=event.state;
+ if(state?.osh!==routeSession||state.sheet||!Object.hasOwn(labels,state.view)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(state.month))return;
+ if(view===state.view&&month===state.month)return;
+ view=state.view;month=state.month;render();
+});
 function persistPage(){
+ routePage();
  try{sessionStorage.setItem(pageStateKey,JSON.stringify({id:db.id,view,month}))}catch{}
 }
 function restorePage(){
@@ -158,6 +210,26 @@ function integrityPanel(){
 }
 
 function err(error){console.error(error);if(modal.open){let e=modal.querySelector('[role=alert]');if(!e){e=document.createElement('div');e.setAttribute('role','alert');e.className='errorbox';modal.querySelector('.dialog-body').prepend(e)}e.textContent=error.message||String(error)}else toast(error.message||String(error))}
+// Move the actual nodes so listeners, selections and unsaved fields survive Back.
+const sheetParents=[];
+const childActions=new Set(['places','place','manage-categories','category','integrity','bank-import',
+ 'transaction','delete-transaction','delete-plan','delete-place','delete-category','refund','undo','annual','reset-month']);
+let childTrigger=null;
+function rememberSheet(){
+ const body=modal.querySelector('.dialog-body');
+ sheetParents.push({nodes:[...modal.childNodes],classes:modal.className,top:modal.scrollTop,
+  bodyTop:body.scrollTop,trigger:childTrigger,origin:modal.style.transformOrigin});
+}
+function previousSheet(){
+ const parent=sheetParents.pop();
+ if(!parent){close();return}
+ modal.className=parent.classes;
+ modal.style.transformOrigin=parent.origin;
+ modal.replaceChildren(...parent.nodes);
+ modal.scrollTop=parent.top;
+ modal.querySelector('.dialog-body').scrollTop=parent.bodyTop;
+ parent.trigger.focus({preventScroll:true});
+}
 function sheet(title,body,variant='',origin=null){
  if(variant==='quick-entry'&&modal.open&&modal.classList.contains('quick-entry')){
   const panel=modal.querySelector('.dialog-body'),tabs=panel.querySelector('.tabs');
@@ -176,27 +248,36 @@ function sheet(title,body,variant='',origin=null){
   tabs?.querySelector('.selected')?.focus({preventScroll:true});
   return;
  }
- modal.classList.toggle('from-trigger',Boolean(origin));modal.classList.toggle('quick-entry',variant==='quick-entry');lastFocus=origin||document.activeElement;if(modal.open)modal.close();modal.innerHTML=`<header><div class="dialog-title">${['קטגוריות','מקומות','גיבוי וסנכרון','גרסאות ועדכונים'].includes(title)?action('settings',icon('right'),'aria-label="חזרה להגדרות"','iconbutton'):''}<h3>${esc(title)}</h3></div><button class="iconbutton" data-action="close" aria-label="סגירה">${icon('x')}</button></header><div class="dialog-body">${body}</div>`;modal.showModal();
+ const nested=modal.open&&childTrigger&&modal.contains(childTrigger);
+ if(nested)rememberSheet();else sheetParents.length=0;
+ if(!modal.open){lastFocus=origin||document.activeElement;markSheet()}
+ modal.classList.toggle('from-trigger',Boolean(origin));modal.classList.toggle('quick-entry',variant==='quick-entry');
+ const back=nested?action('sheet-back',icon('right'),'aria-label="חזרה"','iconbutton'):
+  ['קטגוריות','מקומות','גיבוי וסנכרון','גרסאות ועדכונים'].includes(title)?action('settings',icon('right'),'aria-label="חזרה להגדרות"','iconbutton'):'';
+ modal.innerHTML=`<header><div class="dialog-title">${back}<h3>${esc(title)}</h3></div><button class="iconbutton" data-action="close" aria-label="סגירה">${icon('x')}</button></header><div class="dialog-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;
  if(origin){
   const bounds=origin.getBoundingClientRect();
   const x=bounds.left+bounds.width/2-modal.offsetLeft;
   const y=bounds.top+bounds.height/2-modal.offsetTop;
   modal.style.transformOrigin=`${Math.max(0,Math.min(x,modal.offsetWidth))}px ${Math.max(0,Math.min(y,modal.offsetHeight))}px`;
  }else modal.style.removeProperty('transform-origin');
- setTimeout(()=>modal.querySelector('input:not([type=hidden]),select,button')?.focus(),30)}
-function close(){if(modal.open)modal.close();modal.replaceChildren();lastFocus?.isConnected&&lastFocus.focus({preventScroll:true})}
+}
+function close(){sheetParents.length=0;if(modal.open){modal.close();leaveSheet()}modal.replaceChildren();lastFocus?.isConnected&&lastFocus.focus({preventScroll:true})}
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();revealSmart()}});
 modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissSheet()});
-function dismissSheet(){
+function dismissSheet(back=false){
+ if(modal.querySelector('.leave-form[open]'))return;
+ const hasParentEditor=sheetParents.some(p=>p.nodes.some(node=>node.querySelector?.('form[data-initial]')));
+ const resume=back||hasParentEditor?previousSheet:close;
  const form=modal.querySelector('form[data-initial]');
- if(!form||!hasDraftChanges(form)){close();return}
+ if(!form||!hasDraftChanges(form)){resume();return}
  const prompt=document.createElement('dialog');
  prompt.className='leave-form';
  prompt.setAttribute('aria-labelledby','leave-title');
  prompt.innerHTML='<h3 id="leave-title">לסגור בלי לשמור?</h3><p>השינויים שהקלדת יימחקו.</p><div class="form-actions"><button type="button" autofocus>המשך עריכה</button><button type="button" class="danger">סגירה ללא שמירה</button></div>';
  modal.append(prompt);
  prompt.querySelector('button').onclick=()=>prompt.close();
- prompt.querySelector('.danger').onclick=()=>{prompt.close();close()};
+ prompt.querySelector('.danger').onclick=()=>{prompt.close();resume()};
  prompt.oncancel=e=>e.stopPropagation();
  prompt.onclose=()=>prompt.remove();
  prompt.showModal();
@@ -218,7 +299,7 @@ function hasDraftChanges(form){
 function draftState(form){
  return JSON.stringify([...new FormData(form)]);
 }
-modal.addEventListener('cancel',event=>{if(modal.querySelector('form[data-initial]')){event.preventDefault();dismissSheet()}});
+modal.addEventListener('cancel',event=>{if(event.target===modal){event.preventDefault();dismissSheet(true)}});
 // Keep the native picker and its keyboard input. Display the selected date in Hebrew.
 function localizeDates(form){
  const day=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'long',year:'numeric'});
@@ -242,13 +323,17 @@ function bindForm(fn){
  localizeDates(modal.querySelector('form'));
  const editor=modal.querySelector('form:has([name=name]),form:has([name=amount]),form:has([name=balance])');
  if(editor)editor.dataset.initial=draftState(editor);
- modal.querySelector('form').addEventListener('submit',async e=>{
+ const form=modal.querySelector('form');
+ form.addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!form.isConnected||form.hasAttribute('aria-busy'))return;
+  form.setAttribute('aria-busy','true');
   const button=e.submitter,label=button?.dataset.progressLabel,original=label?button.textContent:'';
   if(button)button.disabled=true;
   if(label){button.textContent=label;button.setAttribute('data-working','');}
   try{await fn(new FormData(e.target))}catch(error){err(error)}
   finally{
+   form.removeAttribute('aria-busy');
    if(button?.isConnected){
     button.disabled=false;
     if(label){button.textContent=original;button.removeAttribute('data-working');}
@@ -1068,7 +1153,7 @@ function refundForm(id){const t=db.entities[id],remaining=M.refundableAmount(db,
   month=date.slice(0,7);M.ensureMonth(db,month);close();await changed('ההחזר נרשם');
  });
 }
-function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async()=>{try{await fn();close()}catch(e){err(e)}}}
+function ask(title,text,fn){sheet(title,`<p>${esc(text)}</p><div class="form-actions">${action('cancel','ביטול')}${action('accept','אישור','','primary')}</div>`);modal.querySelector('[data-action=accept]').onclick=async({currentTarget:button})=>{button.disabled=true;try{await fn();if(button.isConnected)close()}catch(e){button.disabled=false;err(e)}}}
 function syncStatus(){
   if(!db?.connection)return {tone:'',label:'לא מחובר'};
   if(!navigator.onLine)return {tone:'',label:'ללא רשת'};
@@ -1389,7 +1474,7 @@ async function sync({interactive=false,fromSettings=false}={}){
  }finally{syncing=false;refreshSyncStatus()}
 }
 async function activate(session){
- syncHealth='idle';syncMessage='';M.validate(session.data);key=session.key;raw=session.raw;db=session.data;restorePage();
+ syncHealth='idle';syncMessage='';M.validate(session.data);key=session.key;raw=session.raw;db=session.data;restorePage();routeSession=crypto.randomUUID();
  const before=JSON.stringify(db),epoch=++uiEpoch;M.migrateExpenseBudgets(db);seedDefaults(db);M.ensureMonth(db,month);
  if(!session.remembered||JSON.stringify(db)!==before)await save({auto:false});
  if(epoch!==uiEpoch)return;
@@ -1542,9 +1627,12 @@ function monthPicker(origin){
  });
  refresh();
 }
-async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='search'){searchTransactions();return}if(a==='close'||a==='cancel'){dismissSheet();return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
+async function dispatch(button,event){const a=button.dataset.action,id=button.dataset.id,type=button.dataset.type;if(a==='search'){searchTransactions();return}if(a==='close'||a==='cancel'||a==='sheet-back'){dismissSheet(a!=='close');return}if(a==='access-help'){sheet('עזרה בכניסה',`<div class="settings-stack">${action('restore','שחזור באמצעות מפתח')}${action('import-device','פתיחה מקובץ העברה')}</div>`);return}if(a==='restore'){restoreForm();return}if(a==='import-device'){importDeviceForm();return}if(a==='demo'){await demo();return}if(a==='unlock-biometric'){await unlockBiometric(button);return}if(!key||!db)return;
 if(a==='navigate'){
- if(view===button.dataset.view)return;
+ if(view===button.dataset.view){
+  root.querySelector('#main').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  return;
+ }
  const from=root.querySelector('.nav-pill').getBoundingClientRect();
  view=button.dataset.view;render();
  const pill=root.querySelector('.nav-pill');
@@ -1637,7 +1725,9 @@ if(a==='this-month'||a==='pick-month'){month=a==='this-month'?M.monthNow():id;M.
 if(a==='check-updates')await checkUpdates({manual:true});
 if(a==='reset-demo')ask('מחיקת כספת ההדגמה','הנתונים לדוגמה יימחקו מהמכשיר.',async()=>{localStorage.removeItem('osh.vault.v1');localStorage.removeItem('osh.attempts.v1');await lock()});
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;dispatch(b,e).catch(err)});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(['accept','choose-local','choose-remote'].includes(b.dataset.action))return;childTrigger=childActions.has(b.dataset.action)&&modal.contains(b)?b:null;
+ try{dispatch(b,e).catch(err)}finally{childTrigger=null}
+});
 let hiddenAt=0,lockTimer;
 function backgroundLock(){
  if(!db||!V.read()?.biometric)return;
@@ -1662,12 +1752,17 @@ let swipe;
 root.addEventListener('touchstart',e=>{
  const touch=e.touches[0];
  swipe=e.touches.length===1&&touch.clientX>20&&touch.clientX<innerWidth-20&&e.target.closest('main,.monthbar')&&!e.target.closest('input,select,textarea,.table-scroll')?
-  {x:touch.clientX,y:touch.clientY,time:Date.now()}:null;
+  {x:touch.clientX,y:touch.clientY,time:Date.now(),screen:root.firstElementChild}:null;
+},{passive:true});
+root.addEventListener('touchmove',e=>{
+ if(!swipe)return;
+ const t=e.touches[0];
+ if(e.touches.length!==1||Math.abs(t.clientY-swipe.y)>Math.max(12,Math.abs(t.clientX-swipe.x)))swipe=null;
 },{passive:true});
 root.addEventListener('touchcancel',()=>{swipe=null});
 root.addEventListener('touchend',e=>{
  const start=swipe;swipe=null;
- if(!start||e.touches.length||modal.open||Date.now()-start.time>650)return;
+ if(!start||e.touches.length||modal.open||start.screen!==root.firstElementChild||Date.now()-start.time>650||window.visualViewport?.scale>1)return;
  const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
  if(Math.abs(dx)<72||Math.abs(dx)<Math.abs(dy)*2)return;
  root.querySelector(dx>0?'[data-action=next-month]':'[data-action=prev-month]')?.click();

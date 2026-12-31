@@ -437,15 +437,15 @@ input[data-amount-input], input[data-numeric-caret] { text-align: right; }
 .summary small { display: block; margin-block-start: 2px; font-size:var(--type-meta);}
 
 /* Equal columns on either side keep settings subpage titles centered. */
-dialog > header:has(.dialog-title > [data-action="settings"]) {
+dialog > header:has(.dialog-title > .iconbutton) {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
 }
-dialog > header:has(.dialog-title > [data-action="settings"]) > .dialog-title {
+dialog > header:has(.dialog-title > .iconbutton) > .dialog-title {
   display: contents;
 }
-dialog > header:has(.dialog-title > [data-action="settings"]) h3 {
+dialog > header:has(.dialog-title > .iconbutton) h3 {
   min-width: 0;
   margin: 0;
   text-align: center;
@@ -1111,3 +1111,11 @@ button.money-card:focus-visible,.pie-keys button:focus-visible,.balance-table-ed
 .bank-row>span:last-child { text-align:left }
 .bank-footer { position:sticky; bottom:0; background:white; padding-block:9px; border-top:1px solid var(--section-rule) }
 .bank-totals { font-size:14px }
+
+@media (pointer:coarse) {
+ .shell .nav button:active:not(.active),.month-control button:active,.tabs button:active { background:var(--brand-fill) }
+ dialog .form-actions button,.pie-keys button,.entry-suggestions button { min-height:44px }
+}
+@media (orientation:landscape) {
+ .shell { padding-inline:env(safe-area-inset-right) env(safe-area-inset-left) }
+}
