@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.38';
-import * as M from './model.js?v=1.17.38';
-import {xlsx} from './xlsx.js?v=1.17.38';
-import * as V from './vault.js?v=1.17.38';
-import * as S from './sync.js?v=1.17.38';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.38';
-import {seedDefaults,hasUserContent,findPlace,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.38';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.38';
-import {startUpdates} from './updates.js?v=1.17.38';
-import * as P from './push.js?v=1.17.38';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.39';
+import * as M from './model.js?v=1.17.39';
+import {xlsx} from './xlsx.js?v=1.17.39';
+import * as V from './vault.js?v=1.17.39';
+import * as S from './sync.js?v=1.17.39';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.39';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.39';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.39';
+import {startUpdates} from './updates.js?v=1.17.39';
+import * as P from './push.js?v=1.17.39';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -686,12 +686,12 @@ function bindAccount(form,getType,manual=false){
 function bindPlaceCategory(form,getType,manual=false){
  const {name,place,category,type}=form.elements;
  if(!name||!category)return;
- const places=M.list(db,'place');
+ const lookup=placeLookup(M.list(db,'place'));
  let autoValue='',updating=false;
  category.addEventListener('change',()=>{if(!updating){manual=Boolean(category.value);autoValue='';category.classList.remove('inferred')}});
  const refresh=()=>{
   if(manual||getType()!=='expenses')return;
-  const value=suggestedPlaceCategory(db,findPlace(places,place?place.value.trim():name.value.trim()));
+  const value=suggestedPlaceCategory(db,lookup(place?place.value:name.value));
   if(!value&&(!autoValue||category.value!==autoValue))return;
   if(category.value===value)return;
   autoValue=value;category.value=value;category.classList.toggle('inferred',Boolean(value));updating=true;
@@ -1065,19 +1065,26 @@ function bankImport(){
  const form=modal.querySelector('.bank-import'),picker=form.querySelector('input'),status=form.querySelector('[role=status]');
  const list=form.querySelector('.bank-list'),footer=form.querySelector('.bank-footer'),submit=footer.querySelector('button');
  let entries=[],busy=false;
- function selected(){
-  return entries.filter(e=>e.check?.checked&&!e.imported);
+ const totals={income:0,expenses:0};
+ let count=0,possible=0;
+ function updateSelection(entry,checked){
+  const delta=Number(checked)-Number(entry.selected);
+  entry.selected=checked;
+  count+=delta;
+  totals[entry.transaction.type]+=delta*entry.transaction.amount;
+  if(entry.suspect)possible-=delta;
  }
  function refresh(){
-  const batch=selected();
-  const total=type=>batch.reduce((sum,e)=>sum+(e.transaction.type===type?e.transaction.amount:0),0);
-  footer.querySelector('.bank-totals').innerHTML=`<span>הכנסות ${cardMoney(total('income'))}</span><span>הוצאות ${cardMoney(total('expenses'))}</span>`;
-  const possible=entries.filter(e=>e.suspect&&!e.check.checked).length;
+  footer.querySelector('.bank-totals').innerHTML=`<span>הכנסות ${cardMoney(totals.income)}</span><span>הוצאות ${cardMoney(totals.expenses)}</span>`;
   form.querySelector('.bank-review').textContent=possible?'כפילויות אפשריות שלא סומנו · '+possible:'';
-  submit.disabled=!batch.length;
-  submit.textContent='ייבוא תנועות ('+batch.length+')';
+  submit.disabled=!count;
+  submit.textContent='ייבוא תנועות ('+count+')';
  }
- list.onchange=refresh;
+ list.onchange=event=>{
+  const box=event.target;
+  updateSelection(entries[box.dataset.index],box.checked);
+  refresh();
+ };
  picker.onchange=async()=>{
   const file=picker.files[0];
   entries=[];list.replaceChildren();footer.hidden=true;status.textContent='';
@@ -1096,19 +1103,25 @@ function bankImport(){
     parsed.outside&&'מחוץ לחודש · '+parsed.outside,parsed.invalid&&'שורות שלא זוהו · '+parsed.invalid].filter(Boolean);
    status.textContent=summary.join('  |  ');
    if(!entries.length)return;
-   const places=M.list(db,'place'),categories=new Map();
+   const lookup=placeLookup(M.list(db,'place'));
    list.innerHTML='<p class="small">בדקו העברות וחיובי אשראי שכבר נרשמו. רק התנועות המסומנות יתווספו לחשבון הבנק בפועל.</p>'+
     entries.map(e=>{
      const t=e.transaction;
-     if(t.type==='expenses'&&!categories.has(t.place))categories.set(t.place,suggestedPlaceCategory(db,findPlace(places,t.place)));
-     t.category=t.type==='expenses'?categories.get(t.place):'';
+     t.category=t.type==='expenses'?suggestedPlaceCategory(db,lookup(t.place)):'';
      const details=[t.place!==t.name?t.place:'',db.entities[t.category]?.name].filter(Boolean).map(cardText).join(' · ');
      return `<label class="bank-row"><input type="checkbox" ${e.suspect?'':'checked'}>
       <span><strong>${cardText(t.name)}</strong><small>${cardDate(t.date)}${details?' · '+details:''}</small>
       ${e.suspect?'<small class="negative">כפילות אפשרית</small>':''}</span>
       <span class="${t.type}">${cardMoney(t.amount)}<small>${t.type==='income'?'זכות':'חובה'}</small></span></label>`;
     }).join('');
-   list.querySelectorAll('input').forEach((check,i)=>entries[i].check=check);
+   totals.income=totals.expenses=count=possible=0;
+   list.querySelectorAll('input').forEach((box,i)=>{
+    box.dataset.index=i;
+    const entry=entries[i];
+    entry.selected=false;
+    if(entry.suspect)possible++;
+    updateSelection(entry,box.checked);
+   });
    footer.hidden=false;refresh();
   }catch(error){status.textContent=error.message||'קריאת הדוח נכשלה'}
   finally{picker.disabled=false;picker.value=''}
@@ -1116,7 +1129,7 @@ function bankImport(){
  bindForm(async()=>{
   if(busy||picker.disabled||!entries.length)return;
   if(session!==key||month!==target||syncing)throw Error('יש להמתין לסיום הסנכרון ולפתוח שוב את הייבוא.');
-  const batch=selected();
+  const batch=entries.filter(e=>e.selected);
   if(!batch.length)return;
   const before=db,next=M.copy(db);
   M.importBankBatch(next,target,batch.map(e=>e.transaction));

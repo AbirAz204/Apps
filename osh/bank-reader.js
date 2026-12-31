@@ -7,8 +7,13 @@ self.onmessage=async({data:file})=>{
   const csv=/\.csv$/i.test(file.name);
   let input=bytes;
   if(csv){
-   try{input=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
-   catch{input=new TextDecoder('windows-1255').decode(bytes)}
+   // Excel also exports Hebrew text as UTF-16 with a byte order mark.
+   if(bytes[0]===255&&bytes[1]===254)input=new TextDecoder('utf-16le',{fatal:true}).decode(bytes);
+   else if(bytes[0]===254&&bytes[1]===255)input=new TextDecoder('utf-16be',{fatal:true}).decode(bytes);
+   else{
+    try{input=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+    catch{input=new TextDecoder('windows-1255').decode(bytes)}
+   }
   }
   const book=XLSX.read(input,{type:csv?'string':'array',raw:true,cellHTML:false,cellFormula:false,
    cellText:false,sheetRows:10002,sheets:0,codepage:1255});

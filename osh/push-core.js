@@ -79,12 +79,26 @@ const additionalPlaces=[
 const normalizeName=name=>String(name||'').normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const placeKey=value=>normalizeName(value)||String(value||'').normalize('NFKC').trim();
 const matches=(entity,name)=>[entity.name,...(entity.aliases||[])].some(value=>placeKey(value)===placeKey(name));
-function findPlace(places,name){
- const matching=places.filter(place=>matches(place,name));
- if(!matching.length)return undefined;
- const keys=new Set(matching.flatMap(p=>[p.name,...(p.aliases||[])]).map(placeKey));
- return places.find(p=>(!p.id?.startsWith('default:place:')||![REV,REV2,REV3].includes(p.rev))&&[p.name,...(p.aliases||[])].some(value=>keys.has(placeKey(value))))||matching[0];
+// Build once per form or import. A user mapping can override a starter
+// place through any shared alias, with catalog order breaking ties.
+function placeLookup(places){
+ const keys=places.map(p=>[p.name,...(p.aliases||[])].map(placeKey));
+ const custom=new Map(),byName=new Map();
+ places.forEach((p,i)=>{
+  if(p.id?.startsWith('default:place:')&&[REV,REV2,REV3].includes(p.rev))return;
+  for(const key of keys[i])if(!custom.has(key))custom.set(key,i);
+ });
+ keys.forEach((names,i)=>{
+  let override=Infinity;
+  for(const key of names)override=Math.min(override,custom.get(key)??Infinity);
+  for(const key of names){
+   const previous=byName.get(key);
+   if(!previous||override<previous.override)byName.set(key,{override,place:places[override]??places[i]});
+  }
+ });
+ return name=>byName.get(placeKey(name))?.place;
 }
+function findPlace(places,name){return placeLookup(places)(name)}
 // Fold the untouched old pharmacy category into health while keeping the old
 // record for interoperability. Never merge a customized category or budget.
 function mergeLegacyPharmacy(db){
@@ -201,10 +215,10 @@ function suggestedPlaceCategory(db,place){
  return category&&!category.deleted&&!category.archived&&!isOnlineCategory(category)?category.id:'';
 }
 
-return {normalizeName,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
+return {normalizeName,placeLookup,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.38';
+const VERSION='1.17.39';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);

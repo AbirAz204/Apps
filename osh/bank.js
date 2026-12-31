@@ -1,4 +1,4 @@
-import {parseAmountInput} from './amounts.js?v=1.17.38';
+import {parseAmountInput} from './amounts.js?v=1.17.39';
 
 const clean=value=>String(value??'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
 const header=value=>clean(value).toLowerCase().replace(/["״׳'.:()₪\s_/-]/g,'').replace(/(בשח|שח|ils)$/,'');
@@ -26,7 +26,7 @@ function columns(row){
 function bankDate(value,epoch1904){
  if(typeof value==='number'&&value>=20000&&value<=80000)
   return new Date(Date.UTC(1899,11,30)+(Math.floor(value)+(epoch1904?1462:0))*86400000).toISOString().slice(0,10);
- const raw=clean(value).split(/[T ]/)[0];
+ const raw=clean(value).replace(/[T ](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?$/,'');
  const local=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})$/.exec(raw);
  const iso=/^(\d{4})-(\d\d)-(\d\d)$/.exec(raw);
  if(!local&&!iso)return;
@@ -41,9 +41,18 @@ function amount(value){
   if(!Number.isSafeInteger(minor)||Math.abs(minor)>1e11||Math.abs(scaled-minor)>Math.abs(scaled)*Number.EPSILON*4)throw Error();
   return minor;
  }
- let text=clean(value).replace(/^(?:₪|ש["״]?ח|ILS)\s*|\s*(?:₪|ש["״]?ח|ILS)$/i,'').trim().replace(/−/g,'-');
+ // Banks place the currency marker either inside or outside the sign.
+ let text=clean(value).replace(/−/g,'-');
  if(!text||text==='-')return 0;
- text=text.replace(/^\((.+)\)$/,'-$1').replace(/^(.+)-$/,'-$1').replace(/^\+/,'');
+ const markers=text.match(/₪|ש["״]?ח|ILS|NIS/gi)||[];
+ if(markers.length>1)throw Error();
+ if(markers.length){
+  const [marker]=markers;
+  const [before,after]=text.split(marker);
+  if(!/^[+(-]?\s*$/.test(before)&&!/^\s*[-)]?$/.test(after))throw Error();
+  text=before.trimEnd()+after.trimStart();
+ }
+ text=text.replace(/^\(([\d.,]+)\)$/,'-$1').replace(/^([\d.,]+)\s*-$/,'-$1').replace(/^([+-])\s*(?=[\d.])/,(_,sign)=>sign==='-'?'-':'');
  return parseAmountInput(text,-1e11);
 }
 export function bankRows({rows,epoch1904},month){
@@ -87,10 +96,13 @@ export async function identify(items,existing,history=existing){
  const encoder=new TextEncoder();
  return Promise.all(items.map(async({ref,...t})=>{
   const id=JSON.stringify([key(t),t.name,t.place,ref]);
-  const occurrence=(seen.get(id)||0)+1;
-  seen.set(id,occurrence);
-  const digest=await crypto.subtle.digest('SHA-256',encoder.encode(id));
-  const base=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+  if(!seen.has(id)){
+   const digest=crypto.subtle.digest('SHA-256',encoder.encode(id))
+    .then(bytes=>Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join(''));
+   seen.set(id,{count:0,digest});
+  }
+  const group=seen.get(id),occurrence=++group.count;
+  const base=await group.digest;
   // Older clients used the same key for every identical line.
   const bankKey=occurrence===1?base:base+':'+occurrence;
   const imported=known.has(bankKey)||(known.get(base)||0)>=occurrence;
