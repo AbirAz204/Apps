@@ -1,14 +1,14 @@
-import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.12';
-import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.12';
-import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.12';
+import {bindInputUpdates,bindFrameUpdates} from './input-updates.js?v=1.28.13';
+import {funds,categories,catalogVersion,fundGroups} from './fund-catalog.js?v=1.28.13';
+import {normalizePortfolio,analyzePortfolio,equalizePortfolio,filterFunds,parsePortfolioNumber,allocatePortfolioFund,percentagePortfolio,projectPortfolio,holdingAnnualReturn,parseAnnualReturn,hasInvalidReturnOverride,portfolioPieAllocation} from './portfolio-model.js?v=1.28.13';
 
-import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.12';
+import {escapeText as esc,number,riskPct,pct,returnPct,reviewDate} from './portfolio-format.js?v=1.28.13';
 
 // Analysis data is requested only when a portfolio action needs it.
 let templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric,ratingMethod,portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup;
 let analyticsPromise,analyticsReady=false;
 function loadAnalytics(){
- if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.12'),import('./portfolio-rating.js?v=1.28.12'),import('./portfolio-risk.js?v=1.28.12')]).then(([insights,rating,risk])=>{
+ if(!analyticsPromise)analyticsPromise=Promise.all([import('./portfolio-insights.js?v=1.28.13'),import('./portfolio-rating.js?v=1.28.13'),import('./portfolio-risk.js?v=1.28.13')]).then(([insights,rating,risk])=>{
   ({templates,portfolioFromTemplate,portfolioInsights,comparePortfolios,portfolioFindings,compareFundAdvantages,comparePortfolioAdvantages,rankComparisonMetric}=insights);
   ({ratingMethod}=rating);({portfolioVolatility,portfolioVolatilityGroup,fundVolatility,fundVolatilityGroup}=risk);analyticsReady=true;
  }).catch(error=>{analyticsPromise=null;throw error;});
@@ -32,6 +32,7 @@ const help={
 
 export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSaved=()=>[],notify=()=>{}}={}){
  let draft;try{draft=JSON.parse(localStorage.getItem('monpeak-portfolio-draft')||'null');}catch{}
+ let viewEpoch=0,interactionEpoch=0;
  let state=percentagePortfolio(initial??draft??{}),tab=state.rows.length?'builder':'library',query='',category='all',sort='default',distribution='all',domicile='all',storageWarned=false,libraryTarget='current',libraryOrigin='builder',previousState=null,comparison=null,libraryView='list',fundSelection=[],pendingAllocation=null;
  try{const stored=JSON.parse(localStorage.getItem('monpeak-portfolio-comparison')||'null');if(stored)comparison=percentagePortfolio(stored);}catch{}
  const persistComparison=()=>{try{localStorage.setItem('monpeak-portfolio-comparison',JSON.stringify(comparison));}catch{notify('לא ניתן לשמור את ההשוואה במכשיר.');}};
@@ -93,12 +94,13 @@ export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSa
 
  function setTab(next,{focus=false}={}){inputUpdates.flush();if(next==='library'&&tab!=='library')libraryOrigin=tab==='compare'?'compare':'builder';tab=next;if(next!=='library')libraryTarget='current';renderView();if(focus){find('#portfolioView').focus({preventScroll:true});find('.portfolio-tabs').scrollIntoView({behavior:motion()?'instant':'smooth',block:'start'});}}
  function renderView(){
+  const epoch=++viewEpoch;
   root.dataset.portfolioView=tab;root.classList.toggle('is-library',tab==='library');
   all('[data-portfolio-tab]').forEach(button=>{const selected=button.dataset.portfolioTab===tab;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;});
   find('#portfolioView').setAttribute('aria-labelledby',`portfolio-${tab}-tab`);
   if(!analyticsReady&&tab!=='library'){
    find('#portfolioView').innerHTML='<p role="status">טוען נתוני ניתוח…</p>';find('#portfolioSummary').innerHTML='';
-   loadAnalytics().then(()=>{if(root.isConnected)renderView();}).catch(()=>{if(root.isConnected)find('#portfolioView').innerHTML='<p role="alert">לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.</p><button type="button" data-retry-analytics>רענון</button>';});return;
+   loadAnalytics().then(()=>{if(root.isConnected&&epoch===viewEpoch)renderView();}).catch(()=>{if(root.isConnected&&epoch===viewEpoch)find('#portfolioView').innerHTML='<p role="alert">לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.</p><button type="button" data-retry-analytics>רענון</button>';});return;
   }
   if(tab==='library')renderLibrary();else if(tab==='examples')renderExamples();else if(tab==='compare')renderComparison();else renderBuilder();
   if(analyticsReady)renderSummary();else find('#portfolioSummary').innerHTML='<p>נתוני הניתוח ייטענו לפי הצורך.</p>';
@@ -506,17 +508,20 @@ export function mountPortfolio(root,{initial,onChange=()=>{},onSave=()=>{},getSa
   const closed=closeDialog();renderCards();Promise.resolve(closed).then(()=>find(`[data-fund-details="${pending.id}"]`)?.focus({preventScroll:true}));notify(`${pending.id} נוספה לתיק עם ההקצאה שבחרת.`);
  });
  root.addEventListener('keydown',event=>{
+  if(event.isTrusted)interactionEpoch++;
   const pieButton=event.target.closest('button[data-pie-index]');if(pieButton&&['ArrowUp','ArrowDown','Home','End','Escape'].includes(event.key)){event.preventDefault();const panel=pieButton.closest('[data-pie-panel]'),buttons=[...panel.querySelectorAll('button[data-pie-index]')],i=buttons.indexOf(pieButton);if(event.key==='Escape'){panel.dataset.piePinned='false';activatePie(panel,null);return;}buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus();return;}
   const button=event.target.closest('[data-portfolio-tab]');if(button&&['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const tabs=['builder','library','examples','compare'],index=tabs.indexOf(tab),next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+(event.key==='ArrowLeft'?1:3))%tabs.length];setTab(next);find(`[data-portfolio-tab=${next}]`).focus();}
   if(event.key==='Enter'&&event.target.matches('[data-row-value]')){event.preventDefault();const summary=analyzePortfolio(state,funds);if(!summary.invalid&&summary.validBudget){find('#portfolioSummary').focus({preventScroll:true});find('#portfolioSummary').scrollIntoView({behavior:motion()?'instant':'smooth',block:'start'});}}
  });
  root.addEventListener('click',event=>{
+  if(event.isTrusted)interactionEpoch++;
   const piece=event.target.closest('[data-pie-index]');if(piece){const panel=piece.closest('[data-pie-panel]'),same=panel.dataset.piePinned==='true'&&panel.dataset.piePinnedIndex===piece.dataset.pieIndex;panel.dataset.piePinned=String(!same);panel.dataset.piePinnedIndex=same?'':piece.dataset.pieIndex;activatePie(panel,same?null:piece.dataset.pieIndex);return;}
   const button=event.target.closest('button');if(!button||button.disabled)return;
   if(button.hasAttribute('data-retry-analytics')){location.reload();return;}
-  if(!analyticsReady){
-   button.disabled=true;
-   loadAnalytics().then(()=>{if(!root.isConnected)return;if(button.hasAttribute('data-retry-analytics'))renderView();else{button.disabled=false;renderSummary();if(button.isConnected)button.click();}}).catch(()=>{if(root.isConnected){button.disabled=false;notify('לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.');}});return;
+  const catalogAction=button.matches('[data-portfolio-tab="library"],[data-open-library-filters],[data-reset-library-filters],[data-distribution],[data-domicile],[data-category],[data-sort],[data-clear-filters],[data-library-view],[data-clear-fund-selection],[data-portfolio-help],[data-close-portfolio-dialog]');
+  if(!analyticsReady&&!catalogAction){
+   const epoch=viewEpoch,intent=interactionEpoch;button.disabled=true;
+   loadAnalytics().then(()=>{button.disabled=false;if(!root.isConnected||epoch!==viewEpoch||intent!==interactionEpoch)return;renderSummary();if(button.isConnected)button.click();}).catch(()=>{button.disabled=false;if(root.isConnected&&epoch===viewEpoch&&intent===interactionEpoch)notify('לא ניתן לטעון את נתוני הניתוח. בדקו את החיבור ורעננו את הדף.');});return;
   }
   if(button.dataset.loadTemplate){const template=templates.find(t=>t.id===button.dataset.loadTemplate);previousState=JSON.parse(JSON.stringify(state));state=percentagePortfolio(portfolioFromTemplate(template));update();setTab('builder',{focus:true});notify('התמהיל נטען. אפשר לערוך את הקרנות והמשקלים.');return;}
   if(button.hasAttribute('data-undo-template')){state=previousState;previousState=null;update();renderBuilder();return;}
