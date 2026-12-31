@@ -218,7 +218,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,placeLookup,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.43';
+const VERSION='1.17.44';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -390,7 +390,7 @@ function resetMonth(db,month,mode='data'){
  for(const plan of list(db,'planned').filter(p=>p.month===month)){
   if(mode==='full')put(db,{...plan,deleted:true,recurrenceStopped:false});
   else if(plan.status==='paid'||ids.has(plan.transaction))
-   put(db,{...plan,status:plan.status==='paid'?'pending':plan.status,transaction:null});
+   put(db,{...plan,status:plan.status==='paid'?'pending':plan.status,transaction:null,linkedExisting:false});
  }
  if(mode==='full')remove(db,'month:'+month);
  return ensureMonth(db,month);
@@ -871,6 +871,40 @@ function monthlyBalances(db,month){
  return accounts;
 }
 function spent(db,month,category){return transactions(db,month).filter(t=>t.type==='expenses'&&transactionCategory(db,t)===category).reduce((s,t)=>s+(ils(t)||0)*(t.refundOf?-1:1),0)}
+// Scope the index to one open form. A match is a suggestion, never a merge.
+function duplicateKey(t){
+ if(t.refundOf||!t.date)return null;
+ const place=normalizeName(t.place||t.name);
+ return place?JSON.stringify([t.type,t.date,accountOf(t),t.currency||'ILS',place,t.amount]):null;
+}
+function duplicateIndex(db,month,excludeId){
+ const index=new Map();
+ for(const t of transactions(db,month)){
+  if(t.id===excludeId)continue;
+  const key=duplicateKey(t);
+  if(!key)continue;
+  if(!index.has(key))index.set(key,[]);
+  index.get(key).push(t);
+ }
+ return index;
+}
+function linkConfirmation(db,id,transactionId,{amount,date}){
+ const p=db.entities[id],t=db.entities[transactionId];
+ if(!p||p.kind!=='planned'||p.deleted||!planAwaitsConfirmation(db,p)||
+    !t||t.kind!=='transaction'||t.deleted||t.planned||t.refundOf||!duplicateKey(t)||
+    duplicateKey(t)!==duplicateKey({...p,amount,date,currency:'ILS'}))
+  throw Error('התנועה כבר אינה מתאימה לתכנון');
+ assertPlanMonth(p,t);
+ put(db,{...t,planned:id});
+ put(db,{...p,status:'paid',transaction:t.id,linkedExisting:true});
+}
+function undoConfirmation(db,id){
+ const p=db.entities[id],t=db.entities[p?.transaction];
+ if(!p||p.deleted||p.status!=='paid'||!t||t.deleted||t.planned!==id)throw Error('האישור כבר אינו זמין');
+ if(!p.linkedExisting){deleteTransaction(db,t.id);return}
+ put(db,{...t,planned:null});
+ put(db,{...p,status:'pending',transaction:null,linkedExisting:false});
+}
 function confirmationDate(p){return dateFor(p.month,p.type==='expenses'||p.day==null?Number(today().slice(-2)):p.day)}
 function confirm(db,id,changes={}){
  const p=db.entities[id];
@@ -883,7 +917,7 @@ function confirm(db,id,changes={}){
  assertPlanMonth(p,values);
  validateAccount(db,values);
  const t=put(db,values);
- put(db,{...p,status:'paid',transaction:t.id});
+ put(db,{...p,status:'paid',transaction:t.id,linkedExisting:false});
  return t;
 }
 function deleteTransaction(db,id){
@@ -893,7 +927,7 @@ function deleteTransaction(db,id){
  const plan=t?.planned&&db.entities[t.planned];
  // A purchase can count against a plan without being its confirmation.
  if(plan&&!plan.deleted&&plan.transaction===id){
-  put(db,{...plan,status:plan.status==='paid'?'pending':plan.status,transaction:null});
+  put(db,{...plan,status:plan.status==='paid'?'pending':plan.status,transaction:null,linkedExisting:false});
  }
 }
 function refundableAmount(db,original){
@@ -1134,7 +1168,7 @@ function integrityIssues(db,month){
  return [...issues];
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,upcomingPlans,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,allocationBase,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,monthlyHistory,totals,setAccountBalance,monthlyBalances,spent,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,upcomingPlans,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,allocationBase,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,monthlyHistory,totals,setAccountBalance,monthlyBalances,spent,duplicateKey,duplicateIndex,linkConfirmation,undoConfirmation,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();
