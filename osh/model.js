@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.44';
-export const VERSION='1.17.44';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.45';
+export const VERSION='1.17.45';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -544,13 +544,13 @@ export function saveTransaction(db,values,autoMatch=true){
 export function budgetOptions(db,t){
  if(t.type!=='expenses'||t.refundOf||!t.date)return [];
  return list(db,'planned').filter(p=>p.type==='expenses'&&p.month===t.date.slice(0,7)
-  &&p.status!=='skipped'&&accountOf(p)===accountOf(t));
+  &&p.budget===true&&p.status==='pending'&&accountOf(p)===accountOf(t));
 }
 export function allocatePurchase(db,t,planId){
  const old=db.entities[t.id];
  if(t.type!=='expenses'||t.refundOf||old&&(old.type!=='expenses'||old.refundOf||old.deleted||db.entities[old.planned]?.transaction===old.id))
   throw Error('לא ניתן לשנות את השיוך של תנועה זו');
- if(planId&&!budgetOptions(db,t).some(p=>p.id===planId))throw Error('בחרו תכנון באותו חשבון ובאותו חודש');
+ if(planId&&!budgetOptions(db,t).some(p=>p.id===planId))throw Error('בחרו תקציב פעיל באותו חשבון ובאותו חודש');
  return saveTransaction(db,{...t,planned:planId||null,budgetLink:Boolean(planId)},false);
 }
 export function addPurchase(db,id,values){

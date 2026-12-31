@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.44';
-import * as M from './model.js?v=1.17.44';
-import {xlsx} from './xlsx.js?v=1.17.44';
-import * as V from './vault.js?v=1.17.44';
-import * as S from './sync.js?v=1.17.44';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.44';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.44';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.44';
-import {startUpdates} from './updates.js?v=1.17.44';
-import * as P from './push.js?v=1.17.44';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.45';
+import * as M from './model.js?v=1.17.45';
+import {xlsx} from './xlsx.js?v=1.17.45';
+import * as V from './vault.js?v=1.17.45';
+import * as S from './sync.js?v=1.17.45';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.45';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.45';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.45';
+import {startUpdates} from './updates.js?v=1.17.45';
+import * as P from './push.js?v=1.17.45';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -643,10 +643,10 @@ function transactionRow(t,context){
  const category=db.entities[M.transactionCategory(db,t)];
  const linked=db.entities[t.planned];
  const group=t.type==='expenses'?expenseGroupLabels[categoryGroup(category)]: '';
- const kind=t.budgetLink?'תקציב':'תכנון';
- const link=!linked||linked.deleted?'':linked.name===t.name?'מקושר ל'+kind:kind+' · '+cardText(linked.name);
+ const fromBudget=t.budgetLink&&linked?.budget&&!linked.deleted;
+ const link=fromBudget?'מתקציב · '+cardText(linked.name):!linked||linked.deleted?'':linked.name===t.name? 'מקושר לתכנון':'תכנון · '+cardText(linked.name);
  let fields=cardFields(t,amount===null?null:t.refundOf?-amount:amount,cardDate(t.date),M.transactionAccount(db,t),context==='grouped'?null:category);
- const badge=cardTag(link,'card-linked','check');
+ const badge=cardTag(link,fromBudget?'card-budget':'card-linked','check');
  fields+=group?tagLine(cardTag(group),badge):tagLine(badge);
  const refund=t.refundOf&&original&&t.name!=='החזר · '+original.name?'החזר · '+cardText(original.name):'';
  fields+=tagLine(cardTag(context==='search'?labels[t.type]:''),cardTag(refund));
@@ -654,7 +654,7 @@ function transactionRow(t,context){
   fields+=cardLine('סכום מקורי',cardMoney(t.amount,'USD'));
   if(t.rate)fields+=cardLine((t.estimated?'שער משוער':'שער')+' '+cardNumber(String(t.rate)),t.rateDate?cardDate(t.rateDate):'');
  }
- return `<button class="row record transaction money-card" data-action="transaction" data-id="${esc(t.id)}">${fields}</button>`;
+ return `<button class="row record transaction money-card${fromBudget?' budget-purchase':''}" data-action="transaction" data-id="${esc(t.id)}">${fields}</button>`;
 }
 function history(current){
  const data=M.monthlyHistory(db,month,current);
@@ -712,14 +712,12 @@ function planFields(p,showProgress){
  fields+=tagLine(cardTag(frequency,'card-cycle',once?'':'repeat'),cardTag(range)||state,'card-frequency plan-entry-note');
  if(later&&!due)fields+=tagLine(cardTag('המועד הבא · '+monthLabel(target)));
  if(period.end)fields+=tagLine(cardTag('עד '+monthLabel(period.end)+' (כולל)'),'','card-end');
- fields+=tagLine(cardTag(p.budget?'תקציב':''),range?state:'');
- if(showProgress&&p.type==='expenses'&&target===month){
+ fields+=tagLine(cardTag(p.budget?'תקציב חודשי':'','card-budget'),range?state:'');
+ if(showProgress&&p.budget&&p.type==='expenses'&&target===month){
   const r=M.expenseProgress(db,p,true);
-  if(r.pending||p.budget||r.allocated){
-   const percent=p.amount?Math.max(0,Math.min(100,100*r.spent/p.amount)):0;
-   fields+=`<span class="budget-progress ${r.over?'negative':''}"><span class="track" aria-hidden="true"><i style="width:${percent}%"></i></span>`+
-    cardLine(r.spent<0?'זיכוי נטו '+cardMoney(-r.spent):'נוצלו '+cardMoney(r.spent),(r.over?'חריגה של ':'נותרו ')+cardMoney(r.over||r.remaining))+(r.pending?'ממתין לשער':'')+'</span>';
-  }
+  const percent=p.amount?Math.max(0,Math.min(100,100*r.spent/p.amount)):0;
+  fields+=`<span class="budget-progress ${r.over?'negative':''}"><span class="track" aria-hidden="true"><i style="width:${percent}%"></i></span>`+
+   cardLine(r.spent<0?'זיכוי נטו '+cardMoney(-r.spent):'נוצלו '+cardMoney(r.spent),(r.over?'חריגה של ':'נותרו ')+cardMoney(r.over||r.remaining))+(r.pending?'ממתין לשער':'')+'</span>';
  }
  return fields;
 }
@@ -1068,12 +1066,17 @@ function suggestPlan(form,type,old=null,initialSelection=''){
  const fields=form.elements;
  const panel=document.createElement('div');
  panel.className='entry-match';
- let selection=old?.planned&&!db.entities[old.planned]?.deleted?'budget:'+old.planned:initialSelection;
- let cachedMonth,source,duplicates,previewPlan,previewBase;
+ const previous=db.entities[old?.planned];
+ let selection=previous&&!previous.deleted?(previous.budget?'budget:'+previous.id:'keep'):initialSelection;
+ let lastInputs,cachedMonth,source,duplicates,previewPlan,previewBase;
+ const balances=new WeakMap();
  panel.setAttribute('aria-live','polite');
  form.querySelector('.edit-actions').before(panel);
  function refresh(){
   const t={type,name:fields.name.value,place:fields.place.value,date:fields.date.value,account:fields.account?.disabled?'bank':fields.account?.value};
+  const inputs=JSON.stringify([t,fields.category?.value]);
+  if(inputs===lastInputs){updateSave();return}
+  lastInputs=inputs;
   const target=t.date.slice(0,7);
   if(cachedMonth!==target){
    cachedMonth=target;source=db;
@@ -1084,14 +1087,17 @@ function suggestPlan(form,type,old=null,initialSelection=''){
   }
   const candidates=old?[]:M.planMatches(source,t);
   const budgets=M.budgetOptions(source,t);
-  const score=p=>Number(p.category===fields.category?.value)*4+Number(p.budget===true)*2+Number(normalizeName(p.place)===normalizeName(t.place));
+  const score=p=>Number(p.category===fields.category?.value)*4+Number(normalizeName(p.place)===normalizeName(t.place));
   budgets.sort((a,b)=>score(b)-score(a)||M.compareRecordNames(a,b));
-  const available=budgets.length||candidates.length||selection;
+  const keep=previous&&!previous.deleted&&!previous.budget&&previous.month===target&&M.accountOf(previous)===M.accountOf(t);
+  const single=budgets.length===1&&!candidates.length&&!keep&&(!selection||selection==='budget:'+budgets[0].id);
+  const available=budgets.length||candidates.length||selection||keep;
   const choices=candidates.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.amount)}${p.day?' · יום '+p.day:''}</option>`).join('');
   const allocations=budgets.map(p=>`<option value="budget:${esc(p.id)}">${esc(p.name)} · ${esc(p.place)} · ${money(p.amount)}</option>`).join('');
-  const label=type==='expenses'?'שיוך לתכנון או לתקציב':'נמצא תכנון מתאים';
+  const label=budgets.length?(choices?'שיוך לתכנון או לתקציב':'שיוך לתקציב'):keep?'שיוך קיים':'נמצא תכנון מתאים';
   panel.innerHTML='<p class="warning" hidden>כבר קיימת תנועה באותו מקום, תאריך וסכום. כדאי לבדוק לפני השמירה.</p>'+
-   (available?`<label>${label}<select name="matchPlan"><option value="">שמירה כתנועה נפרדת</option>${choices?'<optgroup label="אישור חד־פעמי">'+choices+'</optgroup>':''}${allocations?'<optgroup label="קנייה מתוך תקציב">'+allocations+'</optgroup>':''}</select></label><small></small>`:'');
+   (single?`<button type="button" class="budget-toggle" aria-pressed="false"><span>קנייה מתקציב · ${cardText(budgets[0].name)}</span></button>`:'')+
+   (available?`<label ${single?'hidden':''}>${label}<select name="matchPlan"><option value="">שמירה כתנועה נפרדת</option>${keep?`<option value="keep">שמירת השיוך · ${esc(previous.name)}</option>`:''}${choices?'<optgroup label="אישור חד־פעמי">'+choices+'</optgroup>':''}${allocations?'<optgroup label="קנייה מתוך תקציב">'+allocations+'</optgroup>':''}</select></label><small></small>`:'');
   const select=fields.matchPlan;
   if(select){
    select.value=selection;
@@ -1105,6 +1111,8 @@ function suggestPlan(form,type,old=null,initialSelection=''){
  function updateSave(){
   const select=fields.matchPlan,value=select?.value;
   const budget=value?.startsWith('budget:');
+  const toggle=panel.querySelector('.budget-toggle');
+  toggle?.setAttribute('aria-pressed',String(Boolean(budget)));
   let amount;
   try{amount=parseAmountInput(fields.amount.value)}catch{}
   const key=amount&&M.duplicateKey({type,amount,date:fields.date.value,place:fields.place.value,
@@ -1112,7 +1120,7 @@ function suggestPlan(form,type,old=null,initialSelection=''){
   const duplicate=duplicates.has(key)&&(!old||key!==M.duplicateKey(old));
   panel.querySelector('.warning').hidden=!duplicate;
   panel.hidden=!duplicate&&!select;
-  form.querySelector('.primary').textContent=budget?'שמירה ושיוך לתקציב':value?'אישור התכנון ורישום תנועה':select?'שמירה בנפרד':old?'שמירה':'שמירת תנועה';
+  form.querySelector('.primary').textContent=budget?'שמירה ושיוך לתקציב':value==='keep'?'שמירה':value?'אישור התכנון ורישום תנועה':select?'שמירה בנפרד':old?'שמירה':'שמירת תנועה';
   if(select){
    const p=budget&&source.entities[value.slice(7)];
    const hint=panel.querySelector('small');
@@ -1129,9 +1137,21 @@ function suggestPlan(form,type,old=null,initialSelection=''){
     return;
    }
    hint.classList.remove('negative');
-   hint.textContent=value==='invalid'?'השיוך הקודם אינו זמין. בחרו מחדש.':value?'התכנון יאושר בסכום שהוזן ותירשם תנועה אחת.':type==='expenses'?'אפשר לשייך כמה קניות לאותו תקציב, גם במקומות שונים.':'';
+   if(toggle){
+    const plan=source.entities[select.options[1].value.slice(7)];
+    if(!balances.has(plan))balances.set(plan,budgetText(M.expenseProgress(source,plan,true)));
+    hint.textContent='ללא שיוך · '+balances.get(plan);
+    return;
+   }
+   hint.textContent=value==='keep'?'':value==='invalid'?'השיוך הקודם אינו זמין. בחרו מחדש.':value?'התכנון יאושר בסכום שהוזן ותירשם תנועה אחת.':select.querySelector('option[value^="budget:"]')?'אפשר לשייך כמה קניות לאותו תקציב, גם במקומות שונים.':'';
   }
  }
+ panel.addEventListener('click',event=>{
+  if(!event.target.closest('.budget-toggle'))return;
+  const select=fields.matchPlan;
+  select.selectedIndex=select.value?0:1;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ });
  panel.addEventListener('change',()=>{
   selection=fields.matchPlan.value;fields.matchPlan.setCustomValidity('');updateSave();
  });

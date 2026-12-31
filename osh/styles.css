@@ -1119,3 +1119,18 @@ button.money-card:focus-visible,.pie-keys button:focus-visible,.balance-table-ed
 @media (orientation:landscape) {
  .shell { padding-inline:env(safe-area-inset-right) env(safe-area-inset-left) }
 }
+
+.money-card .card-budget { background:#e2f3fa; color:#075979 }
+.money-card.budget-purchase { border-inline-start:4px solid #1681a3 }
+.entry-match .budget-toggle {
+ display:flex; align-items:center; gap:9px; text-align:start; width:100%; min-height:46px;
+ padding:9px 12px; border:1px solid #81aabd; border-radius:12px; background:white;
+ color:#075979; font-size:16px; font-weight:650; overflow-wrap:anywhere;
+}
+.budget-toggle::before {
+ content:""; display:grid; place-items:center; flex:none; width:20px; height:20px;
+ border:1px solid currentColor; border-radius:6px;
+}
+.entry-match .budget-toggle[aria-pressed=true] { background:#075979; color:white }
+.budget-toggle[aria-pressed=true]::before { content:"✓" }
+.entry-match .budget-toggle ~ small { display:block; margin-top:6px; line-height:1.5 }
