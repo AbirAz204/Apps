@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.40';
-import * as M from './model.js?v=1.17.40';
-import {xlsx} from './xlsx.js?v=1.17.40';
-import * as V from './vault.js?v=1.17.40';
-import * as S from './sync.js?v=1.17.40';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.40';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.40';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.40';
-import {startUpdates} from './updates.js?v=1.17.40';
-import * as P from './push.js?v=1.17.40';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.41';
+import * as M from './model.js?v=1.17.41';
+import {xlsx} from './xlsx.js?v=1.17.41';
+import * as V from './vault.js?v=1.17.41';
+import * as S from './sync.js?v=1.17.41';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.41';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.41';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.41';
+import {startUpdates} from './updates.js?v=1.17.41';
+import * as P from './push.js?v=1.17.41';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -355,8 +355,8 @@ root.addEventListener('click',event=>{
  for(const panel of pie.querySelectorAll('[data-info]'))panel.hidden=panel.dataset.info!==(tone||'balance');
 });
 function overviewTables(t,values,balances){
- const movements=['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num">${money(values[type])}</td><td class="num ${type}">${money(t[type])}</td></tr>`).join('');
- const accounts=Object.entries(balances).map(([account,b])=>`<tr><th scope="row">${accountLabels[account]}</th><td class="num">${money(b.plannedMonthlyRemaining)}</td><td class="num ${color(b.monthlyRemaining)}">${money(b.monthlyRemaining)}</td><td><button type="button" class="balance-table-edit num" data-action="edit-balance" data-id="${esc(account)}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">${money(b.remaining)}${icon('edit')}</button></td></tr>`).join('');
+ const movements=['income','expenses','savings'].map(type=>`<tr><th scope="row">${labels[type]}</th><td class="num">${cardMoney(values[type])}</td><td class="num ${type}">${cardMoney(t[type])}</td></tr>`).join('');
+ const accounts=Object.entries(balances).map(([account,b])=>`<tr><th scope="row">${accountLabels[account]}</th><td class="num">${cardMoney(b.plannedMonthlyRemaining)}</td><td class="num ${color(b.monthlyRemaining)}">${cardMoney(b.monthlyRemaining)}</td><td><button type="button" class="balance-table-edit num" data-action="edit-balance" data-id="${esc(account)}" aria-label="עדכון יתרת ${accountLabels[account]}, ${esc(money(b.remaining))}">${cardMoney(b.remaining)}${icon('edit')}</button></td></tr>`).join('');
  return `<section class="financial-table-section" aria-labelledby="home-movement-title"><div class="bank-heading"><h3 id="home-movement-title">תנועות החודש</h3>${action('bank-import','ייבוא עו״ש')}</div><div class="table-scroll"><table class="financial-table movement-table"><thead><tr><th scope="col">תנועה</th><th scope="col">מתוכנן</th><th scope="col">בפועל</th></tr></thead><tbody>${movements}</tbody></table></div></section><section class="financial-table-section" aria-labelledby="home-balance-title"><h3 id="home-balance-title">יתרות</h3><div class="table-scroll"><table class="financial-table balance-table"><thead><tr><th scope="col">יתרה</th><th scope="col">מתוכנן<br>חודשי</th><th scope="col">בפועל<br>חודשי</th><th scope="col">יתרה<br>כוללת</th></tr></thead><tbody>${accounts}</tbody></table></div></section>`;
 }
 function expenseGroupSummary(){
@@ -365,7 +365,7 @@ function expenseGroupSummary(){
  const ratio=total>0&&Math.min(amounts.living,amounts.leisure)>=0?amounts.living/total:null;
  return `<section class="expense-groups" aria-label="פירוט הוצאות בפועל">
   ${ratio===null?'':`<div class="spend-bar" aria-hidden="true"><i style="width:${ratio*100}%"></i></div>`}
-  ${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><span>${label}</span><strong class="num">${money(amounts[group])}</strong></div>`).join('')}</section>`;
+  ${Object.entries(expenseGroupLabels).map(([group,label])=>`<div class="expense-group" data-expense-group="${group}"><span>${label}</span><strong class="num">${cardMoney(amounts[group])}</strong></div>`).join('')}</section>`;
 }
 function fitAmounts(){
  const tables=[...root.querySelectorAll('.financial-table')];
@@ -378,7 +378,7 @@ function fitAmounts(){
   }
   table.classList.add('stacked');
  }
- const targets=[...root.querySelectorAll('.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num')];
+ const targets=[...root.querySelectorAll('.plan-section-label strong,.stat b,.expense-group strong,.balance strong,.account-balance > strong,.expense-budget-heading strong,.amount,.summary strong,.summary p.num')];
  for(const el of targets)el.style.fontSize='';
  // Measure the whole group before writing styles to avoid a layout per row.
  let pending=targets.map(el=>({el,min:el.parentElement.matches('.account-balance')?9:11}));
@@ -387,12 +387,16 @@ function fitAmounts(){
    const {el,min}=item,width=el.clientWidth,needed=el.scrollWidth;
    if(!width||needed<=width+1)return false;
    const size=parseFloat(getComputedStyle(el).fontSize);
-   if(size<=min)return false;
+   if(size<=min||(item.size!==undefined&&size>item.size+0.1))return false;
    item.size=Math.max(min,Math.floor(size*width/needed*2)/2);
    return true;
   });
   for(const {el,size} of pending)el.style.fontSize=size+'px';
  }
+ // Keep planned and actual amounts at the same size when one needs shrinking.
+ const pair=root.querySelectorAll('.activity-summary>div>.num');
+ const sizes=[...pair].map(el=>parseFloat(el.style.fontSize)).filter(Number.isFinite);
+ if(sizes.length)for(const el of pair)el.style.fontSize=Math.min(...sizes)+'px';
 }
 let amountResizeFrame;
 window.addEventListener('resize',()=>{cancelAnimationFrame(amountResizeFrame);amountResizeFrame=requestAnimationFrame(fitAmounts)});
@@ -604,7 +608,7 @@ function plan(planned){
   const amount=planned[type],collapsed=collapsedPlanSections.has(type);
   const entries=rows.filter(p=>p.type===type);
   return `<section class="plan-section plan-section--${type}" aria-labelledby="plan-title-${type}">
-   <div class="section-head plan-section-head">${action('new-plan','הוספה',`data-type="${type}" aria-label="הוספת תכנון ${labels[type]}"`)}<button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${money(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button></div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${entries.length?`<ul class="plan-cards" aria-label="תכנון ${labels[type]}">${entries.map(planEntry).join('')}</ul>`:'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}${type==='expenses'?action('limit','תקציב לפי קטגוריה','type="button"','plan-limit'):''}</div></section>`;
+   <div class="section-head plan-section-head">${action('new-plan','הוספה',`data-type="${type}" aria-label="הוספת תכנון ${labels[type]}"`)}<button class="plan-section-toggle" type="button" data-action="toggle-plan-section" data-type="${type}" aria-expanded="${!collapsed}" aria-controls="plan-items-${type}"><span class="plan-section-icon">${icon(type)}</span><span class="plan-section-label"><span class="plan-section-title" role="heading" aria-level="3" id="plan-title-${type}">${labels[type]}</span><strong class="num">${cardMoney(amount)}</strong></span><span class="plan-section-chevron">${icon('down')}</span></button></div><div id="plan-items-${type}" ${collapsed?'hidden':''}>${entries.length?`<ul class="plan-cards" aria-label="תכנון ${labels[type]}">${entries.map(planEntry).join('')}</ul>`:'<p class="small muted plan-empty">אין פריטים מתוכננים</p>'}${type==='expenses'?action('limit','תקציב לפי קטגוריה','type="button"','plan-limit'):''}</div></section>`;
  }).join('');
  return `${monthlyPie(planned,true)}<div class="plan-sections">${sections}</div>`;
 }
@@ -629,7 +633,7 @@ function activity(type,t,planned){
   else if(due===today)dates.today.push(p);
   else dates.future.push(p);
  }
- return `<div class="summary activity-summary"><div><small>מתוכנן</small><p class="num">${money(planned[type])}</p></div><div><small>בפועל</small><strong class="num ${type}">${money(t[type])}</strong></div>
+ return `<div class="summary activity-summary"><div><small>מתוכנן</small><p class="num">${cardMoney(planned[type])}</p></div><div><small>בפועל</small><strong class="num ${type}">${cardMoney(t[type])}</strong></div>
   ${type==='expenses'?expenseGroupSummary():''}</div>`+
   (type==='expenses'?expenseTransactions(items):items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
   overdueSection(dates.overdue,'activity-overdue','באיחור')+
