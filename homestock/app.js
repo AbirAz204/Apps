@@ -497,7 +497,7 @@
     if (stillUsed) return Promise.resolve();
     return window.PantryDB.getAllBarcodes().then(function(catalog){
       if(catalog.some(function(product){return product.imageHash===hash;}))return;
-      delete imageMap[hash];return window.PantryDB.deleteImage(hash);
+      return window.PantryDB.deleteImage(hash).then(function(){delete imageMap[hash];});
     });
   }
 

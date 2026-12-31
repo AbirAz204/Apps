@@ -368,27 +368,21 @@
   // Identical photos (same SHA-256) are stored exactly once; inventory items
   // reference an image via item.imageHash. Records: { hash, full, thumb }.
   function imgLsRead() {
-    try {
-      return JSON.parse(localStorage.getItem(IMG_LS_KEY) || '{}') || {};
-    } catch (e) {
-      return {};
-    }
+    var map=readLocalJson(IMG_LS_KEY, '{}');
+    if(map===null)map={}; // Preserve the legacy empty value.
+    if(!map || typeof map!=='object' || Array.isArray(map))throw new Error('invalid-storage');
+    return map;
   }
   function imgLsWrite(map) {
-    try {
-      localStorage.setItem(IMG_LS_KEY, JSON.stringify(map || {}));
-    } catch (e) {}
+    localStorage.setItem(IMG_LS_KEY, JSON.stringify(map || {}));
   }
 
   function getAllImages() {
     if (!scoped()) return scopeError();
     if (!useIDB) {
-      var map = imgLsRead();
-      return Promise.resolve(
-        Object.keys(map).map(function (k) {
-          return map[k];
-        })
-      );
+      return Promise.resolve().then(function(){
+        var map=imgLsRead();return Object.keys(map).map(function(k){return map[k];});
+      });
     }
     return tx('readonly', IMG_STORE).then(function (store) {
       return new Promise(function (resolve, reject) {
@@ -407,17 +401,13 @@
     if (!scoped()) return scopeError();
     if (!hash) return Promise.resolve(null);
     if (!useIDB) {
-      return Promise.resolve(imgLsRead()[hash] || null);
+      return Promise.resolve().then(function(){return imgLsRead()[hash] || null;});
     }
     return tx('readonly', IMG_STORE).then(function (store) {
-      return new Promise(function (resolve) {
+      return new Promise(function (resolve, reject) {
         var req = store.get(hash);
-        req.onsuccess = function () {
-          resolve(req.result || null);
-        };
-        req.onerror = function () {
-          resolve(null);
-        };
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(new Error('storage')); };
       });
     });
   }
@@ -426,14 +416,12 @@
     if (!scoped()) return scopeError();
     if (!rec || !rec.hash) return Promise.resolve(null);
     if (!useIDB) {
-      var map = imgLsRead();
-      // Dedup-on-write: only store once per hash.
-      if (!map[rec.hash]) {
-        map[rec.hash] = rec;
-        try { localStorage.setItem(IMG_LS_KEY, JSON.stringify(map)); }
-        catch (e) { return Promise.reject(e); }
-      }
-      return Promise.resolve(rec);
+      return Promise.resolve().then(function(){
+        var map=imgLsRead();
+        // Dedup-on-write: only store once per hash.
+        if(!map[rec.hash]){map[rec.hash]=rec;imgLsWrite(map);}
+        return rec;
+      });
     }
     return openDB().then(function (db) {
       return new Promise(function (resolve, reject) {
@@ -450,22 +438,16 @@
     if (!scoped()) return scopeError();
     if (!hash) return Promise.resolve();
     if (!useIDB) {
-      var map = imgLsRead();
-      if (map[hash]) {
-        delete map[hash];
-        imgLsWrite(map);
-      }
-      return Promise.resolve();
+      return Promise.resolve().then(function(){
+        var map=imgLsRead();if(map[hash]){delete map[hash];imgLsWrite(map);}
+      });
     }
-    return tx('readwrite', IMG_STORE).then(function (store) {
-      return new Promise(function (resolve) {
-        var req = store.delete(hash);
-        req.onsuccess = function () {
-          resolve();
-        };
-        req.onerror = function () {
-          resolve();
-        };
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var transaction=db.transaction(IMG_STORE,'readwrite');
+        transaction.objectStore(IMG_STORE).delete(hash);
+        transaction.oncomplete=function(){resolve();};
+        transaction.onerror=transaction.onabort=function(){reject(transaction.error || new Error('image-storage'));};
       });
     });
   }

@@ -543,3 +543,22 @@ body :is(.sheet-close,.editor-delete,.stock-delete,.shopping-remove,.expense-rem
 @media(max-width:700px){.home-location-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-location-card{min-height:68px}.home-topbar .home-mobile-brand{display:flex}.home-topbar .brand-word{font-size:19px}.home-topbar .brand-mark{inline-size:30px;block-size:30px}.home-topbar{gap:8px}.home-topbar .header-add{flex-shrink:0}}
 
 .settings-simple .settings-section[hidden]{display:none}
+
+/* Polish the existing surfaces without changing their size or placement. */
+.home-location-card{background:#f5faf7;border-color:#cbded3;box-shadow:0 1px 2px #173f3010}
+.home-location-card strong{color:var(--primary-dark);font-variant-numeric:tabular-nums}
+.home-location-card small{color:#536f62}
+.location-tabs button:not([aria-pressed="true"]){background:#f8fbf9;border-color:#b7cfc1}
+.stock-search{border-color:#cbded3;background:#fbfdfb}
+.settings-simple .settings-action-row .settings-action{background:#f7fbf8;border-color:#8eae9b;box-shadow:0 1px 2px #173f3010}
+.kitchen-nav .nav-link.active{background:#edf6f0;color:var(--primary-dark)}
+.inventory-line .step-btn,.shopping-step .step-btn{border-radius:8px}
+:is(.home-location-card,.location-tabs button,.settings-action,.kitchen-button,.step-btn,.nav-link):focus-visible{outline:2px solid #176753;outline-offset:2px}
+@media(hover:hover){
+ .home-location-card:hover,.location-tabs button:not([aria-pressed="true"]):hover,.settings-simple .settings-action-row .settings-action:hover{background:#e8f4ec;border-color:#83ad94}
+ .inventory-line .step-btn:hover,.shopping-step .step-btn:hover{background:#e7f3eb}
+}
+:is(.home-location-card,.location-tabs button,.settings-action,.kitchen-button,.step-btn):active:not(:disabled){filter:brightness(.96)}
+@media(prefers-reduced-motion:reduce){:is(.home-location-card,.location-tabs button,.settings-action,.kitchen-button,.step-btn){transition:none}}
+.settings-action-list,.settings-action-row,.backup-file{min-width:0;max-width:100%}
+.backup-file{width:100%}
