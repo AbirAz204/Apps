@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const labels={
- name:'שם',amount:'סכום',place:'מקום',day:'יום בחודש',date:'תאריך',category:'קטגוריה',account:'חשבון',
+ note:'הערה',currency:'מטבע',name:'שם',amount:'סכום',place:'מקום',day:'יום בחודש',date:'תאריך',category:'קטגוריה',account:'חשבון',
  cycle:'תדירות',start:'חודש התחלה',end:'חודש סיום',status:'סטטוס',budget:'תקציב חודשי',meter:'פס התקדמות',
  used:'סכום שנוצל',left:'יתרה לניצול',goal:'מטרת חיסכון',part1:'מטרה 1',sum1:'סכום 1',part2:'מטרה 2',sum2:'סכום 2',
  link:'שיוך לתכנון',group:'מחיה או מותרות',source:'תכנון או תקציב',type:'סוג תנועה',detail:'קטגוריה או מטרה',actions:'כפתורי פעולה'
@@ -58,28 +58,44 @@ const variants=types.map(()=>0);
 const dateFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',year:'numeric'});
 function sample(){
  const n=variants[index];
- const item={account:'בנק',cycle:'כל חודש',start:'מינואר 2027',budget:'תקציב חודשי',actions:'אישור · שינוי · דילוג',...samples[index][n]};
+ const type=['הכנסה','הוצאה','תקציב','חיסכון','הכנסה','הוצאה','חיסכון'][index];
+ const item={type,note:n?'לבדיקה':'תשלום קבוע',currency:'שקל',account:'בנק',cycle:'כל חודש',start:'מינואר 2027',budget:'תקציב חודשי',actions:'אישור · שינוי · דילוג',...samples[index][n]};
  if(index===7)item.date=dateFormat.format(Date.now()-n*3*86400000).replaceAll('/','.');
  return item;
 }
 const direction=id=>['date','amount','sum1','sum2','meter'].includes(id)?'ltr':'auto';
-const defaults=types.map(([,pattern])=>pattern.split('|').map(row=>row.split(' ').map(id=>id==='-'?null:id)));
+// Earlier drafts stored a centered field alone or a right/left pair.
+function triple(row){
+ if(!Array.isArray(row))return row;
+ return row.length===1?[null,row[0],null]:row.length===2?[row[0],null,row[1]]:row;
+}
+const defaults=types.map(([,pattern])=>pattern.split('|').map(row=>triple(row.split(' ').map(id=>id==='-'?null:id))));
 const key='osh.card-layout.v1',json=JSON.stringify,clone=x=>JSON.parse(json(x));
 const undo=types.map(()=>[]),redo=types.map(()=>[]);
 let layouts=clone(defaults),index=0,selected=null,examples=true,drag=null;
-const flat=rows=>rows.flat().filter(Boolean).sort().join('|');
+const sides=['ימין','מרכז','שמאל'];
+const catalog=defaults.map(rows=>new Set([...rows.flat().filter(Boolean),'type','currency','note']));
+const custom=id=>typeof id==='string'&&id.startsWith('custom:');
+const label=id=>custom(id)?id.slice(7):labels[id];
+const escapeText=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function valid(rows,i){
- return Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&[1,2].includes(row.length)&&row.some(Boolean)&&row.every(k=>k===null||typeof k==='string'&&Object.hasOwn(labels,k)))&&flat(rows)===flat(defaults[i]);
+ if(!Array.isArray(rows)||!rows.every(row=>Array.isArray(row)&&row.length===3&&row.some(Boolean)))return false;
+ const ids=rows.flat().filter(k=>k!==null);
+ return ids.every(k=>catalog[i].has(k)||custom(k)&&label(k).trim()&&label(k).length<=36&&!Object.values(labels).includes(label(k)))&&new Set(ids).size===ids.length;
 }
 try{
  const data=JSON.parse(localStorage.getItem(key));
- if(data?.length===types.length&&data.every(valid)){layouts=data;$('saved').textContent='נשמר במכשיר'}
+ if(Array.isArray(data)&&data.length===types.length){
+  data.forEach((rows,i)=>{
+   if(!Array.isArray(rows))return;
+   const converted=rows.map(triple);
+   if(valid(converted,i))layouts[i]=converted;
+  });
+  $('saved').textContent='נשמר במכשיר';
+ }
 }catch{$('saved').textContent='שמירה זמנית'}
-function label(id){
- return labels[id];
-}
 const changed=i=>json(layouts[i])!==json(defaults[i]);
-const grid=()=>[...layouts[index],[null,null]];
+const grid=()=>[...layouts[index],[null,null,null]];
 function update(rows){
  rows=rows.filter(row=>row.some(Boolean));
  selected=null;
@@ -118,8 +134,9 @@ function pick(id){
   cell.setAttribute('aria-pressed',String(active));
  }
  $('board').classList.toggle('moving',!!selected);
- $('hint').textContent=selected?'לחצו על מקום פנוי או על שדה להחלפה.':'גררו מהנקודות או לחצו על שדה ואז על יעד.';
- $('center').disabled=!selected;
+ $('hint').textContent=selected?'לחצו על מקום פנוי או על שדה להחלפה.':'לחצו על ＋ להוספה או על שדה להסרה ולהזזה.';
+ $('selection').hidden=!selected;
+ $('remove').textContent=selected?'הסרת '+label(selected):'הסרה';
 }
 function preview(){
  const item=sample();
@@ -131,17 +148,21 @@ function preview(){
  $('caption').textContent=examples?'נתוני דמה בלבד. שדות שאינם רלוונטיים מוסתרים.':'הסידור שבחרתם, ללא נתונים.';
  $('preview').style.setProperty('--accent',['#157259','#a94237','#a94237','#355caa','#157259','#a94237','#355caa','#a94237'][index]);
  function part(id,left){
-  if(!id||examples&&!item[id])return '<span></span>';
-  const value=examples?item[id]:label(id);
+  if(!id||examples&&!custom(id)&&!item[id])return '<span></span>';
+  const value=escapeText(examples&&!custom(id)?item[id]:label(id));
   const style=id==='name'?'main':id==='amount'?'main amount':id==='meter'?'meter':id==='actions'?'action':
    ['category','group','account','link','status','budget','source','goal','detail'].includes(id)?'tag':'';
   const dir=examples?direction(id):'auto';
   return '<span class="'+style+(left?' left':'')+'"><bdi dir="'+dir+'">'+value+'</bdi></span>';
  }
  $('preview').innerHTML=layouts[index].map(row=>{
-  if(examples&&row.every(k=>!item[k]))return '';
-  return '<div class="line'+(row.length===1?' full':'')+'">'+part(row[0],false)+(row.length===2?part(row[1],true):'')+'</div>';
- }).join('');
+  const visible=row.map(id=>examples&&!custom(id)&&!item[id]?null:id);
+  const [right,middle,left]=visible;
+  if(!visible.some(Boolean))return '';
+  if(!middle)return '<div class="line">'+part(right,false)+part(left,true)+'</div>';
+  if(!right&&!left)return '<div class="line full">'+part(middle,false)+'</div>';
+  return '<div class="line triple">'+part(right,false)+part(middle,false)+part(left,true)+'</div>';
+ }).join('')||'<p>אין שדות להצגה בדוגמה הזו.</p>';
 }
 function render(){
  const count=types.filter((_,i)=>changed(i)).length;
@@ -153,10 +174,10 @@ function render(){
  $('reset').disabled=!changed(index);
  const item=sample();
  $('board').innerHTML=grid().map((row,r)=>row.map((id,c)=>{
-  const side=row.length===1?'מרכז':c?'שמאל':'ימין';
-  const name=id?label(id):'מקום פנוי';
+  const side=sides[c];
+  const name=id?escapeText(label(id)):'הוספת שדה';
   const hint=examples&&item[id]&&name!==item[id]?`<bdi dir="${direction(id)}">${item[id]}</bdi>`:'';
-  return `<button data-pos="${r}:${c}" data-field="${id||''}" class="field ${row.length===1?'full':c?'left':'right'} ${id?'':'empty'}" aria-label="${name}, ${side}, שורה ${r+1}">${id?'<span class="grip" aria-hidden="true"></span><span class="value">'+name+hint+'</span>':'＋'}</button>`;
+  return `<button data-pos="${r}:${c}" data-field="${escapeText(id||'')}" class="field ${c===1?'middle':c===2?'left':'right'} ${id?'':'empty'}" aria-label="${name}, ${side}, שורה ${r+1}">${id?'<span class="grip" aria-hidden="true"></span><span class="value">'+name+hint+'</span>':'＋'}</button>`;
  }).join('')).join('');
  $('next').textContent=index===7?'שיתוף כל הכרטיסים':'הבא · '+types[index+1][0]+' ←';
  pick(null);preview();
@@ -198,8 +219,49 @@ $('reset').onclick=()=>update(clone(defaults[index]));
 $('center').onclick=()=>{
  if(!selected)return;
  const rows=clone(layouts[index]),[r,c]=position(selected);
- rows[r][c]=null;rows.splice(r,0,[selected]);update(rows);
+ rows[r][c]=null;rows.splice(r,0,[null,selected,null]);update(rows);
 };
+$('cancel').onclick=()=>pick(null);
+$('remove').onclick=()=>{
+ if(!selected)return;
+ const rows=clone(layouts[index]),[r,c]=position(selected);
+ rows[r][c]=null;
+ update(rows);
+};
+function openPicker(pos){
+ const [r,c]=pos.split(':').map(Number);
+ $('pickTitle').textContent='הוספת שדה · '+sides[c]+' · שורה '+(r+1);
+ $('custom').value='';
+ $('pickNote').textContent='שם השדה ייכלל בשיתוף. אל תזינו מידע אישי.';
+ function insert(id){
+  if(position(id))return;
+  const rows=clone(grid());
+  rows[r][c]=id;
+  $('picker').close();
+  update(rows);
+  $('board').querySelector('[data-pos="'+pos+'"]').focus({preventScroll:true});
+ }
+ $('choices').replaceChildren();
+ for(const id of catalog[index]){
+  if(position(id))continue;
+  const button=document.createElement('button');
+  button.textContent=label(id);
+  button.onclick=()=>insert(id);
+  $('choices').append(button);
+ }
+ $('add').onclick=()=>{
+  const name=$('custom').value.trim().replace(/\s+/g,' ');
+  const known=Object.keys(labels).find(id=>label(id)===name);
+  const id=known||'custom:'+name;
+  if(!name)$('pickNote').textContent='הקלידו שם לשדה.';
+  else if(position(id))$('pickNote').textContent='השדה כבר מופיע בכרטיס.';
+  else if(known&&!catalog[index].has(id))$('pickNote').textContent='השדה הזה שייך לסוג כרטיס אחר.';
+  else insert(id);
+ };
+ $('picker').showModal();
+}
+$('custom').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('add').click()};
+$('closePicker').onclick=()=>$('picker').close();
 let ignoreClick=false;
 $('board').onclick=e=>{
  if(ignoreClick||drag)return;
@@ -208,7 +270,7 @@ $('board').onclick=e=>{
  const id=cell.dataset.field;
  if(selected&&id!==selected)move(selected,cell.dataset.pos);
  else if(id)pick(id);
- else $('hint').textContent='בחרו קודם את השדה שתרצו להעביר לכאן.';
+ else openPicker(cell.dataset.pos);
 };
 $('board').onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||drag)return;
@@ -248,12 +310,15 @@ function stop(e){
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('board').addEventListener(event,stop);
 document.addEventListener('keydown',e=>{
- if($('send').open||drag)return;
+ if($('send').open||$('picker').open||drag)return;
  if(e.key==='Escape')pick(null);
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
 });
 function output(){
- return Object.fromEntries(layouts.map((rows,i)=>[types[i][0],rows.map(row=>row.length===1?{'מרכז':label(row[0])}:{'ימין':row[0]?label(row[0]):null,'שמאל':row[1]?label(row[1]):null})]));
+ return Object.fromEntries(layouts.map((rows,i)=>[types[i][0],rows.map(([right,middle,left])=>{
+  if(!right&&!left)return {'מרכז':label(middle)};
+  return {'ימין':right?label(right):null,...(middle?{'מרכז':label(middle)}:{}),'שמאל':left?label(left):null};
+ })]));
 }
 $('share').onclick=()=>{$('manual').hidden=true;$('feedback').textContent='';$('send').showModal()};
 $('dismiss').onclick=()=>$('send').close();

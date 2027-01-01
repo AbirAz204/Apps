@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#f7f6f2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Osh · סידור כרטיסים</title>
-<link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./cards.css?v=1.17.56">
-<script defer src="./cards.js?v=1.17.56"></script>
+<link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./cards.css?v=1.17.57">
+<script defer src="./cards.js?v=1.17.57"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -28,9 +28,11 @@
    </div>
    <p id="hint" aria-live="polite"></p>
    <div class="examples"><button id="example" aria-pressed="true">הצגת דוגמאות</button><button id="alternate">דוגמה נוספת</button></div>
-   <div class="sides"><span>ימין</span><span>שמאל</span></div>
+   <div class="sides"><span>ימין</span><span>מרכז</span><span>שמאל</span></div>
    <div id="board"></div>
-   <button id="center" disabled>פריסה במרכז בשורה נפרדת</button>
+   <div id="selection" hidden>
+    <button id="remove">הסרת שדה</button><button id="center">מרכז בשורה נפרדת</button><button id="cancel" aria-label="ביטול בחירה">×</button>
+   </div>
   </section>
   <aside>
    <div class="tools"><h2>תצוגה מקדימה</h2><small id="sampleTitle"></small></div>
@@ -41,9 +43,16 @@
  </div>
  <footer>זהו עורך נפרד. השינויים נשמרים בדפדפן הזה בלבד ואינם משנים את הכרטיסים ב־Osh.</footer>
 </main>
+<dialog id="picker" aria-labelledby="pickTitle">
+ <div class="tools"><h2 id="pickTitle"></h2><button id="closePicker" aria-label="סגירה">×</button></div>
+ <div id="choices"></div>
+ <label for="custom">שם שדה חדש</label>
+ <div class="add"><input id="custom" maxlength="36" placeholder="למשל, אמצעי תשלום" autocomplete="off"><button id="add" class="primary">הוספה</button></div>
+ <p id="pickNote" role="status"></p>
+</dialog>
 <dialog id="send" aria-labelledby="sendTitle">
  <div class="tools"><h2 id="sendTitle">שיתוף העיצוב</h2><button id="dismiss" aria-label="סגירה">×</button></div>
- <p>אפשר להעתיק את הסידור ולהדביק בצ׳אט, או להוריד קובץ ולצרף אותו. נכללים כל שמונת הכרטיסים, בלי סכומים או נתונים אישיים.</p>
+ <p>אפשר להעתיק את הסידור ולהדביק בצ׳אט, או להוריד קובץ ולצרף אותו. נכללים כל שמונת הכרטיסים, כולל שמות שדות שהוספתם, בלי נתוני הדוגמאות.</p>
  <button id="copy" class="primary">העתקה לצ׳אט</button>
  <button id="download">הורדת קובץ העיצוב</button>
  <textarea id="manual" readonly hidden aria-label="העתקה ידנית"></textarea>
