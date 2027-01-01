@@ -218,7 +218,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,placeLookup,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.49';
+const VERSION='1.17.50';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -1354,6 +1354,10 @@ function confirmDate(p, date) {
 // Mirrors the in-app quick confirm and skip actions, with the date passed in explicitly.
 function applyIntent(db, intent, date) {
   if (intent.action === 'test') return { status: 'test' };
+  if (!validIntent(intent)) return { status: 'failed' };
+  // The sender can materialize this month's recurring plan before the app is opened.
+  const month = date.slice(0, 7);
+  if (!db.entities[intent.planId] && intent.planId.startsWith('planned:' + month + ':')) M.ensureMonth(db, month);
   const p = db.entities[intent.planId];
   if (!p || p.deleted || p.kind !== 'planned') return { status: 'missing', planId: intent.planId };
   const info = { planId: p.id, name: String(p.name || '').slice(0, 80), amount: p.amount, type: p.type };

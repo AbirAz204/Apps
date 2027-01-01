@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.49';
-import * as M from './model.js?v=1.17.49';
-import {xlsx} from './xlsx.js?v=1.17.49';
-import * as V from './vault.js?v=1.17.49';
-import * as S from './sync.js?v=1.17.49';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.49';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.49';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.49';
-import {startUpdates} from './updates.js?v=1.17.49';
-import * as P from './push.js?v=1.17.49';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.50';
+import * as M from './model.js?v=1.17.50';
+import {xlsx} from './xlsx.js?v=1.17.50';
+import * as V from './vault.js?v=1.17.50';
+import * as S from './sync.js?v=1.17.50';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.50';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.50';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.50';
+import {startUpdates} from './updates.js?v=1.17.50';
+import * as P from './push.js?v=1.17.50';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -132,6 +132,39 @@ document.addEventListener('beforeinput',event=>{
 const brand=()=>`<div class="brand"><img src="./logo.svg?v=${M.VERSION}" alt=""><div class="brand-name">Osh<small dir="ltr">v${M.VERSION}</small></div></div>`;
 let undoState=null,baseline=null,toastTimer;
 let smartRequested=location.hash==='#smart';
+let requestedPlan='';
+function requestReview(id){
+ if(typeof id!=='string'||!/^[-\w:.]{1,200}$/.test(id))return;
+ requestedPlan=id;
+ if(db&&key&&!modal.open&&!syncing)resumeReview();
+}
+function readReviewLink(){
+ if(!location.hash.startsWith('#review='))return;
+ const id=new URLSearchParams(location.hash.slice(1)).get('review');
+ routes.replaceState(routes.state,'',location.pathname+location.search);
+ requestReview(id);
+}
+function resumeReview(){
+ if(!requestedPlan||!db||!key||modal.open||syncing)return;
+ if(db.connection&&navigator.onLine){sync().catch(()=>{});return}
+ showReview();
+}
+function showReview(){
+ if(!requestedPlan||!db||!key||modal.open||syncing)return;
+ const id=requestedPlan;
+ requestedPlan='';
+ if(syncHealth==='conflict'||syncHealth==='error'){toast('יש לסנכרן את הנתונים לפני שינוי התנועה');return}
+ const current=M.monthNow();
+ if(!db.entities[id]&&id.startsWith('planned:'+current+':'))M.ensureMonth(db,current);
+ const plan=db.entities[id];
+ if(!plan||plan.deleted||plan.kind!=='planned'||!M.planAwaitsConfirmation(db,plan)){
+  toast('התנועה כבר טופלה או אינה זמינה');return;
+ }
+ month=plan.month;view=plan.type;render();
+ reviewConfirmation(plan,false,true);
+}
+readReviewLink();
+window.addEventListener('hashchange',readReviewLink);
 function revealSmart(){
  if(!smartRequested||!db||!key||modal.open)return;
  smartRequested=false;
@@ -141,6 +174,7 @@ function revealSmart(){
  card.open=true;card.querySelector('details').open=true;
 }
 navigator.serviceWorker?.addEventListener('message',event=>{
+ if(event.data?.type==='osh-review')requestReview(event.data.planId);
  if(event.data?.type==='osh-smart'){
   smartRequested=true;revealSmart();
  }
@@ -263,7 +297,7 @@ function sheet(title,body,variant='',origin=null){
  }else modal.style.removeProperty('transform-origin');
 }
 function close(){sheetParents.length=0;if(modal.open){modal.close();leaveSheet()}modal.replaceChildren();lastFocus?.isConnected&&lastFocus.focus({preventScroll:true})}
-modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();revealSmart()}});
+modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();revealSmart();resumeReview()}});
 modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissSheet()});
 function dismissSheet(back=false){
  if(modal.querySelector('.leave-form[open]'))return;
@@ -1130,7 +1164,7 @@ function deletePlannedForm(id,target){
 }
 const quickDrafts=new WeakMap();
 function planConfirmationDate(p){return p.month===M.monthNow()?M.today():M.confirmationDate(p)}
-function reviewConfirmation(p,quick=false){
+function reviewConfirmation(p,quick=false,notification=false){
  const index=M.duplicateIndex(db,p.month);
  const matches=values=>index.get(M.duplicateKey({...p,...values,currency:'ILS'}))||[];
  const initial={amount:p.amount,date:planConfirmationDate(p)};
@@ -1142,9 +1176,15 @@ function reviewConfirmation(p,quick=false){
   <label>סכום בשקלים${numberInput('amount',p.amount/100)}</label>
   <label>תאריך<input name="date" type="date" required value="${initial.date}" min="${p.month}-01" max="${M.dateFor(p.month,31)}"></label>
   <div data-duplicates aria-live="polite"></div>
-  <div class="edit-actions"><button class="primary wide" type="submit">אישור ושמירה</button></div>
+  <div class="edit-actions"><button class="primary wide" type="submit">אישור ושמירה</button>
+  ${notification?'<button type="button" data-review-skip>דילוג החודש</button>':''}</div>
  </form>`);
  const form=modal.querySelector('form'),panel=form.querySelector('[data-duplicates]'),save=form.querySelector('.primary');
+ form.querySelector('[data-review-skip]')?.addEventListener('click',async()=>{
+  const current=db.entities[p.id];
+  if(!current||current.deleted||!M.planAwaitsConfirmation(db,current)){close();toast('התנועה כבר טופלה');return}
+  M.put(db,{...current,status:'skipped'});close();await changed('דולג בחודש הזה').catch(err);
+ });
  const read=()=>({amount:parseAmountInput(form.elements.amount.value),date:form.elements.date.value});
  function refresh(){
   let rows=[];
@@ -1636,7 +1676,7 @@ async function sync({interactive=false,fromSettings=false}={}){
  }catch(error){
   if(active()){syncHealth='error';syncMessage=error.message;}
   throw error;
- }finally{syncing=false;refreshSyncStatus()}
+ }finally{syncing=false;refreshSyncStatus();showReview()}
 }
 async function activate(session){
  syncHealth='idle';syncMessage='';M.validate(session.data);key=session.key;raw=session.raw;db=session.data;restorePage();routeSession=crypto.randomUUID();
@@ -1645,7 +1685,7 @@ async function activate(session){
  if(epoch!==uiEpoch)return;
  if(!session.remembered&&!session.meta?.biometric){try{await rememberSession({...session,data:db})}catch{toast('לא ניתן לשמור את הכניסה בדפדפן הזה')}}
  if(epoch!==uiEpoch)return;
- render();revealSmart();refreshRates();if(db.connection)sync().catch(()=>{});
+ render();revealSmart();refreshRates();if(requestedPlan)resumeReview();else if(db.connection)sync().catch(()=>{});
 }
 async function boot(){
  const epoch=uiEpoch;
@@ -1721,7 +1761,7 @@ async function unlockBiometric(button){
     if(alert){alert.className='errorbox';alert.textContent=error.name==='NotAllowedError'?'הפתיחה בוטלה או לא הושלמה. אפשר לנסות שוב או להיכנס לחשבון.':error.message||'לא ניתן לפתוח באמצעות המכשיר. אפשר להיכנס לחשבון.'}
   }finally{controls.forEach(control=>{if(control.isConnected)control.disabled=V.attempts()>=5})}
 }
-async function lock({forget=true}={}){uiEpoch++;baseline=null;toast('');clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
+async function lock({forget=true}={}){if(forget)requestedPlan='';uiEpoch++;baseline=null;toast('');clearTimeout(autoTimer);close();const pending=saving;if(forget)P.disable(db?.connection).catch(()=>{});key=null;raw=null;db=null;const forgetting=forget?forgetSession():Promise.resolve();auth();try{await Promise.all([pending,forgetting])}catch{}}
 
 let refreshingEpoch=null;
 async function refreshRates(){

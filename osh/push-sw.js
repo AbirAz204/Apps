@@ -28,11 +28,17 @@
     if (!payload || payload.kind !== 'digest' || !Array.isArray(payload.items) || !payload.items.length) {
       return [{ title: 'Osh', tag: 'osh-fallback', options: { ...base, body: 'יש פריטים לטיפול', data: { url: SCOPE_URL() } } }];
     }
+    const limit = root.Notification?.maxActions ?? 3;
+    const confirm = { action: 'confirm', title: 'אישור' };
+    const edit = { action: 'edit', title: 'שינוי' };
+    const skip = { action: 'skip', title: 'דילוג' };
+    const actions = limit >= 3 ? [confirm, edit, skip] : [confirm, skip].slice(0, limit);
+    const hint = limit >= 3 ? '' : limit === 2 ? ' · לשינוי לחצו כאן' : ' · לחצו לאפשרויות';
     return payload.items.map(item => ({
-      title: item.overdue ? 'באיחור' : 'מתוכנן להיום', tag: 'osh-item-' + item.id,
+      title: (item.overdue ? 'באיחור' : 'מתוכנן להיום') + hint, tag: 'osh-item-' + item.id,
       options: {
         ...base, body: `${item.name} · ${amount(item.amount)}`, requireInteraction: true,
-        actions: [{ action: 'confirm', title: 'אשר' }, { action: 'skip', title: 'דלג' }],
+        actions,
         data: { planId: item.id, url: SCOPE_URL() }
       }
     }));
@@ -138,16 +144,18 @@
       }
       return;
     }
-    const url = data.url || SCOPE_URL();
+    const review = data.planId && (event.action === 'edit' || !event.action);
+    const url = review ? SCOPE_URL() + '#review=' + encodeURIComponent(data.planId) : data.url || SCOPE_URL();
     const windows = await root.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) if (client.url.startsWith(SCOPE_URL()) && 'focus' in client) {
-      if (tag === 'osh-smart') client.postMessage({type:'osh-smart'});
+      if (review) client.postMessage({type:'osh-review', planId:data.planId});
+      else if (tag === 'osh-smart') client.postMessage({type:'osh-smart'});
       return client.focus();
     }
     return root.clients.openWindow(url);
   }
 
-  root.OshPush = { render, sendIntent, putIntent, directApply, actWith, act };
+  root.OshPush = { render, onClick, sendIntent, putIntent, directApply, actWith, act };
   if (typeof root.addEventListener === 'function' && root.registration) {
     root.addEventListener('push', event => event.waitUntil(onPush(event)));
     root.addEventListener('notificationclick', event => event.waitUntil(onClick(event)));
