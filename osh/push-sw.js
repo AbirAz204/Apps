@@ -147,7 +147,7 @@
     const review = data.planId && (event.action === 'edit' || !event.action);
     const url = review ? SCOPE_URL() + '#review=' + encodeURIComponent(data.planId) : data.url || SCOPE_URL();
     const windows = await root.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) if (client.url.startsWith(SCOPE_URL()) && 'focus' in client) {
+    for (const client of windows) if (client.url.startsWith(SCOPE_URL()) && !client.url.startsWith(SCOPE_URL() + 'cards.html') && 'focus' in client) {
       if (review) client.postMessage({type:'osh-review', planId:data.planId});
       else if (tag === 'osh-smart') client.postMessage({type:'osh-smart'});
       return client.focus();

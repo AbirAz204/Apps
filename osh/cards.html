@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f6f2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Osh · סידור כרטיסים</title>
+<link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./cards.css">
+<script defer src="./cards.js"></script>
+</head>
+<body>
+<header><div class="bar">
+ <div class="brand"><img src="./logo.svg" alt="">Osh</div>
+ <span id="saved">טיוטה מקומית</span>
+ <button id="share" class="primary">שיתוף העיצוב <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7"/></svg></button>
+</div></header>
+<main>
+ <div class="heading"><h1>סידור כרטיסים</h1><span id="count"></span></div>
+ <nav id="types" aria-label="סוג הכרטיס"></nav>
+ <div class="workspace">
+  <section>
+   <div class="tools"><h2 id="title"></h2>
+    <button id="undo" aria-label="ביטול פעולה" title="ביטול פעולה"><svg viewBox="0 0 24 24"><path d="M15 5l5 5-5 5m5-5H9Q3 10 3 16v3"/></svg></button>
+    <button id="redo" aria-label="ביצוע מחדש" title="ביצוע מחדש"><svg viewBox="0 0 24 24"><path d="M9 5l-5 5 5 5M4 10h11q6 0 6 6v3"/></svg></button>
+    <button id="reset">איפוס כרטיס</button>
+   </div>
+   <p id="hint" aria-live="polite"></p>
+   <div class="sides"><span>ימין</span><span>שמאל</span></div>
+   <div id="board"></div>
+   <button id="center" disabled>פריסה במרכז בשורה נפרדת</button>
+  </section>
+  <aside>
+   <div class="tools"><h2>תצוגה מקדימה</h2><button id="example" aria-pressed="false">הצגת דוגמה</button></div>
+   <div id="preview"></div>
+   <p id="caption">כך ייראה סדר השדות בכרטיס.</p>
+   <button id="next"></button>
+  </aside>
+ </div>
+ <footer>זהו עורך נפרד. השינויים נשמרים בדפדפן הזה בלבד ואינם משנים את הכרטיסים ב־Osh.</footer>
+</main>
+<dialog id="send" aria-labelledby="sendTitle">
+ <div class="tools"><h2 id="sendTitle">שיתוף העיצוב</h2><button id="dismiss" aria-label="סגירה">×</button></div>
+ <p>אפשר להעתיק את הסידור ולהדביק בצ׳אט, או להוריד קובץ ולצרף אותו. נכללים כל שמונת הכרטיסים, בלי סכומים או נתונים אישיים.</p>
+ <button id="copy" class="primary">העתקה לצ׳אט</button>
+ <button id="download">הורדת קובץ העיצוב</button>
+ <textarea id="manual" readonly hidden aria-label="העתקה ידנית"></textarea>
+ <p id="feedback" role="status"></p>
+</dialog>
+<noscript>יש להפעיל JavaScript כדי לערוך כרטיסים.</noscript>
+</body></html>
