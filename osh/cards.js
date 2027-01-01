@@ -167,10 +167,15 @@ function stop(e){
  const current=drag;drag=null;
  if(!current.ghost)return;
  current.ghost.remove();current.over?.classList.remove('over');
- ignoreClick=true;setTimeout(()=>ignoreClick=false,0);
+ // Keep the touched node connected through touchend, or mobile browsers
+ // can suppress the next tap when a drop replaces the board on pointerup.
+ ignoreClick=true;
  const cell=under(e);
- if(e.type==='pointerup'&&cell)move(current.id,cell.dataset.pos);
- else pick(null);
+ setTimeout(()=>{
+  ignoreClick=false;
+  if(e.type==='pointerup'&&cell?.isConnected)move(current.id,cell.dataset.pos);
+  else pick(null);
+ },0);
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('board').addEventListener(event,stop);
 document.addEventListener('keydown',e=>{
