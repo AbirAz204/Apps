@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.48';
-import * as M from './model.js?v=1.17.48';
-import {xlsx} from './xlsx.js?v=1.17.48';
-import * as V from './vault.js?v=1.17.48';
-import * as S from './sync.js?v=1.17.48';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.48';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.48';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.48';
-import {startUpdates} from './updates.js?v=1.17.48';
-import * as P from './push.js?v=1.17.48';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.49';
+import * as M from './model.js?v=1.17.49';
+import {xlsx} from './xlsx.js?v=1.17.49';
+import * as V from './vault.js?v=1.17.49';
+import * as S from './sync.js?v=1.17.49';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.49';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.49';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.49';
+import {startUpdates} from './updates.js?v=1.17.49';
+import * as P from './push.js?v=1.17.49';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -1466,7 +1466,7 @@ async function refreshNotificationControls(){
  stateLabel.textContent=state.enabled?String(state.hour).padStart(2,'0')+':00':'כבוי';
  if(!state.enabled){container.innerHTML=`${action('notification-on','הפעלת התראות','type="button"','notification-enable')}`;return}
  const hours=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.hour?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
- container.innerHTML=`<label class="check"><input type="checkbox" data-smart ${db.entities['osh:smart']?.enabled?'checked':''}>התראות חכמות בכל המכשירים</label><div class="notification-hour"><label for="notification-hour">שעת תזכורת</label><select dir="ltr" id="notification-hour" data-notification-hour>${hours}</select>${action('notification-save','שמירה','type="button"')}</div><div class="settings-export">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`;
+ container.innerHTML=`<label class="check"><input type="checkbox" data-smart ${db.entities['osh:smart']?.enabled?'checked':''}>התראות נוספות על יתרה, תקציב ומנויים</label><div class="notification-hour"><label for="notification-hour">שעת יעד לתזכורות</label><select dir="ltr" id="notification-hour" data-notification-hour>${hours}</select>${action('notification-save','שמירה','type="button"')}</div><div class="settings-export">${action('notification-test','התראת ניסיון','type="button"')}${action('notification-off','כיבוי התראות','type="button"','danger')}</div>`;
 }
 
 function notificationFeedback(text){

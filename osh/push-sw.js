@@ -1,16 +1,14 @@
 /* Osh push handlers. Loaded by sw.js with importScripts. Classic script, no imports. */
 (function (root) {
   const DB = 'osh-push', STORE = 'config', KEY = 'current';
-  const TYPES = { income: 'הכנסה', expenses: 'הוצאה', savings: 'חיסכון' };
   const SCOPE_URL = () => (root.registration && root.registration.scope) || './';
   const amount = minor => new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format((Number(minor) || 0) / 100);
-  const line = item => `${item.overdue ? 'באיחור · ' : ''}${TYPES[item.type] || ''} · ${item.name} · ${amount(item.amount)}`;
   const base = { lang: 'he', dir: 'rtl', icon: './icon-192.png', badge: './badge-96.png' };
 
   // Pure: turns a push payload into notification specs. Always returns at least one.
   function render(payload) {
     if (payload?.kind === 'digest' && Array.isArray(payload.smart) && payload.smart.length) {
-      const text = { bank:'סיכון ליתרה שלילית', budget:'חריגה צפויה מתקציב', renewal:'מנוי מתחדש מחר', week:'סיכום שבועי מוכן', month:'סיכום חודשי מוכן' };
+      const text = { bank:'סיכון ליתרה שלילית', budget:'חריגה צפויה מתקציב', renewal:'מנוי מתחדש מחר' };
       const specs = payload.items?.length ? render({ ...payload, smart:null }) : [];
       const body = payload.smart.map(k=>text[k]).filter(Boolean).join(' · ');
       if (body) specs.push({ title:'עדכונים מ־Osh', tag:'osh-smart', options:{ ...base, body, data:{ url:SCOPE_URL()+'#smart' } } });
@@ -28,16 +26,9 @@
       }];
     }
     if (!payload || payload.kind !== 'digest' || !Array.isArray(payload.items) || !payload.items.length) {
-      return [{ title: 'Osh', tag: 'osh-summary', options: { ...base, body: 'יש פריטים לטיפול', data: { url: SCOPE_URL() } } }];
+      return [{ title: 'Osh', tag: 'osh-fallback', options: { ...base, body: 'יש פריטים לטיפול', data: { url: SCOPE_URL() } } }];
     }
-    const items = payload.items, today = items.filter(i => !i.overdue).length, late = items.length - today;
-    const total = Math.max(payload.total || items.length, items.length);
-    const parts = [];
-    if (today) parts.push(`${today} להיום`);
-    if (late) parts.push(`${late} באיחור`);
-    const lines = items.slice(0, 6).map(line);
-    if (total > lines.length) lines.push(`ועוד ${total - lines.length}`);
-    const specs = items.slice(0, 3).map(item => ({
+    return payload.items.map(item => ({
       title: item.overdue ? 'באיחור' : 'מתוכנן להיום', tag: 'osh-item-' + item.id,
       options: {
         ...base, body: `${item.name} · ${amount(item.amount)}`, requireInteraction: true,
@@ -45,9 +36,6 @@
         data: { planId: item.id, url: SCOPE_URL() }
       }
     }));
-    // With three items or fewer every item already has its own notification; a summary would just repeat them.
-    if (total > specs.length) specs.push({ title: 'Osh · ' + parts.join(' · '), tag: 'osh-summary', options: { ...base, body: lines.join('\n'), data: { url: SCOPE_URL() } } });
-    return specs;
   }
 
   function idb(mode, op) {

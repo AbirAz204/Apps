@@ -218,7 +218,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,placeLookup,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.48';
+const VERSION='1.17.49';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -1308,7 +1308,8 @@ const __notify=(()=>{const M=__model;
 // Shared, dependency-free notification logic. Runs in Node (sender and intent applier) and in tests.
 
 const NOTIFY_ZONE = 'Asia/Jerusalem';
-const MAX_ITEM_NOTIFICATIONS = 3;
+// Older installed workers summarize batches larger than three.
+const PUSH_BATCH_SIZE = 3;
 const ACTIONS = new Set(['confirm', 'skip']);
 const ID = /^[\w:.-]{1,200}$/;
 
@@ -1335,7 +1336,7 @@ function dueItems(db, date) {
 // Compact push payload; every visible string is rendered by the service worker.
 function digest(items, date) {
   if (!items.length) return null;
-  return { v: 1, kind: 'digest', date, total: items.length, items: items.slice(0, 8) };
+  return { v: 1, kind: 'digest', date, total: items.length, items };
 }
 
 function validIntent(intent) {
@@ -1365,6 +1366,6 @@ function applyIntent(db, intent, date) {
   return { status: 'skipped', ...info };
 }
 
-return {NOTIFY_ZONE,MAX_ITEM_NOTIFICATIONS,localParts,dueItems,digest,validIntent,confirmDate,applyIntent};})();
+return {NOTIFY_ZONE,PUSH_BATCH_SIZE,localParts,dueItems,digest,validIntent,confirmDate,applyIntent};})();
 root.OshCore={canonicalRepo:__repos.canonicalRepo,...__notify,...__vault,dateFor:__model.dateFor};
 })(typeof self!=='undefined'?self:globalThis);
