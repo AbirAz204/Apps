@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.50';
-export const VERSION='1.17.50';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.51';
+export const VERSION='1.17.51';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -76,8 +76,22 @@ function validateAccount(db,item){
  if(item.type==='income'||(item.type==='expenses'&&isFoodCategory(db.entities[item.category])))return;
  throw Error('תן־ביס זמין רק להכנסות תן־ביס ולהוצאות סופר, מזון ומסעדות');
 }
-const planFields=['type','name','amount','day','category','place','account','budget','goal'];
-const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='goal'?(p.type==='savings'?p.goal||'':''):k==='account'?accountOf(p):k==='budget'?p.type==='expenses'&&p.budget===true:p[k]??(k==='day'?null:'')]));
+const planFields=['type','name','amount','day','category','place','account','budget','goal','splits'];
+const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='splits'?(p.type==='savings'?p.splits||null:null):k==='goal'?(p.type==='savings'?p.goal||'':''):k==='account'?accountOf(p):k==='budget'?p.type==='expenses'&&p.budget===true:p[k]??(k==='day'?null:'')]));
+const samePlanFields=(a,b)=>planFields.every(k=>k==='splits'?JSON.stringify(a[k])===JSON.stringify(b[k]):a[k]===b[k]);
+export function validateSplits(item){
+ if(!item.splits)return;
+ if(item.type!=='savings'||item.goal||!Array.isArray(item.splits)||item.splits.length<2)throw Error('יש לבדוק את חלוקת החיסכון');
+ const seen=new Set();
+ let sum=0;
+ for(const row of item.splits){
+  const name=savingKey(row.name);
+  if(!name||seen.has(name))throw Error('יש להזין שם שונה לכל מטרה');
+  if(!Number.isSafeInteger(row.amount)||row.amount<=0)throw Error('יש להזין סכום חיובי לכל מטרה');
+  seen.add(name);sum+=row.amount;
+ }
+ if(!Number.isSafeInteger(sum)||sum!==item.amount)throw Error('סכום המטרות חייב להיות שווה לסכום ההפקדה');
+}
 export function templateAt(t,month){
  if(!t||t.deleted||(t.start&&month<t.start))return null;
  const change=[...(t.changes||[])].filter(c=>c.from<=month).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
@@ -220,7 +234,7 @@ function changeSchedule(db,t,from,values,active=true,until){
  for(const p of list(db,'planned').filter(p=>p.template===t.id&&p.month>=from&&['pending','skipped'].includes(p.status))){
   const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
   const currentFields=fieldsOf(p),priorFields=prior?fieldsOf(prior):null;
-  const overridden=p.monthlyOverride||!prior||planFields.some(k=>currentFields[k]!==priorFields[k]);
+  const overridden=p.monthlyOverride||!prior||!samePlanFields(currentFields,priorFields);
   if(overridden)continue;
   if(after)put(db,{...p,...fieldsOf(after)});
   else put(db,{...p,deleted:true,recurrenceStopped:true});
@@ -230,6 +244,7 @@ function changeSchedule(db,t,from,values,active=true,until){
 }
 export function savePlan(db,month,input){
  const values=fieldsOf(input);
+ validateSplits(values);
  if(!/^\d{4}-\d{2}$/.test(month)||!['income','expenses','savings'].includes(values.type)||!values.name.trim()||!Number.isSafeInteger(values.amount)||values.amount<=0||(values.day!==null&&(!Number.isInteger(values.day)||values.day<1||values.day>31)))throw Error('יש לבדוק את פרטי התכנון');
  const limited=input.scope==='limited';
  if(limited&&(!Number.isInteger(input.monthCount)||input.monthCount<2||input.monthCount>1200))throw Error('יש להזין מספר חודשים בין 2 ל־1200');
@@ -263,6 +278,7 @@ export function savePlanSchedule(db,month,input){
  if(!validMonth(first)||(frequency==='single'&&first===month))throw Error('יש לבחור חודש התחלה תקין');
  if(frequency==='limited'&&(!validMonth(end)||end<=first||index(end)-index(first)>1199))throw Error('יש לבחור חודש סיום אחרי חודש ההתחלה');
  const values=fieldsOf(input);
+ validateSplits(values);
  if(!['income','expenses','savings'].includes(values.type)||!values.name.trim()||!Number.isSafeInteger(values.amount)||values.amount<=0||(values.day!==null&&(!Number.isInteger(values.day)||values.day<1||values.day>31)))throw Error('יש לבדוק את פרטי התכנון');
  validateAccount(db,values);
  const work=copy(db),original=work.entities[input.id],template=original?.kind==='template'?original:work.entities[original?.template];
@@ -285,7 +301,7 @@ export function savePlanSchedule(db,month,input){
    const saved=put(work,{...template,changes});
    for(const p of list(work,'planned').filter(p=>p.template===saved.id&&p.month>month&&['pending','skipped'].includes(p.status))){
     const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
-    if(!prior||!after||p.monthlyOverride||planFields.some(k=>fieldsOf(p)[k]!==fieldsOf(prior)[k]))continue;
+    if(!prior||!after||p.monthlyOverride||!samePlanFields(fieldsOf(p),fieldsOf(prior)))continue;
     put(work,{...p,...fieldsOf(after)});
    }
   }else if(!occurrence)throw Error('יש לפתוח את החודש שבו התכנון מתחיל');
@@ -295,7 +311,7 @@ export function savePlanSchedule(db,month,input){
  if(first<month&&templateAt(template,month)&&planStart(work,{...template,month})===month){
   const period=planPeriod(work,{...template,month});
   const samePeriod=period.kind===frequency&&(frequency==='monthly'||(frequency==='limited'&&period.end===end));
-  const unchanged=planFields.every(k=>fieldsOf(occurrence||templateAt(template,month))[k]===values[k]);
+  const unchanged=samePlanFields(fieldsOf(occurrence||templateAt(template,month)),values);
   if(samePeriod&&unchanged){
    const changes=(template.changes||[]).filter(c=>c.from<first||c.from>=month)
     .map(c=>c.from===month?{...c,detailsOnly:true}:c);
@@ -325,7 +341,7 @@ export function savePlanSchedule(db,month,input){
  for(const p of list(work,'planned').filter(p=>p.template===saved.id&&p.month>=boundary)){
   if(p.status==='paid')continue;
   const prior=templateAt(before,p.month),after=templateAt(saved,p.month);
-  if(p.id!==occurrence?.id&&(p.monthlyOverride||(prior&&planFields.some(k=>fieldsOf(p)[k]!==fieldsOf(prior)[k]))))continue;
+  if(p.id!==occurrence?.id&&(p.monthlyOverride||(prior&&!samePlanFields(fieldsOf(p),fieldsOf(prior)))))continue;
   if(after)put(work,{...p,...fieldsOf(after)});else put(work,{...p,deleted:true,recurrenceStopped:true});
  }
  for(const m of list(work,'month').filter(x=>x.month>=boundary))materialize(work,saved,m.month);
@@ -518,6 +534,7 @@ function assertPlanMonth(p,t){
 }
 export function saveTransaction(db,values,autoMatch=true){
  const t={...values,kind:'transaction'};
+ validateSplits(t);
  if(t.refundOf&&t.inheritCategory&&t.category&&t.category!==transactionCategory(db,db.entities[t.id]||t))
   t.inheritCategory=false;
  if(t.type==='savings')t.account='bank';
@@ -669,32 +686,48 @@ export function duplicateIndex(db,month,excludeId){
  }
  return index;
 }
-export function linkConfirmation(db,id,transactionId,{amount,date}){
+export function linkConfirmation(db,id,transactionId,{amount,date,splits,goal}){
  const p=db.entities[id],t=db.entities[transactionId];
  if(!p||p.kind!=='planned'||p.deleted||!planAwaitsConfirmation(db,p)||
     !t||t.kind!=='transaction'||t.deleted||t.planned||t.refundOf||!duplicateKey(t)||
     duplicateKey(t)!==duplicateKey({...p,amount,date,currency:'ILS'}))
   throw Error('התנועה כבר אינה מתאימה לתכנון');
  assertPlanMonth(p,t);
- put(db,{...t,planned:id});
- put(db,{...p,status:'paid',transaction:t.id,linkedExisting:true});
+ const linked={...t,planned:id};
+ if(p.type==='savings'&&(splits||p.splits)){
+  const parts=splits===undefined?p.splits:splits;
+  if(!parts||goal)throw Error('יש לבדוק את החלוקה לפני הקישור');
+  if(t.goal||t.splits&&JSON.stringify(t.splits)!==JSON.stringify(parts))throw Error('לתנועה קיימת חלוקה שונה. יש להתאים אותה לפני הקישור');
+  linked.splits=parts;
+  validateSplits(linked);
+ }
+ put(db,linked);
+ put(db,{...p,status:'paid',transaction:t.id,linkedExisting:true,...(linked.splits&&!t.splits?{linkedSplits:linked.splits}:{})});
 }
 export function undoConfirmation(db,id){
  const p=db.entities[id],t=db.entities[p?.transaction];
  if(!p||p.deleted||p.status!=='paid'||!t||t.deleted||t.planned!==id)throw Error('האישור כבר אינו זמין');
  if(!p.linkedExisting){deleteTransaction(db,t.id);return}
- put(db,{...t,planned:null});
- put(db,{...p,status:'pending',transaction:null,linkedExisting:false});
+ const original={...t,planned:null};
+ const {linkedSplits,...plan}=p;
+ if(linkedSplits&&JSON.stringify(t.splits)===JSON.stringify(linkedSplits))delete original.splits;
+ put(db,original);
+ put(db,{...plan,status:'pending',transaction:null,linkedExisting:false});
 }
 export function confirmationDate(p){return dateFor(p.month,p.type==='expenses'||p.day==null?Number(today().slice(-2)):p.day)}
 export function confirm(db,id,changes={}){
  const p=db.entities[id];
- if(!p||p.deleted||!planAwaitsConfirmation(db,p))throw Error('הפריט כבר אושר או דולג');
+ if(!p||p.kind!=='planned'||p.deleted||!planAwaitsConfirmation(db,p))throw Error('הפריט כבר אושר או דולג');
  const originalId='transaction:'+p.id,occupied=db.entities[originalId];
  // An old confirmation can survive as a detached transaction in another month.
  const transactionId=occupied&&!occupied.deleted&&occupied.planned!==p.id?originalId+':'+p.rev:originalId;
  const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,...(p.type==='savings'&&p.goal?{goal:p.goal}:{}),amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:transactionId,planned:p.id};
- if(values.type==='savings')values.account='bank';
+ if(values.type==='savings'){
+  values.account='bank';
+  if(p.splits&&!Object.hasOwn(changes,'splits')&&!changes.goal)values.splits=p.splits;
+  if(values.splits)values.goal='';
+  validateSplits(values);
+ }
  assertPlanMonth(p,values);
  validateAccount(db,values);
  const t=put(db,values);
@@ -785,7 +818,8 @@ export function importBankBatch(db,month,items){
 export function recordEntry(db,t,planId){
  if(!planId)return saveTransaction(db,{...t,planned:null},false);
  if(!planMatches(db,t).some(p=>p.id===planId))throw Error('ההתאמה כבר אינה זמינה. יש לבדוק את התכנון');
- if(t.type==='savings'&&!t.goal&&db.entities[planId].goal)t={...t,goal:db.entities[planId].goal};
+ if(t.type==='savings'&&!t.goal&&!t.splits&&db.entities[planId].splits)t={...t,splits:db.entities[planId].splits};
+ if(t.type==='savings'&&!t.goal&&!t.splits&&db.entities[planId].goal)t={...t,goal:db.entities[planId].goal};
  return confirm(db,planId,t);
 }
 
@@ -980,7 +1014,18 @@ export function savingsPortfolio(db,month){
   if(amount===null){place.pending++;continue}
   const linked=t.planned&&db.entities[t.planned];
   const inherited=linked?.linkedExisting&&linked.transaction===t.id&&!linked.deleted?linked.goal:'';
-  add(place,t.goal||inherited,amount);
+  // A device still on the previous release may have confirmed without writing the split.
+  const parts=t.splits===undefined&&!t.goal&&linked?.transaction===t.id&&linked.amount===amount?linked.splits:t.splits;
+  if(parts?.length){
+   // Convert cumulative shares, so currency rounding never creates an extra agora.
+   let original=0,posted=0;
+   for(const row of parts){
+    original+=row.amount;
+    const through=ils({...t,amount:original});
+    add(place,row.name,through-posted);posted=through;
+   }
+   if(amount!==posted)add(place,'',amount-posted);
+  }else add(place,t.goal||inherited,amount);
  }
  for(const a of list(db,'saving-allocation')){
   if(a.month>month)continue;

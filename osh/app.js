@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.50';
-import * as M from './model.js?v=1.17.50';
-import {xlsx} from './xlsx.js?v=1.17.50';
-import * as V from './vault.js?v=1.17.50';
-import * as S from './sync.js?v=1.17.50';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.50';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.50';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.50';
-import {startUpdates} from './updates.js?v=1.17.50';
-import * as P from './push.js?v=1.17.50';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.51';
+import * as M from './model.js?v=1.17.51';
+import {xlsx} from './xlsx.js?v=1.17.51';
+import * as V from './vault.js?v=1.17.51';
+import * as S from './sync.js?v=1.17.51';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.51';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.51';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.51';
+import {startUpdates} from './updates.js?v=1.17.51';
+import * as P from './push.js?v=1.17.51';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -318,6 +318,7 @@ function dismissSheet(back=false){
 }
 function entryDetails(fields){
  return {name:fields.name.value,place:fields.place.value,account:fields.account?.value,
+  splits:[...fields].filter(e=>e.name==='partName').map(e=>({name:e.value,value:e.closest('div').querySelector('[name=partAmount]').value})),
   goal:fields.goal?.value,category:fields.category?.value,matchPlan:fields.matchPlan?.value};
 }
 function hasDraftChanges(form){
@@ -327,7 +328,7 @@ function hasDraftChanges(form){
  if(fields.amount.value||fields.currency.value!=='ILS'||fields.date.value!==fields.date.defaultValue)return true;
  return ['income','expenses','savings'].some(kind=>{
   const item=kind===type?entryDetails(fields):draft[kind];
-  return item&&(item.name||item.place||item.goal||item.category||item.account==='tenbis'||item.matchPlan);
+  return item&&(item.name||item.place||item.goal||item.splits?.length||item.category||item.account==='tenbis'||item.matchPlan);
  });
 }
 function draftState(form){
@@ -630,7 +631,8 @@ function cardFields(item,amount,date,account,category){
  const value=amount===null?'ממתין לשער':cardMoney(amount);
  return cardLine(`<b class="card-name">${cardText(item.name)}</b>`,`<span class="record-value amount ${esc(item.type)}">${value}</span>`,'card-title')+
   cardLine(item.place&&catalogText(item.place)!==catalogText(item.name||'')?`<span class="card-place">${cardText(item.place)}</span>`:'',date,'card-location')+
-  tagLine(cardTag(cardText(item.type==='savings'?item.goal:category?.name)),cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':''));
+  tagLine(cardTag(cardText(item.type==='savings'?item.goal:category?.name)),cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':''))+
+  (item.splits||[]).map(part=>cardLine(cardText(part.name),cardMoney(part.amount,item.currency),'deposit-share')).join('');
 }
 function plannedRow(p,options={}){
  const actions=options.laterMonth
@@ -807,6 +809,7 @@ function savingSuggestions(){
    if((kind==='transaction'||kind==='planned')&&x.type!=='savings')continue;
    if(x.place)places.add(x.place);
    if(x.goal)goals.add(x.goal);
+   for(const part of x.splits||[])goals.add(part.name);
    if(kind==='saving-target')goals.add(x.name);
    if(kind==='saving-allocation')for(const row of x.rows)if(row.name)goals.add(row.name);
   }
@@ -814,17 +817,82 @@ function savingSuggestions(){
  const data=(id,values)=>`<datalist id="${id}">${[...values].map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
  return data('fund-places',places)+data('fund-goals',goals);
 }
-function bindSavingGoal(form,getType,goal){
- const place=form.elements.place,original=place.getAttribute('list');
- const label=document.createElement('label');
- label.innerHTML=`מטרת החיסכון<input dir="auto" name="goal" list="fund-goals" maxlength="100" placeholder="ללא מטרה" value="${esc(goal||'')}">`;
- place.closest('label').after(label);
+const splitEditors=new WeakMap();
+function savingParts(form){
+ const editor=splitEditors.get(form);
+ if(!editor||editor.hidden)return {};
+ const rows=[...editor.querySelectorAll('.fund-rows > div')];
+ if(!rows.length)return {goal:form.elements.goal.value.trim(),splits:null};
+ const splits=rows.map(row=>({name:row.querySelector('[name=partName]').value.trim(),amount:parseAmountInput(row.querySelector('[name=partAmount]').value)}));
+ M.validateSplits({type:'savings',amount:parseAmountInput(form.elements.amount.value),splits});
+ return {goal:'',splits};
+}
+function bindSavingGoal(form,getType,item={}){
+ const place=form.elements.place,original=place?.getAttribute('list');
+ const editor=document.createElement('fieldset');
+ editor.className='saving-split';
+ editor.innerHTML=`<label>מטרת החיסכון<input dir="auto" name="goal" list="fund-goals" maxlength="100" placeholder="ללא מטרה" value="${esc(item.goal||'')}"></label>
+  <div class="fund-rows"></div><output aria-live="polite"></output>
+  <button type="button" class="split-add">חלוקה למטרות</button>`;
+ if(place)place.closest('label').after(editor);
+ else form.querySelector('[data-duplicates]').before(editor);
+ splitEditors.set(form,editor);
+ const rows=editor.querySelector('.fund-rows'),add=editor.querySelector('button'),single=editor.querySelector('label'),output=editor.querySelector('output');
+ const remaining=()=>parseAmountInput(form.elements.amount.value||'0',0)-[...rows.querySelectorAll('[name=partAmount]')].reduce((n,e)=>n+parseAmountInput(e.value||'0',0),0);
+ function preview(){
+  const split=Boolean(rows.children.length);
+  single.hidden=form.elements.goal.disabled=split;
+  add.textContent=split?'הוספת מטרה':'חלוקה למטרות';
+  output.hidden=!split;
+  if(!split)return;
+  try{
+   const diff=remaining();
+   output.classList.toggle('negative',diff<0);
+   output.textContent=diff?(diff>0?'נותרו לחלוקה · ':'חריגה · ')+money(Math.abs(diff),form.elements.currency?.value||'ILS'):'כל הסכום חולק';
+  }catch{output.textContent='יש לבדוק את הסכומים'}
+ }
+ function append(name='',value=''){
+  const row=document.createElement('div');
+  row.innerHTML=`<label>מטרה<input name="partName" list="fund-goals" dir="auto" maxlength="100" required value="${esc(name)}"></label>
+   <label>סכום${numberInput('partAmount',value)}</label><button type="button" aria-label="הסרת מטרה מההפקדה">×</button>`;
+  row.querySelector('button').onclick=()=>{
+   row.remove();
+   if(rows.children.length===1){
+    form.elements.goal.value=rows.querySelector('[name=partName]').value;
+    rows.replaceChildren();
+   }
+   preview();
+  };
+  rows.append(row);
+ }
+ function load(parts){
+  rows.replaceChildren();
+  for(const r of parts||[])append(r.name,r.value??r.amount/100);
+  preview();
+ }
+ add.onclick=()=>{
+  if(!rows.children.length)append(form.elements.goal.value);
+  let left=0;
+  try{left=remaining()}catch{}
+  append('',left>0&&rows.children.length>1?left/100:'');
+  preview();
+  rows.lastElementChild.querySelector('input').focus();
+ };
+ form.addEventListener('input',preview);
+ form.addEventListener('change',e=>{
+  if(e.target.name==='currency')preview();
+  if(e.target.name==='matchPlan'&&!rows.children.length&&!form.elements.goal.value){
+   const p=db.entities[e.target.value];
+   if(p?.splits)load(p.splits);
+  }
+ });
  function refresh(){
   const saving=getType()==='savings';
-  label.hidden=form.elements.goal.disabled=!saving;
+  editor.hidden=editor.disabled=!saving;
   if(saving&&!form.querySelector('#fund-goals'))form.insertAdjacentHTML('beforeend',savingSuggestions());
-  place.setAttribute('list',saving?'fund-places':original);
+  place?.setAttribute('list',saving?'fund-places':original);
  }
+ load(item.splits);
  form.elements.type?.addEventListener('change',refresh);refresh();
 }
 function savingTargetForm(key){
@@ -1090,7 +1158,7 @@ function plannedForm(id,type='expenses',target){
  </fieldset><div class="edit-actions"><button class="primary wide">שמירה</button>${id?action('delete-plan','מחיקת הפריט',`data-month="${esc(start)}" type="button" data-id="${esc(id)}"`,'danger wide'):''}</div></form>`);
  const form=modal.querySelector('form');
  if(!id){entryShortcuts(form,()=>form.elements.type.value);form.querySelector('.primary').textContent='שמירת תכנון'}
- bindSavingGoal(form,()=>form.elements.type.value,p.goal);
+ bindSavingGoal(form,()=>form.elements.type.value,p);
  if(p.status==='paid'){
   form.querySelector('[data-plan-duration]').insertAdjacentHTML('beforebegin','<p class="note">התנועה שאושרה תישמר. שינויי הפרטים יחולו על המשך הסדרה.</p>');
   form.elements.type.disabled=true;
@@ -1149,7 +1217,7 @@ function plannedForm(id,type='expenses',target){
   const scheduleChanged=!id||mode!==initial||moved||(mode==='limited'&&end!==initialEnd);
   const anchor=id&&moved&&mode===initial?initialStart:start;
   const frequency=mode==='month'&&first!==anchor?'single':mode;
-  const values={id,type,goal:(f.get('goal')||'').trim(),budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,scheduleChanged};
+  const values={id,type,...savingParts(form),budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,scheduleChanged};
   if(!values.name||(!values.budget&&!values.place))throw Error(values.budget?'יש להזין שם לתקציב':'יש להזין שם ומקום');
   if(p.status==='paid'&&frequency==='month'&&!scheduleChanged)throw Error('לעריכת תנועה שאושרה יש לפתוח אותה בעמוד התנועות');
   M.savePlanSchedule(db,anchor,values);
@@ -1180,6 +1248,7 @@ function reviewConfirmation(p,quick=false,notification=false){
   ${notification?'<button type="button" data-review-skip>דילוג החודש</button>':''}</div>
  </form>`);
  const form=modal.querySelector('form'),panel=form.querySelector('[data-duplicates]'),save=form.querySelector('.primary');
+ if(p.type==='savings')bindSavingGoal(form,()=>p.type,p);
  form.querySelector('[data-review-skip]')?.addEventListener('click',async()=>{
   const current=db.entities[p.id];
   if(!current||current.deleted||!M.planAwaitsConfirmation(db,current)){close();toast('התנועה כבר טופלה');return}
@@ -1206,7 +1275,7 @@ function reviewConfirmation(p,quick=false,notification=false){
  });
  refresh();
  bindForm(async f=>{
-  const values=read(),choice=f.get('existing');
+  const values={...read(),...savingParts(form)},choice=f.get('existing');
   if(matches(values).length&&!choice){refresh();throw Error('יש לבחור כיצד להמשיך')}
   const link=choice&&choice!=='new';
   if(link)M.linkConfirmation(db,p.id,choice,values);
@@ -1322,14 +1391,14 @@ if(!old){
  for(const field of ['name','place','category','account'])if(saved&&fields[field]&&saved[field]!==undefined)fields[field].value=saved[field];
  quickDrafts.set(entryForm,{draft,type});
 }
-if(type==='savings')bindSavingGoal(entryForm,()=>type,old?.goal||draft[type]?.goal);
+if(type==='savings')bindSavingGoal(entryForm,()=>type,old||draft[type]);
 bindAccount(entryForm,()=>type,Boolean(old||draft[type]?.account));
 if(type==='expenses')bindPlaceCategory(entryForm,()=>type,Boolean(old||draft[type]?.category));
 if(!old){
  entryShortcuts(entryForm,()=>type);
  suggestPlan(entryForm,type,null,draft[type]?.matchPlan);
 }else if(type==='expenses'&&!old.refundOf&&!canUndo)suggestPlan(entryForm,type,old);
-bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(type==='savings')transaction.goal=f.get('goal').trim();if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
+bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(type==='savings')Object.assign(transaction,savingParts(entryForm));if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD'){
  if(old?.currency!=='USD'||old.date!==date||!old.rate||old.estimated){
