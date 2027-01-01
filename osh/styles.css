@@ -1039,7 +1039,7 @@ button.money-card:focus-visible,.pie-keys button:focus-visible,.balance-table-ed
 .money-card .card-location { margin-top:-3px }
 .money-card .card-location>span+span { max-width:55% }
 .money-card .card-location+.card-tags { border-top:1px solid #e8e9e5; padding-top:10px; margin-top:4px }
-.money-card .card-tags { align-items:center; font-size:14px; font-weight:500; color:#202626 }
+.money-card .card-tags { flex-wrap:nowrap; align-items:center; font-size:14px; font-weight:500; color:#202626 }
 .card-tags>span:empty { display:none }
 .card-tags>span+span { margin-inline-start:auto }
 .card-tag { display:flex; align-items:center; gap:5px; border-radius:8px; padding:5px 8px; background:#f1f2ef }
@@ -1051,7 +1051,8 @@ button.money-card:focus-visible,.pie-keys button:focus-visible,.balance-table-ed
  .plan-entry .money-card,.page .row.record.transaction.money-card,.search-list .money-card { padding:11px 10px }
  .card-tag { padding:5px 6px }
 }
-.money-card .record-actions { display:flex; width:100%; margin:5px 0 0; gap:6px }
+.money-card .card-type { display:flex; justify-content:center; font-size:14px; font-weight:500 }
+.money-card .record-actions { display:flex; justify-content:center; width:100%; margin:5px 0 0; gap:6px }
 .money-card .record-actions button { flex:1; padding-inline:3px }
 .money-card .budget-progress .track { display:block; margin:5px 0 6px }
 .money-card .budget-progress:not(.negative) i { background:var(--savings-ink) }

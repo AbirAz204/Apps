@@ -7,14 +7,14 @@ const labels={
  link:'שיוך לתכנון',group:'מחיה או מותרות',source:'תכנון או תקציב',type:'סוג תנועה',detail:'קטגוריה או מטרה',actions:'כפתורי פעולה'
 };
 const types=[
- ['תכנון הכנסה','name amount|place day|- account|cycle start|end status'],
- ['תכנון הוצאה','name amount|place day|category account|cycle start|end status'],
- ['תכנון תקציב','name amount|place -|category account|cycle start|end status|budget -|meter|used left'],
- ['תכנון חיסכון','name amount|place day|goal account|part1 sum1|part2 sum2|cycle start|end status'],
- ['הכנסה בפועל','name amount|place date|- account|link -'],
- ['הוצאה בפועל','name amount|place date|category account|group source'],
- ['חיסכון בפועל','name amount|place date|goal account|part1 sum1|part2 sum2|link -'],
- ['היום ובאיחור','name amount|place date|detail account|cycle start|type -|actions']
+ ['תכנון הכנסה','name amount|place day|account cycle|status start|- end'],
+ ['תכנון הוצאה','name amount|place day|category cycle|account start|status end'],
+ ['תכנון תקציב','name amount|place cycle|category status|account start|budget end|meter|used left'],
+ ['תכנון חיסכון','name amount|place day|account cycle|status start|goal end|part1 sum1|part2 sum2'],
+ ['הכנסה בפועל','name amount|place date|account link'],
+ ['הוצאה בפועל','name amount|place date|category source|account group'],
+ ['חיסכון בפועל','name amount|place date|account link|goal -|part1 sum1|part2 sum2'],
+ ['היום ובאיחור','name amount|place date|detail cycle|account start|type|actions']
 ];
 // Fictional examples only. Keep the layout model and export independent of values.
 const salary={name:'משכורת',place:'ABC טכנולוגיות',amount:'12,000 ₪'};
@@ -76,7 +76,6 @@ try{
  if(data?.length===types.length&&data.every(valid)){layouts=data;$('saved').textContent='נשמר במכשיר'}
 }catch{$('saved').textContent='שמירה זמנית'}
 function label(id){
- if(id==='amount'&&[3,6].includes(index))return 'סכום כולל';
  return labels[id];
 }
 const changed=i=>json(layouts[i])!==json(defaults[i]);

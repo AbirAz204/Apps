@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.55';
-import * as M from './model.js?v=1.17.55';
-import {xlsx} from './xlsx.js?v=1.17.55';
-import * as V from './vault.js?v=1.17.55';
-import * as S from './sync.js?v=1.17.55';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.55';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.55';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.55';
-import {startUpdates} from './updates.js?v=1.17.55';
-import * as P from './push.js?v=1.17.55';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.56';
+import * as M from './model.js?v=1.17.56';
+import {xlsx} from './xlsx.js?v=1.17.56';
+import * as V from './vault.js?v=1.17.56';
+import * as S from './sync.js?v=1.17.56';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.56';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.56';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.56';
+import {startUpdates} from './updates.js?v=1.17.56';
+import * as P from './push.js?v=1.17.56';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -627,12 +627,19 @@ function cardTag(content,tone='',glyph=''){
 function tagLine(right,left='',kind=''){
  return cardLine(right,left,'card-tags '+kind);
 }
-function cardFields(item,amount,date,account,category){
+function cardHeading(item,amount,date){
  const value=amount===null?'ממתין לשער':cardMoney(amount);
  return cardLine(`<b class="card-name">${cardText(item.name)}</b>`,`<span class="record-value amount ${esc(item.type)}">${value}</span>`,'card-title')+
-  cardLine(item.place&&catalogText(item.place)!==catalogText(item.name||'')?`<span class="card-place">${cardText(item.place)}</span>`:'',date,'card-location')+
-  tagLine(cardTag(cardText(item.type==='savings'?item.goal:category?.name)),cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':''))+
-  (item.splits||[]).map(part=>cardLine(cardText(part.name),cardMoney(part.amount,item.currency),'deposit-share')).join('');
+  cardLine(item.place&&catalogText(item.place)!==catalogText(item.name||'')?`<span class="card-place">${cardText(item.place)}</span>`:'',date,'card-location');
+}
+function accountTag(account){
+ return cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':'');
+}
+function goalTag(item){
+ return cardTag(item.splits?.length?'מטרות חיסכון':cardText(item.goal));
+}
+function depositShares(item){
+ return (item.splits||[]).map(part=>cardLine(cardText(part.name),cardMoney(part.amount,item.currency),'deposit-share')).join('');
 }
 function plannedRow(p,options={}){
  const actions=options.laterMonth
@@ -642,7 +649,8 @@ function plannedRow(p,options={}){
    :action('quick-confirm','אישור',`data-id="${esc(p.id)}" aria-label="אישור מהיר"`,'primary')+
     action('review-confirm','שינוי',`data-id="${esc(p.id)}" aria-label="שינוי סכום או תאריך"`)+
     action('skip','דילוג',`data-id="${esc(p.id)}" aria-label="דילוג החודש"`);
- const type=options.showType?tagLine(cardTag(labels[p.type])):'';
+ const type=options.showType||p.status==='pending'&&p.day!=null&&M.dateFor(p.month,p.day)<=M.today()
+   ?`<span class="card-type">${cardTag(labels[p.type])}</span>`:'';
  return `<div class="row record planned"><div class="money-card">${planFields(p,false)}${type}<span class="planned-actions record-actions">${actions}</span></div></div>`;
 }
 const dayFormat=new Intl.DateTimeFormat('he-IL');
@@ -681,9 +689,11 @@ function transactionRow(t,context){
  const group=t.type==='expenses'?expenseGroupLabels[categoryGroup(category)]: '';
  const fromBudget=t.budgetLink&&linked?.budget&&!linked.deleted;
  const link=fromBudget?'מתקציב · '+cardText(linked.name):!linked||linked.deleted?'':linked.name===t.name? 'מקושר לתכנון':'תכנון · '+cardText(linked.name);
- let fields=cardFields(t,amount===null?null:t.refundOf?-amount:amount,cardDate(t.date),M.transactionAccount(db,t),context==='grouped'?null:category);
+ let fields=cardHeading(t,amount===null?null:t.refundOf?-amount:amount,cardDate(t.date));
+ const account=accountTag(M.transactionAccount(db,t));
  const badge=cardTag(link,fromBudget?'card-budget':'card-linked','check');
- fields+=group?tagLine(cardTag(group),badge):tagLine(badge);
+ fields+=t.type==='expenses'?tagLine(cardTag(cardText(category?.name)),badge)+tagLine(account,cardTag(group)):tagLine(account,badge);
+ if(t.type==='savings')fields+=tagLine(goalTag(t))+depositShares(t);
  const refund=t.refundOf&&original&&t.name!=='החזר · '+original.name?'החזר · '+cardText(original.name):'';
  fields+=tagLine(cardTag(context==='search'?labels[t.type]:''),cardTag(refund));
  if(t.currency==='USD'){
@@ -739,16 +749,23 @@ function planFields(p,showProgress){
  const start=M.planStart(db,p),later=target>month&&target!==start;
  const day=due?Number(due.slice(-2)):null;
  const date=due?(showProgress&&!later?`<span class="card-day">${day}${day===Number(p.day)?'':' (נבחר '+esc(p.day)+')'}</span> בחודש`:cardDate(due)):'';
- let fields=cardFields(p,p.amount,date,M.accountOf(p),db.entities[p.category]);
  const once=period.kind==='month';
  const frequency=once?(target!==month?'חד־פעמי':'רק החודש'):period.kind==='monthly'?'כל חודש':period.count+' חודשים';
  const range=once?(target!==month&&(showProgress||!due)?monthLabel(target):''):'מ'+monthLabel(start);
- const status=p.status==='skipped'?'דולג · לא נכלל בסכום':p.status==='paid'?'בוצע':'';
+ const status=p.status==='skipped'?'דולג · לא נכלל בסכום':p.status==='paid'?'בוצע':target>month?'עתידי':p.budget?'פעיל':'מתוכנן';
  const state=p.status==='paid'?cardTag(status,'card-linked','check'):cardTag(status);
- fields+=tagLine(cardTag(frequency,'card-cycle',once?'':'repeat'),cardTag(range)||state,'card-frequency plan-entry-note');
+ const cycle=cardTag(frequency,'card-cycle card-frequency',once?'':'repeat');
+ const from=cardTag(range,'plan-entry-note');
+ const end=cardTag(period.end?'עד '+monthLabel(period.end)+' (כולל)':'','card-end');
+ const account=accountTag(M.accountOf(p)),category=cardTag(cardText(db.entities[p.category]?.name));
+ const goal=p.type==='savings'?goalTag(p):'';
+ let fields=cardHeading(p,p.amount,showProgress&&p.budget?cycle:date);
+ if(!showProgress)fields+=tagLine(goal||category,cycle)+tagLine(account,from);
+ else if(p.budget)fields+=tagLine(category,state)+tagLine(account,from)+tagLine(cardTag('תקציב חודשי','card-budget'),end);
+ else if(p.type==='expenses')fields+=tagLine(category,cycle)+tagLine(account,from)+tagLine(state,end);
+ else fields+=tagLine(account,cycle)+tagLine(state,from)+tagLine(goal,end);
+ if(p.type==='savings')fields+=depositShares(p);
  if(later&&!due)fields+=tagLine(cardTag('המועד הבא · '+monthLabel(target)));
- if(period.end)fields+=tagLine(cardTag('עד '+monthLabel(period.end)+' (כולל)'),'','card-end');
- fields+=tagLine(cardTag(p.budget?'תקציב חודשי':'','card-budget'),range?state:'');
  if(showProgress&&p.budget&&p.type==='expenses'&&target===month){
   const r=M.expenseProgress(db,p,true);
   const percent=p.amount?Math.max(0,Math.min(100,100*r.spent/p.amount)):0;
