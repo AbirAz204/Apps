@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.46';
-import * as M from './model.js?v=1.17.46';
-import {xlsx} from './xlsx.js?v=1.17.46';
-import * as V from './vault.js?v=1.17.46';
-import * as S from './sync.js?v=1.17.46';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.46';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.46';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.46';
-import {startUpdates} from './updates.js?v=1.17.46';
-import * as P from './push.js?v=1.17.46';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.47';
+import * as M from './model.js?v=1.17.47';
+import {xlsx} from './xlsx.js?v=1.17.47';
+import * as V from './vault.js?v=1.17.47';
+import * as S from './sync.js?v=1.17.47';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.47';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.47';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.47';
+import {startUpdates} from './updates.js?v=1.17.47';
+import * as P from './push.js?v=1.17.47';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -958,7 +958,7 @@ function plannedForm(id,type='expenses',target){
  <label hidden data-start-label>חודש התחלה<input name="startMonth" type="month" value="${initialStart}"></label>
  <label hidden data-end-label>חודש סיום<input name="endMonth" type="month" min="${firstFuture}" value="${initialEnd}"></label>
  <p class="small muted" data-plan-period-preview aria-live="polite"></p>
- </fieldset>${id?`<fieldset class="scope-options"><legend>להחיל את שינויי הפרטים</legend><label class="scope-option"><input type="radio" name="editScope" value="month" checked>${start!==month?`רק ב${esc(monthLabel(start))}`:'רק בחודש המוצג'}</label><label class="scope-option"><input type="radio" name="editScope" value="future">גם בחודשים הבאים</label><p class="small muted">שינוי בפרטים בלבד לא משנה את חודש ההתחלה. תנועות שאושרו נשמרות.</p></fieldset>`:''}<div class="edit-actions"><button class="primary wide">שמירה</button>${id?action('delete-plan','מחיקת הפריט',`data-month="${esc(start)}" type="button" data-id="${esc(id)}"`,'danger wide'):''}</div></form>`);
+ </fieldset><div class="edit-actions"><button class="primary wide">שמירה</button>${id?action('delete-plan','מחיקת הפריט',`data-month="${esc(start)}" type="button" data-id="${esc(id)}"`,'danger wide'):''}</div></form>`);
  const form=modal.querySelector('form');
  if(!id){entryShortcuts(form,()=>form.elements.type.value);form.querySelector('.primary').textContent='שמירת תכנון'}
  if(p.status==='paid'){
@@ -997,8 +997,6 @@ function plannedForm(id,type='expenses',target){
   preview.textContent=showEnd?(end?`${count} חודשים · עד ${monthLabel(end)} (כולל)${total}`:'בחרו חודש סיום אחרי ההתחלה'):
    valid.test(chosen)?(mode==='month'?'פעם אחת ב':'כל חודש מ')+monthLabel(chosen):'';
   if(id&&valid.test(chosen)&&chosen!==initialStart)preview.textContent+=' · שינוי התקופה מעדכן את התכנון בלבד. תנועות שאושרו נשמרות.';
-  const scope=form.querySelector('[name=editScope]')?.closest('fieldset');
-  if(scope)scope.hidden=scope.disabled=p.status==='paid'||mode==='month'||chosen!==initialStart;
  };
  // A switch to a single occurrence defaults to the month being edited.
  for(const radio of form.querySelectorAll('[name=duration]'))radio.addEventListener('change',()=>{
@@ -1021,7 +1019,7 @@ function plannedForm(id,type='expenses',target){
   const scheduleChanged=!id||mode!==initial||moved||(mode==='limited'&&end!==initialEnd);
   const anchor=id&&moved&&mode===initial?initialStart:start;
   const frequency=mode==='month'&&first!==anchor?'single':mode;
-  const values={id,type,budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,editScope:f.get('editScope')||'future',scheduleChanged};
+  const values={id,type,budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,scheduleChanged};
   if(!values.name||(!values.budget&&!values.place))throw Error(values.budget?'יש להזין שם לתקציב':'יש להזין שם ומקום');
   if(p.status==='paid'&&frequency==='month'&&!scheduleChanged)throw Error('לעריכת תנועה שאושרה יש לפתוח אותה בעמוד התנועות');
   M.savePlanSchedule(db,anchor,values);
