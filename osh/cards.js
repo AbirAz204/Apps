@@ -123,8 +123,28 @@ $('next').onclick=()=>{
  switchTo(index+1);$('types').scrollIntoView({block:'start'});
 };
 $('example').onclick=()=>{examples=!examples;preview()};
-$('undo').onclick=()=>travel(undo,redo);
-$('redo').onclick=()=>travel(redo,undo);
+// A touch immediately following a drag can end without a synthetic click.
+function historyButton(id,from,to){
+ const button=$(id);
+ let touch=null,lastTap=-Infinity;
+ button.onpointerdown=e=>{
+  if(e.isPrimary&&e.pointerType==='touch')touch=e.pointerId;
+ };
+ button.onpointercancel=()=>{touch=null};
+ button.onpointerup=e=>{
+  if(touch!==e.pointerId)return;
+  touch=null;
+  if(!button.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+  lastTap=e.timeStamp;
+  travel(from,to);
+ };
+ button.onclick=e=>{
+  if(e.detail&&e.timeStamp-lastTap<700)return;
+  travel(from,to);
+ };
+}
+historyButton('undo',undo,redo);
+historyButton('redo',redo,undo);
 $('reset').onclick=()=>update(clone(defaults[index]));
 $('center').onclick=()=>{
  if(!selected)return;
