@@ -57,7 +57,7 @@ aside{position:sticky;top:12px;background:#eceee9}
 .line .amount{color:var(--accent);font-variant-numeric:tabular-nums}
 .line .tag{background:#f0f2ef;border-radius:7px;padding:3px 6px;font-size:14px}
 .line .meter{width:100%;text-align:center}
-.meter:after{content:'';display:block;border-radius:6px;height:7px;background:linear-gradient(to left,var(--green) 45%,#eee 45%);margin:5px 0}
+.meter:after{content:'';display:block;border-radius:6px;height:7px;background:linear-gradient(to left,var(--green) var(--progress),#eee var(--progress));margin:5px 0}
 .line .action{color:var(--green);font-weight:600}
 footer{text-align:center;padding:24px 0}
 dialog{width:min(400px,95%);color:var(--ink)}
@@ -84,3 +84,8 @@ textarea{width:100%;height:110px;margin-top:12px}
  aside{position:static}
 }
 @media(max-width:360px){#share svg{display:none}#undo,#redo{min-width:32px}.grip{width:21px}}
+.examples{display:flex;gap:6px;margin-bottom:10px}
+.examples button{flex:1;font-size:14px;padding:6px;color:var(--green);background:#f3f8f5}
+.field .value{min-width:0;overflow-wrap:anywhere}
+.value bdi{display:block;font-weight:400;font-size:14px;color:var(--muted);line-height:1.35}
+#sampleTitle{color:var(--green);font-weight:500}

@@ -1,32 +1,75 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const fields={
- name:['שם','הפקדה חודשית'],amount:['סכום','1,200 ₪'],place:['מקום','קרן לדוגמה'],day:['יום בחודש','10 בחודש'],date:['תאריך','10.01.2027'],
- category:['קטגוריה','מנויים'],account:['חשבון','בנק'],cycle:['תדירות','כל חודש'],start:['חודש התחלה','מינואר 2027'],end:['חודש סיום','עד דצמבר 2027'],status:['סטטוס','בוצע'],
- budget:['תקציב חודשי','תקציב חודשי'],meter:['פס התקדמות','45%'],used:['סכום שנוצל','נוצלו 540 ₪'],left:['יתרה לניצול','נותרו 660 ₪'],
- goal:['מטרת חיסכון','דירה'],part1:['מטרה 1','דירה'],sum1:['סכום 1','800 ₪'],part2:['מטרה 2','טיול'],sum2:['סכום 2','400 ₪'],
- link:['שיוך לתכנון','מקושר לתכנון'],group:['מחיה או מותרות','מחיה'],source:['תכנון או תקציב','מתקציב · סופר'],
- type:['סוג תנועה','הוצאה'],detail:['קטגוריה או מטרה','מנויים'],actions:['כפתורי פעולה','אישור · שינוי · דילוג']
+const labels={
+ name:'שם',amount:'סכום',place:'מקום',day:'יום בחודש',date:'תאריך',category:'קטגוריה',account:'חשבון',
+ cycle:'תדירות',start:'חודש התחלה',end:'חודש סיום',status:'סטטוס',budget:'תקציב חודשי',meter:'פס התקדמות',
+ used:'סכום שנוצל',left:'יתרה לניצול',goal:'מטרת חיסכון',part1:'מטרה 1',sum1:'סכום 1',part2:'מטרה 2',sum2:'סכום 2',
+ link:'שיוך לתכנון',group:'מחיה או מותרות',source:'תכנון או תקציב',type:'סוג תנועה',detail:'קטגוריה או מטרה',actions:'כפתורי פעולה'
 };
-const income={name:'משכורת',amount:'12,000 ₪',place:'חברת ABC'};
-const expense={name:'מנוי חודשי',amount:'49.90 ₪',place:'Music Plus'};
 const types=[
- ['תכנון הכנסה','name amount|place day|- account|cycle start|end status',income],
- ['תכנון הוצאה','name amount|place day|category account|cycle start|end status',expense],
- ['תכנון תקציב','name amount|place -|category account|cycle start|end status|budget -|meter|used left',{name:'סופר',place:'כל הסניפים',category:'סופר וקניות',status:'פעיל'}],
- ['תכנון חיסכון','name amount|place day|goal account|part1 sum1|part2 sum2|cycle start|end status',{}],
- ['הכנסה בפועל','name amount|place date|- account|link -',income],
- ['הוצאה בפועל','name amount|place date|category account|group source',{name:'קנייה שבועית',place:'סופר לדוגמה',category:'סופר וקניות',amount:'245.90 ₪'}],
- ['חיסכון בפועל','name amount|place date|goal account|part1 sum1|part2 sum2|link -',{}],
- ['היום ובאיחור','name amount|place date|detail account|cycle start|type -|actions',expense]
+ ['תכנון הכנסה','name amount|place day|- account|cycle start|end status'],
+ ['תכנון הוצאה','name amount|place day|category account|cycle start|end status'],
+ ['תכנון תקציב','name amount|place -|category account|cycle start|end status|budget -|meter|used left'],
+ ['תכנון חיסכון','name amount|place day|goal account|part1 sum1|part2 sum2|cycle start|end status'],
+ ['הכנסה בפועל','name amount|place date|- account|link -'],
+ ['הוצאה בפועל','name amount|place date|category account|group source'],
+ ['חיסכון בפועל','name amount|place date|goal account|part1 sum1|part2 sum2|link -'],
+ ['היום ובאיחור','name amount|place date|detail account|cycle start|type -|actions']
 ];
+// Fictional examples only. Keep the layout model and export independent of values.
+const salary={name:'משכורת',place:'ABC טכנולוגיות',amount:'12,000 ₪'};
+const fund={name:'הפקדה חודשית',place:'קרן כספית',amount:'1,200 ₪',part1:'דירה',sum1:'800 ₪',part2:'טיול ליפן',sum2:'400 ₪'};
+const single={name:'חיסכון ללימודים',place:'פיקדון בנקאי',amount:'750 ₪',goal:'שכר לימוד'};
+const samples=[
+ [
+  {...salary,day:'10 בחודש',status:'בוצע'},
+  {name:'מלגת לימודים',place:'אוניברסיטת חיפה',amount:'2,400 ₪',day:'5 בחודש',cycle:'6 חודשים',end:'עד יוני 2027',status:'ממתין לאישור'}
+ ],
+ [
+  {name:'ביטוח רכב',place:'הראל',amount:'348 ₪',category:'תחבורה ורכב',day:'15 בחודש',cycle:'12 חודשים',end:'עד דצמבר 2027',status:'ממתין לאישור'},
+  {name:'מנוי משפחתי',place:'Spotify',amount:'39.90 ₪',category:'מנויים',day:'2 בחודש',status:'בוצע'}
+ ],
+ [
+  {name:'סופר',place:'כל הסניפים',amount:'1,200 ₪',category:'סופר וקניות',status:'פעיל',meter:'45%',used:'נוצלו 540 ₪',left:'נותרו 660 ₪'},
+  {name:'דלק',place:'תחנות דלק',amount:'600 ₪',category:'תחבורה ורכב',status:'פעיל',meter:'80%',used:'נוצלו 480 ₪',left:'נותרו 120 ₪'}
+ ],
+ [
+  {...fund,day:'1 בחודש',status:'בוצע'},
+  {...single,day:'12 בחודש',cycle:'8 חודשים',end:'עד אוגוסט 2027',status:'ממתין לאישור'}
+ ],
+ [
+  {...salary,amount:'12,350 ₪',date:'10.01.2027',link:'מקושר לתכנון'},
+  {name:'תקציב ארוחות',place:'ABC טכנולוגיות',account:'תן ביס',date:'01.01.2027',amount:'850 ₪',link:'תכנון · ארוחות'}
+ ],
+ [
+  {name:'קנייה שבועית',place:'שופרסל',category:'סופר וקניות',amount:'245.90 ₪',date:'12.01.2027',group:'מחיה',source:'מתקציב · סופר'},
+  {name:'ארוחת צהריים',place:'קפה לנדוור',category:'אוכל בחוץ',amount:'64 ₪',account:'תן ביס',date:'14.01.2027',group:'מותרות'}
+ ],
+ [
+  {...fund,amount:'1,350 ₪',sum1:'900 ₪',sum2:'450 ₪',date:'01.01.2027',link:'מקושר לתכנון'},
+  {...single,date:'12.01.2027',link:'מקושר לתכנון'}
+ ],
+ [
+  {name:'חשבון אינטרנט',place:'בזק',amount:'119.90 ₪',detail:'מנויים',type:'הוצאה'},
+  {name:'הפקדה לפיקדון',place:'בנק הפועלים',amount:'500 ₪',detail:'קרן חירום',type:'חיסכון'}
+ ]
+];
+const variants=types.map(()=>0);
+const dateFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',year:'numeric'});
+function sample(){
+ const n=variants[index];
+ const item={account:'בנק',cycle:'כל חודש',start:'מינואר 2027',budget:'תקציב חודשי',actions:'אישור · שינוי · דילוג',...samples[index][n]};
+ if(index===7)item.date=dateFormat.format(Date.now()-n*3*86400000).replaceAll('/','.');
+ return item;
+}
+const direction=id=>['date','amount','sum1','sum2','meter'].includes(id)?'ltr':'auto';
 const defaults=types.map(([,pattern])=>pattern.split('|').map(row=>row.split(' ').map(id=>id==='-'?null:id)));
 const key='osh.card-layout.v1',json=JSON.stringify,clone=x=>JSON.parse(json(x));
 const undo=types.map(()=>[]),redo=types.map(()=>[]);
-let layouts=clone(defaults),index=0,selected=null,examples=false,drag=null;
+let layouts=clone(defaults),index=0,selected=null,examples=true,drag=null;
 const flat=rows=>rows.flat().filter(Boolean).sort().join('|');
 function valid(rows,i){
- return Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&[1,2].includes(row.length)&&row.some(Boolean)&&row.every(k=>k===null||typeof k==='string'&&Object.hasOwn(fields,k)))&&flat(rows)===flat(defaults[i]);
+ return Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&[1,2].includes(row.length)&&row.some(Boolean)&&row.every(k=>k===null||typeof k==='string'&&Object.hasOwn(labels,k)))&&flat(rows)===flat(defaults[i]);
 }
 try{
  const data=JSON.parse(localStorage.getItem(key));
@@ -34,7 +77,7 @@ try{
 }catch{$('saved').textContent='שמירה זמנית'}
 function label(id){
  if(id==='amount'&&[3,6].includes(index))return 'סכום כולל';
- return fields[id][0];
+ return labels[id];
 }
 const changed=i=>json(layouts[i])!==json(defaults[i]);
 const grid=()=>[...layouts[index],[null,null]];
@@ -80,20 +123,24 @@ function pick(id){
  $('center').disabled=!selected;
 }
 function preview(){
- $('example').textContent=examples?'שמות שדות':'הצגת דוגמה';
+ const item=sample();
+ $('example').textContent=examples?'שמות שדות בלבד':'הצגת דוגמאות';
+ $('alternate').hidden=!examples;
+ $('sampleTitle').textContent=!examples?'':index===7?(variants[index]?'באיחור':'להיום'):'דוגמה '+(variants[index]+1)+' מתוך 2';
+ $('preview').style.setProperty('--progress',item.meter||'0%');
  $('example').setAttribute('aria-pressed',String(examples));
  $('caption').textContent=examples?'נתוני דמה בלבד. שדות שאינם רלוונטיים מוסתרים.':'הסידור שבחרתם, ללא נתונים.';
  $('preview').style.setProperty('--accent',['#157259','#a94237','#a94237','#355caa','#157259','#a94237','#355caa','#a94237'][index]);
  function part(id,left){
-  if(!id||examples&&id==='goal')return '<span></span>';
-  const value=examples?(types[index][2][id]||fields[id][1]):label(id);
+  if(!id||examples&&!item[id])return '<span></span>';
+  const value=examples?item[id]:label(id);
   const style=id==='name'?'main':id==='amount'?'main amount':id==='meter'?'meter':id==='actions'?'action':
    ['category','group','account','link','status','budget','source','goal','detail'].includes(id)?'tag':'';
-  const dir=examples&&['date','amount','sum1','sum2','meter'].includes(id)?'ltr':'auto';
+  const dir=examples?direction(id):'auto';
   return '<span class="'+style+(left?' left':'')+'"><bdi dir="'+dir+'">'+value+'</bdi></span>';
  }
  $('preview').innerHTML=layouts[index].map(row=>{
-  if(examples&&row.every(k=>!k||k==='goal'))return '';
+  if(examples&&row.every(k=>!item[k]))return '';
   return '<div class="line'+(row.length===1?' full':'')+'">'+part(row[0],false)+(row.length===2?part(row[1],true):'')+'</div>';
  }).join('');
 }
@@ -105,10 +152,12 @@ function render(){
  $('undo').disabled=!undo[index].length;
  $('redo').disabled=!redo[index].length;
  $('reset').disabled=!changed(index);
+ const item=sample();
  $('board').innerHTML=grid().map((row,r)=>row.map((id,c)=>{
   const side=row.length===1?'מרכז':c?'שמאל':'ימין';
   const name=id?label(id):'מקום פנוי';
-  return `<button data-pos="${r}:${c}" data-field="${id||''}" class="field ${row.length===1?'full':c?'left':'right'} ${id?'':'empty'}" aria-label="${name}, ${side}, שורה ${r+1}">${id?'<span class="grip" aria-hidden="true"></span>'+name:'＋'}</button>`;
+  const hint=examples&&item[id]&&name!==item[id]?`<bdi dir="${direction(id)}">${item[id]}</bdi>`:'';
+  return `<button data-pos="${r}:${c}" data-field="${id||''}" class="field ${row.length===1?'full':c?'left':'right'} ${id?'':'empty'}" aria-label="${name}, ${side}, שורה ${r+1}">${id?'<span class="grip" aria-hidden="true"></span><span class="value">'+name+hint+'</span>':'＋'}</button>`;
  }).join('')).join('');
  $('next').textContent=index===7?'שיתוף כל הכרטיסים':'הבא · '+types[index+1][0]+' ←';
  pick(null);preview();
@@ -122,7 +171,8 @@ $('next').onclick=()=>{
  if(index===7)return $('share').click();
  switchTo(index+1);$('types').scrollIntoView({block:'start'});
 };
-$('example').onclick=()=>{examples=!examples;preview()};
+$('example').onclick=()=>{examples=!examples;render()};
+$('alternate').onclick=()=>{variants[index]=1-variants[index];render()};
 // A touch immediately following a drag can end without a synthetic click.
 function historyButton(id,from,to){
  const button=$(id);
