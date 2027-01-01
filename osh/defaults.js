@@ -165,7 +165,7 @@ export function seedDefaults(db){
 // Untouched starter data must not prevent a new device from opening its user's
 // existing encrypted GitHub vault. User changes still block replacement.
 export function hasUserContent(db){return Object.values(db.entities).some(e=>
-  ['transaction','template','planned','category','place'].includes(e.kind)&&
+  ['transaction','template','planned','category','place','saving-allocation','saving-target'].includes(e.kind)&&
     !(e.id.startsWith('default:')&&[REV,REV2,REV3,REV+':catalog-v2',REV+':pharmacy-health-v2'].includes(e.rev))||
   e.kind==='expense-budget'||e.kind==='month'&&(e.expenseBudget>0||e.expenseBudgetOverride||(e.budgets||[]).some(b=>b.amount>0)))}
 

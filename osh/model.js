@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.47';
-export const VERSION='1.17.47';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.48';
+export const VERSION='1.17.48';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -76,8 +76,8 @@ function validateAccount(db,item){
  if(item.type==='income'||(item.type==='expenses'&&isFoodCategory(db.entities[item.category])))return;
  throw Error('תן־ביס זמין רק להכנסות תן־ביס ולהוצאות סופר, מזון ומסעדות');
 }
-const planFields=['type','name','amount','day','category','place','account','budget'];
-const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='account'?accountOf(p):k==='budget'?p.type==='expenses'&&p.budget===true:p[k]??(k==='day'?null:'')]));
+const planFields=['type','name','amount','day','category','place','account','budget','goal'];
+const fieldsOf=p=>Object.fromEntries(planFields.map(k=>[k,k==='goal'?(p.type==='savings'?p.goal||'':''):k==='account'?accountOf(p):k==='budget'?p.type==='expenses'&&p.budget===true:p[k]??(k==='day'?null:'')]));
 export function templateAt(t,month){
  if(!t||t.deleted||(t.start&&month<t.start))return null;
  const change=[...(t.changes||[])].filter(c=>c.from<=month).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
@@ -693,7 +693,7 @@ export function confirm(db,id,changes={}){
  const originalId='transaction:'+p.id,occupied=db.entities[originalId];
  // An old confirmation can survive as a detached transaction in another month.
  const transactionId=occupied&&!occupied.deleted&&occupied.planned!==p.id?originalId+':'+p.rev:originalId;
- const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:transactionId,planned:p.id};
+ const values={kind:'transaction',type:p.type,name:p.name,category:p.category,place:p.place,...(p.type==='savings'&&p.goal?{goal:p.goal}:{}),amount:p.amount,currency:'ILS',account:accountOf(p),date:confirmationDate(p),...changes,id:transactionId,planned:p.id};
  if(values.type==='savings')values.account='bank';
  assertPlanMonth(p,values);
  validateAccount(db,values);
@@ -785,6 +785,7 @@ export function importBankBatch(db,month,items){
 export function recordEntry(db,t,planId){
  if(!planId)return saveTransaction(db,{...t,planned:null},false);
  if(!planMatches(db,t).some(p=>p.id===planId))throw Error('ההתאמה כבר אינה זמינה. יש לבדוק את התכנון');
+ if(t.type==='savings'&&!t.goal&&db.entities[planId].goal)t={...t,goal:db.entities[planId].goal};
  return confirm(db,planId,t);
 }
 
@@ -947,4 +948,76 @@ export function integrityIssues(db,month){
   if(sum.pending)issues.add('חסרים שערי המרה לחישוב החודש');
  }
  return [...issues];
+}
+
+// Posted deposits are the cash ledger. Allocation deltas only change the
+// portfolio view and are never included in bank movements or monthly totals.
+export const savingKey=value=>String(value??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+export function savingsPortfolio(db,month){
+ const places=new Map(),goals=new Map();
+ function placeFor(name){
+  const key=savingKey(name);
+  if(!places.has(key))places.set(key,{name:name||'',total:0,free:0,goals:new Map(),pending:0});
+  return places.get(key);
+ }
+ function goalFor(name){
+  const key=savingKey(name);
+  if(!goals.has(key))goals.set(key,{name,total:0,target:0,parts:new Map()});
+  return goals.get(key);
+ }
+ function add(place,name,amount){
+  place.total+=amount;
+  if(!savingKey(name)){place.free+=amount;return}
+  const key=savingKey(name),goal=goalFor(name);
+  place.goals.set(key,(place.goals.get(key)||0)+amount);
+  if(place.goals.get(key))goal.parts.set(place.name,place.goals.get(key));
+  else goal.parts.delete(place.name);
+  goal.total+=amount;
+ }
+ for(const t of list(db,'transaction')){
+  if(t.type!=='savings'||t.date.slice(0,7)>month)continue;
+  const place=placeFor(t.place),amount=ils(t);
+  if(amount===null){place.pending++;continue}
+  const linked=t.planned&&db.entities[t.planned];
+  const inherited=linked?.linkedExisting&&linked.transaction===t.id&&!linked.deleted?linked.goal:'';
+  add(place,t.goal||inherited,amount);
+ }
+ for(const a of list(db,'saving-allocation')){
+  if(a.month>month)continue;
+  const place=placeFor(a.place);
+  for(const row of a.rows)add(place,row.name,row.delta);
+ }
+ for(const target of list(db,'saving-target'))if(target.amount)goalFor(target.name).target=target.amount;
+ return {places,goals,total:[...places.values()].reduce((sum,p)=>sum+p.total,0)};
+}
+export function setSavingsAllocation(db,month,place,total,rows){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ const key=savingKey(place);
+ if(!key||!valid(total)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('יש לבדוק את המקום, החודש והשווי');
+ const {places,goals}=savingsPortfolio(db,month),old=places.get(key);
+ if(old?.pending)throw Error('יש להמתין לשער הדולר לפני עדכון השווי');
+ const amounts=new Map();
+ let free=total;
+ for(const {name,amount} of rows){
+  const id=savingKey(name);
+  if(!id||!valid(amount)||amounts.has(id))throw Error('יש להזין סכומים ושמות שונים למטרות');
+  amounts.set(id,{name:name.trim(),amount});free-=amount;
+ }
+ if(free<0)throw Error('סכום המטרות גבוה משווי החיסכון');
+ const id='saving-allocation:'+month+':'+key,previous=db.entities[id];
+ const changes=new Map((previous?.rows||[]).map(r=>[savingKey(r.name),r]));
+ function adjust(name,difference){
+  const k=savingKey(name),delta=(changes.get(k)?.delta||0)+difference;
+  if(delta)changes.set(k,{name,delta});else changes.delete(k);
+ }
+ for(const k of new Set([...(old?.goals.keys()||[]),...amounts.keys()])){
+  adjust(goals.get(k)?.name||amounts.get(k).name,(amounts.get(k)?.amount||0)-(old?.goals.get(k)||0));
+ }
+ adjust('',free-(old?.free||0));
+ return put(db,{id,kind:'saving-allocation',month,place:place.trim(),rows:[...changes.values()]});
+}
+export function setSavingsTarget(db,name,amount){
+ const key=savingKey(name);
+ if(!key||!Number.isSafeInteger(amount)||amount<0)throw Error('יש לבדוק את המטרה ואת סכום היעד');
+ return put(db,{kind:'saving-target',id:'saving-target:'+key,name:name.trim(),amount});
 }

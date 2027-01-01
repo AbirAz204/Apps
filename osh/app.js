@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.47';
-import * as M from './model.js?v=1.17.47';
-import {xlsx} from './xlsx.js?v=1.17.47';
-import * as V from './vault.js?v=1.17.47';
-import * as S from './sync.js?v=1.17.47';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.47';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.47';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.47';
-import {startUpdates} from './updates.js?v=1.17.47';
-import * as P from './push.js?v=1.17.47';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.48';
+import * as M from './model.js?v=1.17.48';
+import {xlsx} from './xlsx.js?v=1.17.48';
+import * as V from './vault.js?v=1.17.48';
+import * as S from './sync.js?v=1.17.48';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.48';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.48';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.48';
+import {startUpdates} from './updates.js?v=1.17.48';
+import * as P from './push.js?v=1.17.48';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -284,7 +284,7 @@ function dismissSheet(back=false){
 }
 function entryDetails(fields){
  return {name:fields.name.value,place:fields.place.value,account:fields.account?.value,
-  category:fields.category?.value,matchPlan:fields.matchPlan?.value};
+  goal:fields.goal?.value,category:fields.category?.value,matchPlan:fields.matchPlan?.value};
 }
 function hasDraftChanges(form){
  const state=quickDrafts.get(form);
@@ -293,7 +293,7 @@ function hasDraftChanges(form){
  if(fields.amount.value||fields.currency.value!=='ILS'||fields.date.value!==fields.date.defaultValue)return true;
  return ['income','expenses','savings'].some(kind=>{
   const item=kind===type?entryDetails(fields):draft[kind];
-  return item&&(item.name||item.place||item.category||item.account==='tenbis'||item.matchPlan);
+  return item&&(item.name||item.place||item.goal||item.category||item.account==='tenbis'||item.matchPlan);
  });
 }
 function draftState(form){
@@ -596,7 +596,7 @@ function cardFields(item,amount,date,account,category){
  const value=amount===null?'ממתין לשער':cardMoney(amount);
  return cardLine(`<b class="card-name">${cardText(item.name)}</b>`,`<span class="record-value amount ${esc(item.type)}">${value}</span>`,'card-title')+
   cardLine(item.place&&catalogText(item.place)!==catalogText(item.name||'')?`<span class="card-place">${cardText(item.place)}</span>`:'',date,'card-location')+
-  tagLine(cardTag(cardText(category?.name)),cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':''));
+  tagLine(cardTag(cardText(item.type==='savings'?item.goal:category?.name)),cardTag(cardText(accountLabels[account]),'card-account',account==='bank'?'bank':''));
 }
 function plannedRow(p,options={}){
  const actions=options.laterMonth
@@ -745,6 +745,100 @@ function expenseTransactions(items){
  return controls+(rows||empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'));
 
 }
+let savingsByGoal=false;
+function savingsPanel(){
+ const {places,goals,total}=M.savingsPortfolio(db,month);
+ const line=(name,amount)=>`<span class="fund-line">${cardText(name)}${cardMoney(amount)}</span>`;
+ const free=[...places.values()].reduce((sum,p)=>sum+p.free,0);
+ const cards=savingsByGoal?[...goals].map(([key,g])=>{
+  if(!g.target&&!g.parts.size)return '';
+  const parts=[...g.parts].map(([name,n])=>line(name||'ללא מקום',n)).join('');
+  const progress=g.target?`<progress max="${g.target}" value="${Math.max(0,g.total)}" aria-label="${esc(g.name)}"></progress>
+   <small>יעד ${cardMoney(g.target)} · ${g.total>=g.target?'היעד הושג':'נותרו '+cardMoney(g.target-g.total)}</small>`:'<small>הגדרת יעד</small>';
+  return action('saving-target',line(g.name,g.total)+parts+progress,`data-id="${esc(key)}"`,'fund-card');
+ }):[...places].map(([key,p])=>{
+  const parts=[...p.goals].filter(([,n])=>n).map(([k,n])=>line(goals.get(k).name,n)).join('');
+  const warning=p.free<0||[...p.goals.values()].some(n=>n<0)?'<small class="negative">יש לעדכן את החלוקה בעקבות שינוי בהפקדות</small>':'';
+  const body=line(p.name||'ללא מקום',p.total)+parts+(p.free?line('ללא מטרה',p.free):'')+warning+(p.pending?'<small>הפקדות שממתינות לשער אינן כלולות</small>':'');
+  return key?action('saving-place',body,`data-id="${esc(key)}" aria-label="עריכת חלוקה · ${esc(p.name)}"`,'fund-card'):`<div class="fund-card">${body}</div>`;
+ });
+ return `<section class="funds"><div class="fund-line"><h3>חסכונות עד ${monthLabel(month)}</h3>${cardMoney(total)}</div>
+ <div class="tabs">${['לפי מקום','לפי מטרה'].map((label,i)=>action('saving-view',label,`data-id="${i}" aria-pressed="${Boolean(i)===savingsByGoal}"`,Boolean(i)===savingsByGoal?'selected':'')).join('')}</div>
+ ${cards.join('')}${savingsByGoal&&free?line('ללא מטרה',free):''}${savingsByGoal?action('saving-target','הוספת מטרה'):action('saving-place','הוספת מקום חיסכון')}</section><h3>הפקדות החודש</h3>`;
+}
+function savingSuggestions(){
+ const places=new Set(),goals=new Set();
+ for(const kind of ['transaction','planned','saving-allocation','saving-target']){
+  for(const x of M.list(db,kind)){
+   if((kind==='transaction'||kind==='planned')&&x.type!=='savings')continue;
+   if(x.place)places.add(x.place);
+   if(x.goal)goals.add(x.goal);
+   if(kind==='saving-target')goals.add(x.name);
+   if(kind==='saving-allocation')for(const row of x.rows)if(row.name)goals.add(row.name);
+  }
+ }
+ const data=(id,values)=>`<datalist id="${id}">${[...values].map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+ return data('fund-places',places)+data('fund-goals',goals);
+}
+function bindSavingGoal(form,getType,goal){
+ const place=form.elements.place,original=place.getAttribute('list');
+ const label=document.createElement('label');
+ label.innerHTML=`מטרת החיסכון<input dir="auto" name="goal" list="fund-goals" maxlength="100" placeholder="ללא מטרה" value="${esc(goal||'')}">`;
+ place.closest('label').after(label);
+ function refresh(){
+  const saving=getType()==='savings';
+  label.hidden=form.elements.goal.disabled=!saving;
+  if(saving&&!form.querySelector('#fund-goals'))form.insertAdjacentHTML('beforeend',savingSuggestions());
+  place.setAttribute('list',saving?'fund-places':original);
+ }
+ form.elements.type?.addEventListener('change',refresh);refresh();
+}
+function savingTargetForm(key){
+ const g=M.savingsPortfolio(db,month).goals.get(key);
+ sheet('יעד חיסכון',`<form><label>שם המטרה<input name="name" required maxlength="100" dir="auto" value="${esc(g?.name||'')}" ${g?'readonly':''}></label>
+ <label>יעד בשקלים${numberInput('amount',g?.target?g.target/100:'')}</label>
+ <p class="small muted">היעד משותף לכל מקומות החיסכון.${g?' להסרת היעד הזינו 0.':''}</p>
+ <button class="primary">שמירה</button></form>`);
+ bindForm(async f=>{
+  const name=f.get('name');
+  if(!g&&M.savingsPortfolio(db,month).goals.get(M.savingKey(name))?.target)throw Error('המטרה כבר קיימת. אפשר לערוך אותה ברשימה');
+  M.setSavingsTarget(db,name,parseAmountInput(f.get('amount'),g?0:1));
+  close();await changed('היעד נשמר');
+ });
+}
+function savingPlaceForm(key){
+ const {places,goals}=M.savingsPortfolio(db,month),p=places.get(key);
+ sheet('חלוקת חיסכון',`<form class="fund-editor">
+ <label>מקום חיסכון<input name="name" required dir="auto" maxlength="120" placeholder="למשל, קרן כספית" value="${esc(p?.name||'')}" ${p?'readonly':''}></label>
+ <label>שווי כולל בשקלים · ${monthLabel(month)}${numberInput('amount',p?p.total/100:'')}</label>
+ <small>השווי כולל את ההפקדות שכבר נרשמו. עדכון כאן לא משנה את יתרת הבנק.</small>
+ <div class="fund-rows"></div><button type="button" class="add-goal">הוספת מטרה</button>
+ <output aria-live="polite"></output>${savingSuggestions()}<button class="primary">שמירת החלוקה</button></form>`);
+ const form=modal.querySelector('form'),rows=form.querySelector('.fund-rows'),output=form.querySelector('output');
+ function add(name='',amount=''){
+  const row=document.createElement('div');
+  row.innerHTML=`<label>מטרה<input name="purpose" required dir="auto" list="fund-goals" maxlength="100" value="${esc(name)}"></label>
+  <label>סכום${numberInput('share',amount)}</label><button type="button" aria-label="הסרת שיוך">×</button>`;
+  row.querySelector('button').onclick=()=>{row.remove();preview()};
+  rows.append(row);return row.querySelector('input');
+ }
+ function preview(){
+  try{
+   const free=[...form.querySelectorAll('[name=share]')].reduce((sum,x)=>sum-parseAmountInput(x.value||'0',0),parseAmountInput(form.elements.amount.value||'0',0));
+   output.classList.toggle('negative',free<0);
+   output.textContent=(free<0?'חריגה מהשווי · ':'ללא מטרה · ')+money(Math.abs(free));
+  }catch{output.textContent='יש לבדוק את הסכומים'}
+ }
+ if(p)for(const [k,n] of p.goals)if(n)add(goals.get(k).name,Math.max(0,n)/100);
+ form.querySelector('.add-goal').onclick=()=>add().focus();
+ form.addEventListener('input',preview);preview();
+ bindForm(async f=>{
+  const name=f.get('name'),shares=f.getAll('share');
+  if(!p&&M.savingsPortfolio(db,month).places.has(M.savingKey(name)))throw Error('המקום כבר קיים. אפשר לערוך אותו ברשימה');
+  M.setSavingsAllocation(db,month,name,parseAmountInput(f.get('amount'),0),f.getAll('purpose').map((name,i)=>({name,amount:parseAmountInput(shares[i],0)})));
+  close();await changed('חלוקת החיסכון נשמרה');
+ });
+}
 function activity(type,t,planned){
  const items=M.transactions(db,month).filter(x=>x.type===type).sort(M.compareActualRecords);
  const plans=M.list(db,'planned').filter(p=>p.type===type&&p.month===month).sort(M.comparePlannedRecords);
@@ -759,6 +853,7 @@ function activity(type,t,planned){
  }
  return `<div class="summary activity-summary"><div><small>מתוכנן</small><p class="num">${cardMoney(planned[type])}</p></div><div><small>בפועל</small><strong class="num ${type}">${cardMoney(t[type])}</strong></div>
   ${type==='expenses'?expenseGroupSummary():''}</div>`+
+  (type==='savings'?savingsPanel():'')+
   (type==='expenses'?expenseTransactions(items):items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
   overdueSection(dates.overdue,'activity-overdue','באיחור')+
   activitySection('היום',dates.today)+
@@ -961,6 +1056,7 @@ function plannedForm(id,type='expenses',target){
  </fieldset><div class="edit-actions"><button class="primary wide">שמירה</button>${id?action('delete-plan','מחיקת הפריט',`data-month="${esc(start)}" type="button" data-id="${esc(id)}"`,'danger wide'):''}</div></form>`);
  const form=modal.querySelector('form');
  if(!id){entryShortcuts(form,()=>form.elements.type.value);form.querySelector('.primary').textContent='שמירת תכנון'}
+ bindSavingGoal(form,()=>form.elements.type.value,p.goal);
  if(p.status==='paid'){
   form.querySelector('[data-plan-duration]').insertAdjacentHTML('beforebegin','<p class="note">התנועה שאושרה תישמר. שינויי הפרטים יחולו על המשך הסדרה.</p>');
   form.elements.type.disabled=true;
@@ -1019,7 +1115,7 @@ function plannedForm(id,type='expenses',target){
   const scheduleChanged=!id||mode!==initial||moved||(mode==='limited'&&end!==initialEnd);
   const anchor=id&&moved&&mode===initial?initialStart:start;
   const frequency=mode==='month'&&first!==anchor?'single':mode;
-  const values={id,type,budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,scheduleChanged};
+  const values={id,type,goal:(f.get('goal')||'').trim(),budget:type==='expenses'&&f.get('expenseMode')==='budget',account:f.get('account')||'bank',name:f.get('name').trim(),amount:parseAmountInput(f.get('amount')),day:f.get('day')?Number(f.get('day')):null,category,place:(f.get('place')||'').trim(),frequency,start:first,end,scheduleChanged};
   if(!values.name||(!values.budget&&!values.place))throw Error(values.budget?'יש להזין שם לתקציב':'יש להזין שם ומקום');
   if(p.status==='paid'&&frequency==='month'&&!scheduleChanged)throw Error('לעריכת תנועה שאושרה יש לפתוח אותה בעמוד התנועות');
   M.savePlanSchedule(db,anchor,values);
@@ -1108,7 +1204,7 @@ function suggestPlan(form,type,old=null,initialSelection=''){
   const keep=previous&&!previous.deleted&&!previous.budget&&previous.month===target&&M.accountOf(previous)===M.accountOf(t);
   const single=budgets.length===1&&!candidates.length&&!keep&&(!selection||selection==='budget:'+budgets[0].id);
   const available=budgets.length||candidates.length||selection||keep;
-  const choices=candidates.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.amount)}${p.day?' · יום '+p.day:''}</option>`).join('');
+  const choices=candidates.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.goal?' · '+esc(p.goal):''} · ${money(p.amount)}${p.day?' · יום '+p.day:''}</option>`).join('');
   const allocations=budgets.map(p=>`<option value="budget:${esc(p.id)}">${esc(p.name)}${p.place?' · '+esc(p.place):''} · ${money(p.amount)}</option>`).join('');
   const label=budgets.length?(choices?'שיוך לתכנון או לתקציב':'שיוך לתקציב'):keep?'שיוך קיים':'נמצא תכנון מתאים';
   panel.innerHTML='<p class="warning" hidden>כבר קיימת תנועה באותו מקום, תאריך וסכום. כדאי לבדוק לפני השמירה.</p>'+
@@ -1186,13 +1282,14 @@ if(!old){
  for(const field of ['name','place','category','account'])if(saved&&fields[field]&&saved[field]!==undefined)fields[field].value=saved[field];
  quickDrafts.set(entryForm,{draft,type});
 }
+if(type==='savings')bindSavingGoal(entryForm,()=>type,old?.goal||draft[type]?.goal);
 bindAccount(entryForm,()=>type,Boolean(old||draft[type]?.account));
 if(type==='expenses')bindPlaceCategory(entryForm,()=>type,Boolean(old||draft[type]?.category));
 if(!old){
  entryShortcuts(entryForm,()=>type);
  suggestPlan(entryForm,type,null,draft[type]?.matchPlan);
 }else if(type==='expenses'&&!old.refundOf&&!canUndo)suggestPlan(entryForm,type,old);
-bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
+bindForm(async f=>{const name=f.get('name').trim(),place=(f.get('place')||'').trim(),amount=parseAmountInput(f.get('amount')),currency=f.get('currency'),date=f.get('date'),category=f.get('category')||'';if(!name||!place||!amount||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('יש לבדוק את השם, המקום, הסכום והתאריך');let transaction={...old,account:f.get('account')||'bank',kind:'transaction',type,name,place,amount,currency,date,category};if(type==='savings')transaction.goal=f.get('goal').trim();if(old?.refundOf){const original=db.entities[old.refundOf],other=M.list(db,'transaction').filter(x=>x.refundOf===original.id&&x.id!==old.id).reduce((s,x)=>s+x.amount,0);if(currency!==original.currency||amount+other>original.amount)throw Error('ההחזר חייב להיות במטבע המקורי ולא לחרוג מהסכום שנותר');}
 if(old&&!old.refundOf&&type==='expenses'){const refs=M.list(db,'transaction').filter(x=>x.refundOf===old.id);if(refs.length&&(currency!==old.currency||refs.reduce((s,x)=>s+x.amount,0)>amount))throw Error('אי אפשר לשנות מטבע או להקטין סכום מתחת להחזרים שכבר נרשמו');}
 if(currency==='USD'){
  if(old?.currency!=='USD'||old.date!==date||!old.rate||old.estimated){
@@ -1711,6 +1808,9 @@ if(a==='navigate'){
  if(event.detail===0)root.querySelector('.nav [aria-current="page"]').focus({preventScroll:true});
 }
 if(a==='annual')annualPanel();
+if(a==='saving-view'){savingsByGoal=id==='1';render();return}
+if(a==='saving-place'){savingPlaceForm(id);return}
+if(a==='saving-target'){savingTargetForm(id);return}
 if(a==='limit')limitForm(id);
 if(a==='new-transaction')await transactionForm(null,type);
 if(a==='toggle-plan-section'&&['income','expenses','savings'].includes(type)){if(collapsedPlanSections.has(type))collapsedPlanSections.delete(type);else collapsedPlanSections.add(type);render();root.querySelector(`[data-action="toggle-plan-section"][data-type="${type}"]`)?.focus({preventScroll:true})}
