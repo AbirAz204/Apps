@@ -2,8 +2,25 @@
 (function (root) {
   const DB = 'osh-push', STORE = 'config', KEY = 'current';
   const SCOPE_URL = () => (root.registration && root.registration.scope) || './';
-  const amount = minor => new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format((Number(minor) || 0) / 100);
-  const base = { lang: 'he', dir: 'rtl', icon: './icon-192.png', badge: './badge-96.png' };
+  const whole = new Intl.NumberFormat('he-IL');
+  const fractional = new Intl.NumberFormat('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const base = { lang: 'he', dir: 'rtl', badge: './badge-96.png' };
+  function itemTitle(item) {
+    const minor = Number(item.amount) || 0;
+    const value = (minor % 100 ? fractional : whole).format(minor / 100);
+    // Isolate merchant names and amounts even when the system UI defaults to English.
+    const name = String(item.name || 'תנועה').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    return `\u200f\u2068${name}\u2069 · \u2066${value} ₪\u2069`;
+  }
+  function timing(item, date) {
+    if (!item.overdue) return item.type === 'savings' ? 'מתוכנן להיום' : 'מתוכננת להיום';
+    // Both ISO calendar dates come from the sender in Israel, independent of DST.
+    const days = (Date.parse(date) - Date.parse(item.date)) / 86400000;
+    if (days === 1) return 'באיחור ביום';
+    if (days === 2) return 'באיחור ביומיים';
+    return Number.isInteger(days) && days > 2 ? `באיחור של ${days} ימים` : 'באיחור';
+  }
+  const types = { income: 'הכנסה', expenses: 'הוצאה', savings: 'חיסכון' };
 
   // Pure: turns a push payload into notification specs. Always returns at least one.
   function render(payload) {
@@ -22,22 +39,20 @@
       const title = labels[payload.status] || labels.failed;
       return [{
         title, tag: payload.planId ? 'osh-item-' + payload.planId : 'osh-test',
-        options: { ...base, body: payload.name ? `${payload.name} · ${amount(payload.amount)}` : '', silent: true, data: { url: SCOPE_URL() } }
+        options: { ...base, body: payload.name ? itemTitle(payload) : '', silent: true, data: { url: SCOPE_URL() } }
       }];
     }
     if (!payload || payload.kind !== 'digest' || !Array.isArray(payload.items) || !payload.items.length) {
       return [{ title: 'Osh', tag: 'osh-fallback', options: { ...base, body: 'יש פריטים לטיפול', data: { url: SCOPE_URL() } } }];
     }
-    const limit = root.Notification?.maxActions ?? 3;
-    const confirm = { action: 'confirm', title: 'אישור' };
-    const edit = { action: 'edit', title: 'שינוי' };
-    const skip = { action: 'skip', title: 'דילוג' };
-    const actions = limit >= 3 ? [confirm, edit, skip] : [confirm, skip].slice(0, limit);
-    const hint = limit >= 3 ? '' : limit === 2 ? ' · לשינוי לחצו כאן' : ' · לחצו לאפשרויות';
+    const actions = [
+      { action: 'confirm', title: 'אישור' },
+      { action: 'edit', title: 'שינוי' }
+    ].slice(0, root.Notification?.maxActions ?? 2);
     return payload.items.map(item => ({
-      title: (item.overdue ? 'באיחור' : 'מתוכנן להיום') + hint, tag: 'osh-item-' + item.id,
+      title: itemTitle(item), tag: 'osh-item-' + item.id,
       options: {
-        ...base, body: `${item.name} · ${amount(item.amount)}`, requireInteraction: true,
+        ...base, body: `${types[item.type] || 'תנועה'} · ${timing(item, payload.date)}`, requireInteraction: true,
         actions,
         data: { planId: item.id, url: SCOPE_URL() }
       }
@@ -132,15 +147,16 @@
     const notification = event.notification, data = notification.data || {}, tag = notification.tag;
     notification.close();
     if ((event.action === 'confirm' || event.action === 'skip') && data.planId) {
+      const body = notification.title || notification.body;
       const done = event.action === 'confirm' ? 'שולח אישור…' : 'שולח דילוג…';
-      await root.registration.showNotification(done, { ...base, tag, silent: true, body: notification.body, data });
+      await root.registration.showNotification(done, { ...base, tag, silent: true, body, data });
       try {
         const outcome = await act(event.action, data.planId);
         if (outcome.result) {
           for (const spec of render({ kind: 'result', ...outcome.result, planId: data.planId })) await root.registration.showNotification(spec.title, { ...spec.options, tag: spec.tag });
         }
       } catch (e) {
-        await root.registration.showNotification('לא נשלח. יש לפתוח את Osh', { ...base, tag, body: notification.body, data: { url: data.url } });
+        await root.registration.showNotification('לא נשלח. יש לפתוח את Osh', { ...base, tag, body, data: { url: data.url } });
       }
       return;
     }
