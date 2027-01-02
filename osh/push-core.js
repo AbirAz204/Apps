@@ -218,7 +218,7 @@ function suggestedPlaceCategory(db,place){
 return {normalizeName,placeLookup,findPlace,seedDefaults,hasUserContent,expenseGroupLabels,categoryGroup,isFoodCategory,isOnlineCategory,suggestedPlaceCategory};})();
 const __model=(()=>{const {categoryGroup,normalizeName,isFoodCategory}=__defaults;
 
-const VERSION='1.17.60';
+const VERSION='1.17.61';
 const uid=()=>crypto.randomUUID();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const monthNow=()=>today().slice(0,7);
@@ -1206,6 +1206,15 @@ function integrityIssues(db,month){
 // Posted deposits are the cash ledger. Allocation deltas only change the
 // portfolio view and are never included in bank movements or monthly totals.
 const savingKey=value=>String(value??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+// A historical deposit already contributes to the portfolio and monthly cash flow.
+function assignSavingsPlace(db,id,rev,place){
+ const t=db.entities[id];
+ if(!t||t.deleted||t.kind!=='transaction'||t.type!=='savings'||savingKey(t.place)||t.rev!==rev)
+  throw Error('ההפקדה השתנתה. יש לפתוח את הרשימה מחדש');
+ const name=String(place??'').trim();
+ if(!name||name.length>120)throw Error('יש להזין מקום חיסכון');
+ return put(db,{...t,place:name});
+}
 function savingsPortfolio(db,month){
  const places=new Map(),goals=new Map();
  function placeFor(name){
@@ -1286,7 +1295,7 @@ function setSavingsTarget(db,name,amount){
  return put(db,{kind:'saving-target',id:'saving-target:'+key,name:name.trim(),amount});
 }
 
-return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,validateSplits,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,upcomingPlans,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,allocationBase,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,monthlyHistory,totals,setAccountBalance,monthlyBalances,spent,duplicateKey,duplicateIndex,linkConfirmation,undoConfirmation,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues,savingKey,savingsPortfolio,setSavingsAllocation,setSavingsTarget};})();
+return {VERSION,uid,today,monthNow,copy,empty,put,readView,list,remove,dateFor,nextMonth,compareRecordNames,comparePlannedRecords,compareActualRecords,accountOf,transactionAccount,transactionCategory,validateSplits,templateAt,deleteCategory,monthlyExpenseBudget,migrateExpenseBudgets,setExpenseBudget,ensureMonth,resetMonth,nextRecurringMonth,isRecurring,planDuration,planStart,planPeriod,savePlan,savePlanSchedule,movePlanToFutureMonth,deletePlan,updateTemplate,ils,transactions,spendingGroups,planAwaitsConfirmation,upcomingPlans,pendingPlansForDate,overduePlans,plannedExpenseTotal,purchasePlan,expenseProgress,allocationBase,previewAllocation,saveTransaction,budgetOptions,allocatePurchase,addPurchase,monthlyHistory,totals,setAccountBalance,monthlyBalances,spent,duplicateKey,duplicateIndex,linkConfirmation,undoConfirmation,confirmationDate,confirm,deleteTransaction,refundableAmount,refund,validate,merge,reportRows,csv,applyDefault,planMatches,importBankBatch,recordEntry,outlook,yearForecast,categoryLimit,setCategoryLimit,smartReport,integrityIssues,savingKey,assignSavingsPlace,savingsPortfolio,setSavingsAllocation,setSavingsTarget};})();
 const __vault=(()=>{const {validate}=__model;
 
 const enc=new TextEncoder(),dec=new TextDecoder();

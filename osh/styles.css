@@ -1167,3 +1167,11 @@ form .saving-split { display:grid; gap:6px; border:0; margin:0; padding:0; min-w
 .saving-split output { text-align:center; font-size:15px; font-weight:600 }
 .saving-split .split-add { min-height:44px; color:var(--savings-ink); background:#eef7f4 }
 .money-card .deposit-share { padding:4px 8px; border-radius:8px; background:#eef7f4; font-size:15px; color:var(--savings-ink); overflow-wrap:anywhere }
+.page .funds { border-top:1px solid var(--panel-rule); margin-top:18px; padding-top:12px }
+.page .funds h3 { font-size:18px }
+.funds .fund-add,.funds .fund-assign { min-height:44px; color:var(--savings-ink); background:var(--savings-wash); border:1px solid var(--savings-edge); border-radius:12px; font-size:15px; font-weight:600 }
+.funds .fund-add { display:inline-flex; align-items:center; gap:4px; padding:6px 12px }
+.fund-add .icon { width:18px; height:18px }
+.fund-total { font-size:14px; color:var(--muted-text) }
+.fund-total .num { font-weight:650; font-size:18px; color:var(--ink) }
+.savings-empty { margin:14px 0; font-size:15px; text-align:center }

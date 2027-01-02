@@ -1,13 +1,13 @@
-import {bankRows,identify,readBankFile} from './bank.js?v=1.17.60';
-import * as M from './model.js?v=1.17.60';
-import {xlsx} from './xlsx.js?v=1.17.60';
-import * as V from './vault.js?v=1.17.60';
-import * as S from './sync.js?v=1.17.60';
-import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.60';
-import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.60';
-import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.60';
-import {startUpdates} from './updates.js?v=1.17.60';
-import * as P from './push.js?v=1.17.60';
+import {bankRows,identify,readBankFile} from './bank.js?v=1.17.61';
+import * as M from './model.js?v=1.17.61';
+import {xlsx} from './xlsx.js?v=1.17.61';
+import * as V from './vault.js?v=1.17.61';
+import * as S from './sync.js?v=1.17.61';
+import {rememberSession,restoreSession,forgetSession} from './session.js?v=1.17.61';
+import {seedDefaults,hasUserContent,findPlace,placeLookup,normalizeName,categoryGroup,expenseGroupLabels,isFoodCategory,suggestedPlaceCategory} from './defaults.js?v=1.17.61';
+import {formatAmountInput,parseAmountInput,groupAmountField,deleteAcrossAmountSeparator} from './amounts.js?v=1.17.61';
+import {startUpdates} from './updates.js?v=1.17.61';
+import * as P from './push.js?v=1.17.61';
 const root=document.querySelector('#root'),modal=document.querySelector('#modal');
 let db=null,key=null,raw=null,month=M.monthNow(),view='overview',saving=Promise.resolve(),syncing=false,syncHealth='idle',syncMessage='',autoTimer=null,lastFocus=null,uiEpoch=0;
 let expenseOrder='date';
@@ -803,21 +803,45 @@ function savingsPanel(){
  const {places,goals,total}=M.savingsPortfolio(db,month);
  const line=(name,amount)=>`<span class="fund-line">${cardText(name)}${cardMoney(amount)}</span>`;
  const free=[...places.values()].reduce((sum,p)=>sum+p.free,0);
+ const missing=places.get('');
+ const assign=missing?action('assign-saving','השלמת שיוך למקום חיסכון','','fund-assign'):'';
  const cards=savingsByGoal?[...goals].map(([key,g])=>{
   if(!g.target&&!g.parts.size)return '';
-  const parts=[...g.parts].map(([name,n])=>line(name||'ללא מקום',n)).join('');
+  const parts=[...g.parts].map(([name,n])=>line(name||'ממתין לשיוך',n)).join('');
   const progress=g.target?`<progress max="${g.target}" value="${Math.max(0,g.total)}" aria-label="${esc(g.name)}"></progress>
    <small>יעד ${cardMoney(g.target)} · ${g.total>=g.target?'היעד הושג':'נותרו '+cardMoney(g.target-g.total)}</small>`:'<small>הגדרת יעד</small>';
   return action('saving-target',line(g.name,g.total)+parts+progress,`data-id="${esc(key)}"`,'fund-card');
  }):[...places].map(([key,p])=>{
   const parts=[...p.goals].filter(([,n])=>n).map(([k,n])=>line(goals.get(k).name,n)).join('');
   const warning=p.free<0||[...p.goals.values()].some(n=>n<0)?'<small class="negative">יש לעדכן את החלוקה בעקבות שינוי בהפקדות</small>':'';
-  const body=line(p.name||'ללא מקום',p.total)+parts+(p.free?line('ללא מטרה',p.free):'')+warning+(p.pending?'<small>הפקדות שממתינות לשער אינן כלולות</small>':'');
-  return key?action('saving-place',body,`data-id="${esc(key)}" aria-label="עריכת חלוקה · ${esc(p.name)}"`,'fund-card'):`<div class="fund-card">${body}</div>`;
+  const heading=key?line(p.name,p.total):places.size>1?line('ממתין לשיוך',p.total):'';
+  const body=heading+parts+(parts&&p.free?line('לא חולק למטרות',p.free):'')+warning+(p.pending?'<small>הפקדות שממתינות לשער אינן כלולות</small>':'');
+  return key?action('saving-place',body,`data-id="${esc(key)}" aria-label="עריכת חלוקה · ${esc(p.name)}"`,'fund-card'):body?`<div class="fund-card">${body}</div>`:'';
  });
- return `<section class="funds"><div class="fund-line"><h3>חסכונות עד ${monthLabel(month)}</h3>${cardMoney(total)}</div>
+ const addLabel=savingsByGoal?'הוספת מטרה':'הוספת מקום חיסכון';
+ const add=action(savingsByGoal?'saving-target':'saving-place',icon('plus')+(savingsByGoal?'מטרה':'מקום'),`aria-label="${addLabel}"`,'fund-add');
+ const unallocated=savingsByGoal&&free&&[...places.values()].some(p=>p.goals.size)?line('לא חולק למטרות',free):'';
+ return `<section class="funds" aria-label="תיק החסכונות">
+ <div class="fund-line"><h3>תיק החסכונות</h3>${add}</div>
+ <div class="fund-line fund-total"><span>שווי מצטבר עד ${monthLabel(month)}</span>${cardMoney(total)}</div>
  <div class="tabs">${['לפי מקום','לפי מטרה'].map((label,i)=>action('saving-view',label,`data-id="${i}" aria-pressed="${Boolean(i)===savingsByGoal}"`,Boolean(i)===savingsByGoal?'selected':'')).join('')}</div>
- ${cards.join('')}${savingsByGoal&&free?line('ללא מטרה',free):''}${savingsByGoal?action('saving-target','הוספת מטרה'):action('saving-place','הוספת מקום חיסכון')}</section><h3>הפקדות החודש</h3>`;
+ ${assign}${cards.join('')}${unallocated}${!cards.some(Boolean)&&!assign&&!unallocated?`<small class="muted">${savingsByGoal?'עדיין אין מטרות חיסכון':'עדיין אין מקומות חיסכון'}</small>`:''}</section>`;
+}
+function assignSavingForm(){
+ const deposits=M.list(db,'transaction').filter(t=>t.type==='savings'&&!M.savingKey(t.place)&&t.date.slice(0,7)<=month).sort(M.compareActualRecords);
+ if(!deposits.length)return render();
+ const choices=deposits.map((t,i)=>`<option value="${i}">${esc([t.name,t.date.split('-').reverse().join('.'),money(t.amount,t.currency)].join(' · '))}</option>`).join('');
+ sheet('השלמת שיוך',`<form>
+ <label>הפקדה<select name="deposit" required>${deposits.length>1?'<option value="">בחירת הפקדה</option>':''}${choices}</select></label>
+ <label>מקום חיסכון<input name="name" dir="auto" list="fund-places" required maxlength="120" placeholder="למשל, קרן כספית"></label>
+ ${savingSuggestions()}<small>השיוך מעדכן את ההפקדה הקיימת בלבד. סך החסכונות ויתרת הבנק יישארו כפי שהם.</small>
+ <button class="primary">שמירת שיוך</button></form>`);
+ bindForm(async f=>{
+  const t=deposits[f.get('deposit')];
+  if(!t)throw Error('יש לבחור הפקדה');
+  M.assignSavingsPlace(db,t.id,t.rev,f.get('name'));
+  close();await changed('מקום החיסכון עודכן');
+ });
 }
 function savingSuggestions(){
  const places=new Set(),goals=new Set();
@@ -970,15 +994,20 @@ function activity(type,t,planned){
   else if(due===today)dates.today.push(p);
   else dates.future.push(p);
  }
- return `<div class="summary activity-summary"><div><small>מתוכנן</small><p class="num">${cardMoney(planned[type])}</p></div><div><small>בפועל</small><strong class="num ${type}">${cardMoney(t[type])}</strong></div>
-  ${type==='expenses'?expenseGroupSummary():''}</div>`+
-  (type==='savings'?savingsPanel():'')+
-  (type==='expenses'?expenseTransactions(items):items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
-  overdueSection(dates.overdue,'activity-overdue','באיחור')+
-  activitySection('היום',dates.today)+
-  activitySection('עתידי',[...dates.future,...M.upcomingPlans(db,month>today.slice(0,7)?month:today.slice(0,7)).filter(p=>p.type===type)].sort(M.comparePlannedRecords))+
+ const summary=`<div class="summary activity-summary"><div><small>${type==='savings'?'מתוכנן החודש':'מתוכנן'}</small><p class="num">${cardMoney(planned[type])}</p></div><div><small>${type==='savings'?'הופקד החודש':'בפועל'}</small><strong class="num ${type}">${cardMoney(t[type])}</strong></div>
+  ${type==='expenses'?expenseGroupSummary():''}</div>`;
+ const due=overdueSection(dates.overdue,'activity-overdue','באיחור')+
+  activitySection('היום',dates.today);
+ const upcoming=activitySection('עתידי',[...dates.future,...M.upcomingPlans(db,month>today.slice(0,7)?month:today.slice(0,7)).filter(p=>p.type===type)].sort(M.comparePlannedRecords))+
   activitySection('ללא תאריך',dates.undated)+
   activitySection('דולגו החודש',plans.filter(p=>p.status==='skipped'));
+ if(type==='savings'){
+  const deposits=items.length?`<div class="section-head section-divider"><h3>הפקדות שבוצעו החודש</h3></div>${items.map(t=>transactionRow(t)).join('')}`:'';
+  return summary+(due+deposits+upcoming||'<p class="muted savings-empty">אין הפקדות או תכנונים לחודש הזה</p>')+savingsPanel();
+ }
+ return summary+
+  (type==='expenses'?expenseTransactions(items):items.length?items.map(transactionRow).join(''):empty('עדיין אין תנועות','אפשר להוסיף תנועה או לאשר תכנון.'))+
+  due+upcoming;
 }
 function render(){if(!db||!key)return;rememberScroll();persistScroll();persistPage();const scrollKey=[db.id,month,view].join('/');M.ensureMonth(db,month);baseline={...db.entities};M.readView(db,()=>{const totals=M.totals(db,month);const planned={income:totals.plannedIncome,expenses:totals.plannedSpecificExpenses,savings:totals.plannedSavings,remain:totals.plannedIncome-totals.plannedSpecificExpenses-totals.plannedSavings};root.innerHTML=`<div class="shell"><header class="app-header"><div class="header-actions">${action(view==='plan'?'new-plan':'new-transaction',icon('plus')+(view==='plan'?'תכנון':'הוספה'),'','gold add')}${action('search',icon('search'),'aria-label="חיפוש תנועות"','iconbutton')}${action('settings',icon('settings'),'aria-label="הגדרות"','iconbutton')}</div>${brand()}</header><div class="monthbar"><div class="month-control" role="group" aria-label="ניווט בין חודשים">${action('prev-month',icon('right'),'aria-label="חודש קודם"','iconbutton')}${action('month',esc(monthLabel(month)),'aria-haspopup="dialog"','monthbutton')}${action('next-month',icon('left'),'aria-label="חודש הבא"','iconbutton')}</div></div><button class="sync-conflict" data-action="sync-now" ${syncHealth==='conflict'?'':'hidden'}>שינוי בשני מכשירים · בחירת גרסה</button><div id="save-status" class="statusline error" role="alert" hidden></div><main class="main" id="main" data-scroll-key="${esc(scrollKey)}"><section class="page">${view==='overview'?overview(totals,planned):view==='plan'?plan(planned):activity(view,totals,planned)}</section></main><nav class="nav" aria-label="ניווט ראשי" style="--active-column:${Object.keys(labels).indexOf(view)+1}"><span class="nav-pill" aria-hidden="true"></span>${Object.entries(labels).map(([id,name])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav></div>`});const main=root.querySelector('#main');fitAmounts();main.scrollTop=scrollPositions.get(scrollKey)||0;main.addEventListener('scroll',()=>rememberScroll(main),{passive:true})}
 function options(items,selected,placeholder='בחירה',compare=M.compareRecordNames){return `<option value="">${placeholder}</option>`+[...items].sort(compare).map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -1934,6 +1963,7 @@ if(a==='navigate'){
  if(event.detail===0)root.querySelector('.nav [aria-current="page"]').focus({preventScroll:true});
 }
 if(a==='annual')annualPanel();
+if(a==='assign-saving'){assignSavingForm();return}
 if(a==='saving-view'){savingsByGoal=id==='1';render();return}
 if(a==='saving-place'){savingPlaceForm(id);return}
 if(a==='saving-target'){savingTargetForm(id);return}

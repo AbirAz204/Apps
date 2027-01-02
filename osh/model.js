@@ -1,5 +1,5 @@
-import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.60';
-export const VERSION='1.17.60';
+import {categoryGroup,normalizeName,isFoodCategory} from './defaults.js?v=1.17.61';
+export const VERSION='1.17.61';
 export const uid=()=>crypto.randomUUID();
 export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const monthNow=()=>today().slice(0,7);
@@ -987,6 +987,15 @@ export function integrityIssues(db,month){
 // Posted deposits are the cash ledger. Allocation deltas only change the
 // portfolio view and are never included in bank movements or monthly totals.
 export const savingKey=value=>String(value??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+// A historical deposit already contributes to the portfolio and monthly cash flow.
+export function assignSavingsPlace(db,id,rev,place){
+ const t=db.entities[id];
+ if(!t||t.deleted||t.kind!=='transaction'||t.type!=='savings'||savingKey(t.place)||t.rev!==rev)
+  throw Error('ההפקדה השתנתה. יש לפתוח את הרשימה מחדש');
+ const name=String(place??'').trim();
+ if(!name||name.length>120)throw Error('יש להזין מקום חיסכון');
+ return put(db,{...t,place:name});
+}
 export function savingsPortfolio(db,month){
  const places=new Map(),goals=new Map();
  function placeFor(name){
