@@ -4,7 +4,7 @@ importScripts('./sheetjs-0.20.3.min.js');
 self.onmessage=async({data:file})=>{
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  const csv=/\.csv$/i.test(file.name);
+  const csv=/\.(csv|tsv)$/i.test(file.name);
   let input=bytes;
   if(csv){
    // Excel also exports Hebrew text as UTF-16 with a byte order mark.
@@ -16,11 +16,18 @@ self.onmessage=async({data:file})=>{
    }
   }
   const book=XLSX.read(input,{type:csv?'string':'array',raw:true,cellHTML:false,cellFormula:false,
-   cellText:false,sheetRows:10002,sheets:0,codepage:1255});
-  const sheet=book.Sheets[book.SheetNames[0]];
-  const range=XLSX.utils.decode_range(sheet['!fullref']||sheet['!ref']);
-  if(range.e.r>=10000||range.e.c>=100)throw Error();
-  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:'',blankrows:true});
-  self.postMessage({rows,epoch1904:!!book.Workbook?.WBProps?.date1904});
+   cellText:false,sheetRows:10002,codepage:1255});
+  const sheets=[];
+  let count=0;
+  for(const [i,name] of book.SheetNames.entries()){
+   if(book.Workbook?.Sheets?.[i]?.Hidden)continue;
+   const sheet=book.Sheets[name];
+   if(!sheet?.['!ref'])continue;
+   const range=XLSX.utils.decode_range(sheet['!fullref']||sheet['!ref']);
+   count+=range.e.r-range.s.r+1;
+   if(count>10000||range.e.r>=10000||range.e.c>=100)throw Error();
+   sheets.push(XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:'',blankrows:true}));
+  }
+  self.postMessage({sheets,epoch1904:!!book.Workbook?.WBProps?.date1904});
  }catch{self.postMessage(null)}
 };

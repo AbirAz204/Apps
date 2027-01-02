@@ -1175,3 +1175,6 @@ form .saving-split { display:grid; gap:6px; border:0; margin:0; padding:0; min-w
 .fund-total { font-size:14px; color:var(--muted-text) }
 .fund-total .num { font-weight:650; font-size:18px; color:var(--ink) }
 .savings-empty { margin:14px 0; font-size:15px; text-align:center }
+.bank-period:not([hidden]) { margin-top:10px; padding:10px; border-radius:12px; background:var(--surface) }
+.bank-period label { margin:0; font-weight:600 }
+.bank-period select { display:block; width:100%; min-height:44px; margin-top:5px; font-size:16px }

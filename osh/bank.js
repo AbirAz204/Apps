@@ -1,14 +1,14 @@
-import {parseAmountInput} from './amounts.js?v=1.17.61';
+import {parseAmountInput} from './amounts.js?v=1.17.62';
 
 const clean=value=>String(value??'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
 const header=value=>clean(value).toLowerCase().replace(/["״׳'.:()₪\s_/-]/g,'').replace(/(בשח|שח|ils)$/,'');
 const fields={
- date:['תאריךפעולה','תאריךהפעולה','תאריךהתנועה','תאריךתנועה','תאריךרישום','תאריךביצוע','תאריך','transactiondate','date','תאריךערך'],
- name:['תיאורהפעולה','תיאורפעולה','סוגהפעולה','סוגפעולה','הפעולה','פעולה','תיאורהתנועה','תיאורתנועה','תיאור','תנועה','description','transaction'],
+ date:['תאריךפעולה','תאריךהפעולה','תאריךהתנועה','תאריךתנועה','תאריךרישום','תאריךביצוע','תאריך','transactiondate','postingdate','bookingdate','date','תאריךערך'],
+ name:['תיאורהפעולה','תיאורפעולה','סוגהפעולה','סוגפעולה','הפעולה','פעולה','תיאורהתנועה','תיאורתנועה','תיאור','תנועה','description','transactiondescription','transaction','narrative'],
  detail:['פרטיהפעולה','פרטיפעולה','פרטיהתנועה','פרטיתנועה','פרטיםנוספים','פרטים','פירוט','שםביתהעסק','ביתהעסק','שםהמוטב','details','merchant'],
- debit:['בחובה','חובה','סכוםלחובה','סכוםבחובה','סכוםחובה','חיוב','סכוםהחיוב','משיכה','debit','withdrawal'],
- credit:['בזכות','זכות','סכוםלזכות','סכוםבזכות','סכוםזכות','זיכוי','סכוםהזיכוי','הפקדה','credit','deposit'],
- amount:['סכום','סכוםהתנועה','סכוםהפעולה','סכוםפעולה','סכוםתנועה','amount'],
+ debit:['בחובה','חובה','סכוםלחובה','סכוםבחובה','סכוםחובה','חיוב','סכוםהחיוב','משיכה','debit','debitamount','withdrawal'],
+ credit:['בזכות','זכות','סכוםלזכות','סכוםבזכות','סכוםזכות','זיכוי','סכוםהזיכוי','הפקדה','credit','creditamount','deposit'],
+ amount:['סכום','סכוםהתנועה','סכוםהפעולה','סכוםפעולה','סכוםתנועה','amount','transactionamount'],
  currency:['מטבע','סוגמטבע','currency'],
  ref:['אסמכתא','אסמכתה','מספראסמכתא','מסאסמכתא','reference']
 };
@@ -28,7 +28,7 @@ function bankDate(value,epoch1904){
   return new Date(Date.UTC(1899,11,30)+(Math.floor(value)+(epoch1904?1462:0))*86400000).toISOString().slice(0,10);
  const raw=clean(value).replace(/[T ](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?$/,'');
  const local=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})$/.exec(raw);
- const iso=/^(\d{4})-(\d\d)-(\d\d)$/.exec(raw);
+ const iso=/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/.exec(raw)||/^(\d{4})(\d{2})(\d{2})$/.exec(raw);
  if(!local&&!iso)return;
  const [,y,m,d]=iso||[null,local[3],local[2],local[1]];
  const date=[y.length===2?'20'+y:y,m.padStart(2,'0'),d.padStart(2,'0')].join('-');
@@ -55,17 +55,17 @@ function amount(value){
  text=text.replace(/^\(([\d.,]+)\)$/,'-$1').replace(/^([\d.,]+)\s*-$/,'-$1').replace(/^([+-])\s*(?=[\d.])/,(_,sign)=>sign==='-'?'-':'');
  return parseAmountInput(text,-1e11);
 }
-export function bankRows({rows,epoch1904},month){
+function parseSheet({rows,epoch1904},month){
  let c;
  const index=rows.slice(0,100).findIndex(row=>Boolean(c=columns(row)));
- if(index<0)throw Error('לא זוהו עמודות תאריך, תיאור וחובה וזכות או סכום. יש לבחור דוח תנועות עו״ש בשקלים.');
+ if(index<0)return null;
  const items=[];
  let outside=0,invalid=0;
  for(const row of rows.slice(index+1)){
   if(!row.some(v=>clean(v)))continue;
   const date=bankDate(row[c.date],epoch1904);
   if(!date){invalid++;continue}
-  if(date.slice(0,7)!==month){outside++;continue}
+  if(month&&date.slice(0,7)!==month){outside++;continue}
   const name=clean(row[c.name]),detail=clean(row[c.detail]);
   const currency=clean(row[c.currency]).replace(/[.״"'\s]/g,'').toLowerCase();
   if((!name&&!detail)||!['','₪','שח','ils','nis'].includes(currency)){invalid++;continue}
@@ -82,6 +82,32 @@ export function bankRows({rows,epoch1904},month){
   items.push({date,type:signed>0?'income':'expenses',amount:Math.abs(signed),name:name||detail,place:detail||name,ref:clean(row[c.ref])});
  }
  return {items,outside,invalid};
+}
+
+const missingColumns='לא זוהו עמודות תאריך, תיאור וחובה וזכות או סכום. יש לבחור דוח תנועות עו״ש בשקלים.';
+export function bankRows(sheet,month){
+ const result=parseSheet(sheet,month);
+ if(!result)throw Error(missingColumns);
+ return result;
+}
+
+// Group the file once. Never change the date to fit the month shown in the app.
+export function bankMonths({sheets,epoch1904}){
+ const months=new Map();
+ let invalid=0,skipped=0;
+ for(const rows of sheets){
+  const parsed=parseSheet({rows,epoch1904});
+  if(!parsed){skipped++;continue}
+  invalid+=parsed.invalid;
+  for(const item of parsed.items){
+   const month=item.date.slice(0,7);
+   if(!months.has(month))months.set(month,[]);
+   months.get(month).push(item);
+  }
+ }
+ if(skipped===sheets.length)throw Error(missingColumns);
+ if(!months.size)throw Error('לא נמצאו תנועות תקינות בשקלים. בדקו את התאריכים והסכומים בדוח.');
+ return {months,invalid,skipped};
 }
 
 // Keep the bank reference out of the transaction and preserve identity across edits.
@@ -111,7 +137,7 @@ export async function identify(items,existing,history=existing){
 }
 
 export function readBankFile(file,version){
- if(!/\.(xlsx?|csv)$/i.test(file.name)||file.size>5*1024*1024)throw Error('יש לבחור קובץ Excel או CSV עד 5 מגה־בייט.');
+ if(!/\.(xlsx?|csv|tsv)$/i.test(file.name)||file.size>5*1024*1024)throw Error('יש לבחור קובץ Excel, CSV או TSV עד 5 מגה־בייט.');
  return new Promise((resolve,reject)=>{
   const worker=new Worker('./bank-reader.js?v='+version);
   const fail=()=>{worker.terminate();clearTimeout(timer);reject(Error('קריאת הקובץ נכשלה. נסו דוח ללא סיסמה, עד 10,000 שורות, או קובץ CSV.'))};

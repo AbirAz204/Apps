@@ -4,7 +4,7 @@
   const SCOPE_URL = () => (root.registration && root.registration.scope) || './';
   const whole = new Intl.NumberFormat('he-IL');
   const fractional = new Intl.NumberFormat('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const base = { lang: 'he', dir: 'rtl', badge: './badge-96.png?v=1.17.61' };
+  const base = { lang: 'he', dir: 'rtl', badge: './badge-96.png?v=1.17.62' };
   function itemTitle(item) {
     const minor = Number(item.amount) || 0;
     const value = (minor % 100 ? fractional : whole).format(minor / 100);
