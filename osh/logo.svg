@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
- <rect width="1254" height="1254" rx="265" fill="#1c1c1c"/>
- <g transform="translate(627 627) scale(1.06) translate(-639 -595)" fill="#fff">
- <path fill="#86c2ba" transform="translate(0 0)" d="M298 514 239 386Q228 361 254 350L440 273 497 543Q393 530 298 514Z"/>
- <path fill="#96ccf3" transform="translate(0 0)" d="M527 546 465 250Q460 224 485 218L760 169Q786 166 792 193L799 231Q741 204 714 255L586 546Z"/>
- <path fill="#ffe18a" transform="translate(0 0)" d="M618 546 743 261Q754 239 778 248L1047 348Q1072 358 1060 385L1006 509C934 486 774 537 618 546Z"/>
+
+ <g transform="translate(627 627) scale(1.27) translate(-639 -595)" fill="#fff">
+ <path fill="#86c2ba" transform="translate(0 0)" d="M298 514 239 386Q228 361 254 350L440 273 497 543Q393 530 298 514Z" stroke="#293038" stroke-width="60" stroke-linejoin="round" paint-order="stroke fill"/>
+ <path fill="#96ccf3" transform="translate(0 0)" d="M527 546 465 250Q460 224 485 218L760 169Q786 166 792 193L799 231Q741 204 714 255L586 546Z" stroke="#293038" stroke-width="60" stroke-linejoin="round" paint-order="stroke fill"/>
+ <path fill="#ffe18a" transform="translate(0 0)" d="M618 546 743 261Q754 239 778 248L1047 348Q1072 358 1060 385L1006 509C934 486 774 537 618 546Z" stroke="#293038" stroke-width="60" stroke-linejoin="round" paint-order="stroke fill"/>
 
  <path fill="#406962" d="M384 527A104 104 0 0 1 467 403L497 543Z"/>
  <path fill="#3c729a" d="M594 529A107 107 0 0 1 674 343Z"/>
@@ -13,7 +13,7 @@
   <path stroke="#3c729a" d="M523 312 511 259 565 248M702 225 753 215"/>
   <path stroke="#a8863e" d="M751 346 775 293 824 313M968 363 1017 381 994 434"/>
  </g>
- <path d="M210 615Q210 535 294 544C548 582 566 599 841 545Q1041 507 1041 602V622H854A133 133 0 0 0 854 888H1041V899Q1041 1020 919 1020H332Q210 1020 210 898Z"/>
- <path fill="#efc357" fill-rule="evenodd" transform="scale(1)" d="M854 651H1042Q1069 651 1069 678V830Q1069 857 1042 857H854A103 103 0 0 1 854 651ZM807 755a54 54 0 1 0 108 0 54 54 0 1 0-108 0Z"/>
+ <path d="M210 615Q210 535 294 544C548 582 566 599 841 545Q1041 507 1041 602V622H854A133 133 0 0 0 854 888H1041V899Q1041 1020 919 1020H332Q210 1020 210 898Z" stroke="#293038" stroke-width="60" stroke-linejoin="round" paint-order="stroke fill"/>
+ <path fill="#efc357" fill-rule="evenodd" transform="scale(1)" d="M854 651H1042Q1069 651 1069 678V830Q1069 857 1042 857H854A103 103 0 0 1 854 651ZM807 755a54 54 0 1 0 108 0 54 54 0 1 0-108 0Z" stroke="#293038" stroke-width="60" stroke-linejoin="round" paint-order="stroke fill"/>
  </g>
 </svg>
